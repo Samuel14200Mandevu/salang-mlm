@@ -73,18 +73,20 @@ Routes **statiques avant** `{id}` :
 
 ## Webhooks (web, pas `/api`)
 
-Préfixe : `POST /webhook/{provider}` — CSRF désactivé, middleware `webhook.verify:{provider}`.
+Préfixe : `POST /webhook/{provider}` — CSRF désactivé.
 
-| Provider | Route | Secret env |
-|----------|-------|------------|
-| flexpay | `/webhook/flexpay` | `FLEXPAY_WEBHOOK_SECRET` |
-| crypto | `/webhook/crypto` | `CRYPTO_WEBHOOK_SECRET` |
-| mobile_money | `/webhook/mobile-money` | `MOBILE_MONEY_WEBHOOK_SECRET` |
-| payment | `/webhook/payment` | `PAYMENT_WEBHOOK_SECRET` |
+| Provider | Route | Secret env | Notes |
+|----------|-------|------------|-------|
+| **optgateway** | `/webhook/optgateway` | `OPTGATEWAY_WEBHOOK_SECRET` | Passerelle active. Signature `OPTGateway-Signature` (`t=…,v1=…`) |
+| flexpay | `/webhook/flexpay` | — | **Désactivé (410)** — migrer vers optgateway |
+| crypto | `/webhook/crypto` | `CRYPTO_WEBHOOK_SECRET` | Legacy HMAC `X-Webhook-Signature` |
+| mobile_money | `/webhook/mobile-money` | `MOBILE_MONEY_WEBHOOK_SECRET` | Legacy |
+| payment | `/webhook/payment` | `PAYMENT_WEBHOOK_SECRET` | Legacy |
 
-Signature HMAC SHA256 du corps brut, en-tête `X-Webhook-Signature` (ou `X-FlexPay-Signature` / `Stripe-Signature`). Sans secret : vérification ignorée hors production ; **503** en production.
+OPTGateway : HMAC-SHA256 de `timestamp.body` (fenêtre 5 min), doc https://docs.optgateway.com.  
+Idempotence : `lockForUpdate` + statut terminal + cache `webhook:optgateway:{hash(event_id)}` (7 jours).
 
-Idempotence FlexPay : clé cache `webhook:flexpay:{hash(reference|orderNumber)}` (7 jours).
+Les clés `FLEXPAY_*` ne sont plus requises pour initier un paiement.
 
 ## Codes d'erreur API
 

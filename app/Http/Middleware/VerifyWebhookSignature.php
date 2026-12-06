@@ -12,14 +12,11 @@ class VerifyWebhookSignature
     {
         $secret = config("services.webhooks.{$provider}.secret");
 
+        // HMAC toujours obligatoire (y compris hors prod) pour crypto / mobile_money / payment.
         if (empty($secret)) {
-            if (app()->environment('production')) {
-                Log::error('Webhook secret missing in production', ['provider' => $provider]);
+            Log::error('Webhook secret missing', ['provider' => $provider]);
 
-                return response()->json(['success' => false, 'message' => 'Webhook not configured'], 503);
-            }
-
-            return $next($request);
+            return response()->json(['success' => false, 'message' => 'Webhook not configured'], 503);
         }
 
         $signature = $request->header('X-Webhook-Signature')

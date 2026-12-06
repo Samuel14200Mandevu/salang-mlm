@@ -8,7 +8,6 @@ use App\Models\Wallet;
 use App\Models\Withdrawal;
 use App\Models\Commission;
 use App\Services\BinancePayService;
-use App\Services\FlexPayService;
 use App\Services\PaymentService;
 use App\Services\WalletCommissionBreakdown;
 use Carbon\Carbon;
@@ -22,7 +21,6 @@ class WalletController extends Controller
     public function __construct(
         protected WalletCommissionBreakdown $commissionBreakdown,
         protected PaymentService $paymentService,
-        protected FlexPayService $flexPayService,
         protected BinancePayService $binancePayService,
     ) {
         $this->middleware(function ($request, $next) {
@@ -108,7 +106,7 @@ class WalletController extends Controller
             ->where('type', 'deposit')
             ->where('status', 'pending')
             ->where(function ($q) {
-                $q->whereIn('provider', ['orange', 'airtel', 'mpesa', 'flexpay', 'binance'])
+                $q->whereIn('provider', ['orange', 'airtel', 'mpesa', 'afrimoney', 'optgateway', 'mobile_money', 'binance'])
                     ->orWhere('reference', 'like', 'FP-%')
                     ->orWhere('reference', 'like', 'BP%');
             })
@@ -280,7 +278,7 @@ class WalletController extends Controller
         $paymentMethod = $request->payment_method;
 
         if ($paymentMethod === 'mobile_money') {
-            $provider = $request->input('provider', 'flexpay');
+            $provider = $request->input('provider', 'mobile_money');
 
             $result = $this->paymentService->processMobileMoneyPayment(
                 $user->id,
@@ -292,21 +290,25 @@ class WalletController extends Controller
             if (! ($result['success'] ?? false)) {
                 return back()
                     ->withInput()
-                    ->with('error', $result['error'] ?? $result['message'] ?? 'Erreur FlexPay');
+                    ->with('error', $result['error'] ?? $result['message'] ?? 'Erreur OPTGateway');
             }
 
-            Log::info('FlexPay deposit initiated', [
+            Log::info('OPTGateway deposit initiated', [
                 'user_id' => $user->id,
                 'amount' => $amount,
                 'reference' => $result['reference'] ?? null,
-                'order_number' => $result['order_number'] ?? null,
+                'session_id' => $result['session_id'] ?? $result['order_number'] ?? null,
             ]);
+
+            if (! empty($result['checkout_url'])) {
+                return redirect()->away($result['checkout_url']);
+            }
 
             return redirect()->route('wallet.index')
                 ->with(
                     'success',
                     'Demande Mobile Money de $'.number_format($amount, 2).
-                    ' envoyée. Confirmez sur votre téléphone. Réf: '.($result['reference'] ?? '')
+                    ' initiée via OPTGateway. Réf: '.($result['reference'] ?? '')
                 );
         }
 
@@ -326,7 +328,7 @@ class WalletController extends Controller
 
                 return back()
                     ->withInput()
-                    ->with('error', 'Erreur Binance Pay: '.$e->getMessage());
+                    ->with('error', 'Erreur Binance Pay. Réessayez plus tard.');
             }
 
             if (! ($result['success'] ?? false)) {
@@ -400,7 +402,7 @@ class WalletController extends Controller
                 'error' => $e->getMessage(),
             ]);
 
-            return back()->with('error', 'Error depositing: '.$e->getMessage());
+            return back()->with('error', 'Erreur lors de l\'enregistrement du dépôt.');
         }
     }
 

@@ -19,6 +19,7 @@ use App\Services\NetworkService;
 use App\Services\CryptoPaymentService;
 use App\Services\MobileMoneyService;
 use App\Services\FlexPayService;
+use App\Services\OptGatewayService;
 use App\Services\BinancePayService;
 use App\Services\ImageUploadService;
 use App\Services\MLM\AdvancedRankCalculator;
@@ -113,14 +114,19 @@ class AppServiceProvider extends ServiceProvider
             return new MobileMoneyService();
         });
 
+        // FlexPay conservé en singleton (déprécié) pour éventuels appels legacy.
         $this->app->singleton(FlexPayService::class, function ($app) {
             return new FlexPayService();
+        });
+
+        $this->app->singleton(OptGatewayService::class, function ($app) {
+            return new OptGatewayService();
         });
 
         $this->app->singleton(PaymentService::class, function ($app) {
             return new PaymentService(
                 $app->make(MobileMoneyService::class),
-                $app->make(FlexPayService::class)
+                $app->make(OptGatewayService::class)
             );
         });
 

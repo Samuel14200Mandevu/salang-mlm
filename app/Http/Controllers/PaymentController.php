@@ -2,7 +2,7 @@
 
 namespace App\Http\Controllers;
 
-use App\Services\FlexPayService;
+use App\Services\OptGatewayService;
 use App\Services\PaymentService;
 use App\Models\Order;
 use App\Models\Transaction;
@@ -13,14 +13,15 @@ use Illuminate\Support\Facades\Log;
 class PaymentController extends Controller
 {
     protected PaymentService $paymentService;
-    protected FlexPayService $flexPayService;
+
+    protected OptGatewayService $optGatewayService;
 
     public function __construct(
         PaymentService $paymentService,
-        FlexPayService $flexPayService
+        OptGatewayService $optGatewayService
     ) {
         $this->paymentService = $paymentService;
-        $this->flexPayService = $flexPayService;
+        $this->optGatewayService = $optGatewayService;
     }
 
     /**
@@ -62,6 +63,15 @@ class PaymentController extends Controller
                 ], 422);
             }
 
+            if (in_array($order->payment_status, ['completed', 'paid'], true)
+                || in_array($order->status, ['completed', 'cancelled'], true)
+            ) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Cette commande n\'est plus payable.',
+                ], 422);
+            }
+
             $result = $this->paymentService->processMobileMoneyPayment(
                 $user->id,
                 $order->total,
@@ -71,9 +81,22 @@ class PaymentController extends Controller
             );
 
             if ($result['success']) {
+                $order->refresh();
+                // Ne jamais réécrire une commande déjà soldée (course webhook).
+                if (in_array($order->payment_status, ['completed', 'paid'], true)) {
+                    return response()->json([
+                        'success' => true,
+                        'message' => 'Paiement déjà confirmé pour cette commande.',
+                        'data' => [
+                            'reference' => $result['reference'] ?? null,
+                            'status' => 'completed',
+                        ],
+                    ]);
+                }
+
                 $meta = is_array($order->metadata) ? $order->metadata : [];
-                $meta['flexpay_reference'] = $result['reference'] ?? null;
-                $meta['flexpay_order_number'] = $result['order_number'] ?? null;
+                $meta['optgateway_reference'] = $result['reference'] ?? null;
+                $meta['optgateway_session_id'] = $result['session_id'] ?? $result['order_number'] ?? null;
                 $meta['payment_provider'] = $request->provider;
                 $order->payment_method = 'mobile_money';
                 $order->payment_status = 'pending';
@@ -82,11 +105,12 @@ class PaymentController extends Controller
 
                 return response()->json([
                     'success' => true,
-                    'message' => 'Demande de paiement envoyée. Veuillez confirmer sur votre téléphone.',
+                    'message' => 'Session de paiement créée. Redirigez le client vers OPTGateway.',
                     'data' => [
                         'reference' => $result['reference'] ?? null,
-                        'order_number' => $result['order_number'] ?? null,
-                        'transaction_id' => $result['order_number'] ?? null,
+                        'session_id' => $result['session_id'] ?? $result['order_number'] ?? null,
+                        'checkout_url' => $result['checkout_url'] ?? null,
+                        'transaction_id' => $result['session_id'] ?? $result['order_number'] ?? null,
                         'status' => 'pending',
                     ],
                 ]);
@@ -99,29 +123,51 @@ class PaymentController extends Controller
         } catch (\Exception $e) {
             Log::error('Payment initiation error', [
                 'message' => $e->getMessage(),
-                'trace' => $e->getTraceAsString(),
             ]);
 
             return response()->json([
                 'success' => false,
-                'message' => 'Erreur technique: '.$e->getMessage(),
+                'message' => 'Erreur technique lors de l\'initiation du paiement',
             ], 500);
         }
     }
 
     /**
-     * Vérifier le statut d'un paiement FlexPay (orderNumber)
+     * Vérifier le statut d'un paiement OPTGateway (référence locale ou session_id).
+     * Accès limité au propriétaire de la transaction ou à un admin.
      */
     public function verifierStatut($reference)
     {
         try {
-            $result = $this->flexPayService->verifierStatut($reference);
+            $user = Auth::user();
+            $transaction = Transaction::query()
+                ->where('reference', $reference)
+                ->orWhere('transaction_id', $reference)
+                ->first();
+
+            if (! $transaction) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Transaction introuvable',
+                ], 404);
+            }
+
+            if ((int) $transaction->user_id !== (int) $user->id && ! $user->hasRole('admin')) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Accès non autorisé',
+                ], 403);
+            }
+
+            $lookup = $transaction->transaction_id ?: $transaction->reference;
+            $result = $this->optGatewayService->checkStatus((string) $lookup);
 
             return response()->json([
                 'success' => (bool) ($result['success'] ?? false),
                 'status' => $result['status'] ?? 'unknown',
                 'paid' => (bool) ($result['paid'] ?? false),
-                'data' => $result,
+                'reference' => $transaction->reference,
+                'local_status' => $transaction->status,
             ]);
         } catch (\Exception $e) {
             Log::error('Status verification error', [
@@ -166,21 +212,37 @@ class PaymentController extends Controller
             $request->validate([
                 'phone' => 'required|string|min:9|max:15',
                 'provider' => 'required|in:Airtel Money,Orange Money,M-Pesa,orange,airtel,mpesa',
+                'order_id' => 'nullable|exists:orders,id',
             ]);
 
             $provider = strtolower(str_replace(' Money', '', $request->provider));
+            $amount = (float) $request->amount;
+            $orderId = $request->order_id ? (int) $request->order_id : null;
+
+            // Si une commande est liée, le montant serveur fait foi (pas le montant formulaire).
+            if ($orderId) {
+                $order = Order::query()->findOrFail($orderId);
+                if ((int) $order->user_id !== (int) $user->id && ! $user->hasRole('admin')) {
+                    return back()->with('error', 'Commande non autorisée');
+                }
+                $amount = (float) $order->total;
+            }
 
             $result = $this->paymentService->processMobileMoneyPayment(
                 $user->id,
-                $request->amount,
+                $amount,
                 $provider,
                 $request->phone,
-                $request->order_id
+                $orderId
             );
 
             if ($result['success']) {
+                if (! empty($result['checkout_url'])) {
+                    return redirect()->away($result['checkout_url']);
+                }
+
                 return redirect()->route('payment.success')
-                    ->with('success', 'Mobile money payment initiated. Confirm on your phone. Réf: '.($result['reference'] ?? ''));
+                    ->with('success', 'Paiement initié via OPTGateway. Réf: '.($result['reference'] ?? ''));
             }
 
             return back()->with('error', $result['error'] ?? $result['message'] ?? 'Erreur lors du paiement');
@@ -253,19 +315,31 @@ class PaymentController extends Controller
         $request->validate([
             'reference' => 'required|string',
             'provider' => 'required|string',
+            'force_admin' => 'sometimes|boolean',
         ]);
+
+        $user = Auth::user();
+        $forceAdmin = (bool) $request->boolean('force_admin');
+
+        if ($forceAdmin && ! $user?->hasRole('admin')) {
+            abort(403, 'Action réservée aux administrateurs.');
+        }
 
         $result = $this->paymentService->confirmMobilePayment(
             $request->reference,
-            $request->provider
+            $request->provider,
+            [
+                'actor' => $user,
+                'force_admin' => $forceAdmin,
+            ]
         );
 
-        if ($result['success']) {
+        if ($result['success'] ?? false) {
             return redirect()->route('payment.success')
                 ->with('success', 'Paiement confirmé avec succès');
         }
 
         return redirect()->route('payment.cancel')
-            ->with('error', 'Erreur lors de la confirmation du paiement');
+            ->with('error', $result['message'] ?? 'Erreur lors de la confirmation du paiement');
     }
 }

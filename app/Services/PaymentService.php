@@ -8,8 +8,8 @@ use App\Models\Wallet;
 use App\Models\Transaction;
 use App\Models\Withdrawal;
 use App\Services\MLM\CommissionDistributor;
-use App\Services\FlexPayService;
 use App\Services\MobileMoneyService;
+use App\Services\OptGatewayService;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
@@ -17,14 +17,15 @@ use Illuminate\Support\Facades\Log;
 class PaymentService
 {
     protected MobileMoneyService $mobileMoneyService;
-    protected FlexPayService $flexPayService;
+
+    protected OptGatewayService $optGatewayService;
 
     public function __construct(
         MobileMoneyService $mobileMoneyService,
-        FlexPayService $flexPayService
+        OptGatewayService $optGatewayService
     ) {
         $this->mobileMoneyService = $mobileMoneyService;
-        $this->flexPayService = $flexPayService;
+        $this->optGatewayService = $optGatewayService;
     }
 
     /**
@@ -57,34 +58,49 @@ class PaymentService
     }
 
     /**
-     * Traiter un paiement Mobile Money (Orange, Airtel, M-Pesa) via FlexPay.
+     * Traiter un paiement Mobile Money / carte via OPTGateway.
      *
      * @param  int|null  $orderId
+     * @return array{
+     *     success: bool,
+     *     reference?: string|null,
+     *     order_number?: string|null,
+     *     session_id?: string|null,
+     *     checkout_url?: string|null,
+     *     transaction_id?: string|null,
+     *     message?: string,
+     *     error?: string,
+     *     transaction?: mixed
+     * }
      */
     public function processMobileMoneyPayment($userId, $amount, $provider, $phoneNumber, $orderId = null)
     {
         $provider = strtolower((string) $provider);
+        // Alias historiques FlexPay → opérateurs OPTGateway.
+        if (in_array($provider, ['flexpay', 'optgateway', ''], true)) {
+            $provider = 'mobile_money';
+        }
 
-        Log::info('Mobile Money payment initiated', [
+        Log::info('OPTGateway payment initiated', [
             'user_id' => $userId,
             'amount' => $amount,
             'provider' => $provider,
-            'phone' => $phoneNumber,
+            'phone_tail' => substr(preg_replace('/\D+/', '', (string) $phoneNumber) ?? '', -4),
             'order_id' => $orderId,
         ]);
 
-        $validProviders = ['orange', 'airtel', 'mpesa', 'flexpay'];
-        if (! in_array($provider, $validProviders, true)) {
-            Log::error('Invalid mobile money provider', ['provider' => $provider]);
-
+        $validOperators = ['orange', 'airtel', 'mpesa', 'afrimoney', 'mobile_money', 'illicocash', 'card'];
+        if (! in_array($provider, $validOperators, true)) {
             return [
                 'success' => false,
-                'error' => 'Provider non supporté. Utilisez Orange, Airtel ou M-Pesa.',
-                'message' => 'Provider non supporté. Utilisez Orange, Airtel ou M-Pesa.',
+                'error' => 'Moyen non supporté. Utilisez Orange, Airtel, M-Pesa, Afrimoney, illicocash ou carte.',
+                'message' => 'Moyen non supporté. Utilisez Orange, Airtel, M-Pesa, Afrimoney, illicocash ou carte.',
             ];
         }
 
-        if ($provider !== 'flexpay' && ! $this->mobileMoneyService->validateNumberForOperator($phoneNumber, $provider)) {
+        if (in_array($provider, ['orange', 'airtel', 'mpesa'], true)
+            && ! $this->mobileMoneyService->validateNumberForOperator($phoneNumber, $provider)
+        ) {
             return [
                 'success' => false,
                 'error' => 'Le numéro de téléphone ne correspond pas à l\'opérateur sélectionné.',
@@ -101,11 +117,22 @@ class PaymentService
             ];
         }
 
+        $methods = match ($provider) {
+            'illicocash' => ['illicocash'],
+            'card' => ['card'],
+            default => ['mobile_money', 'illicocash', 'card'],
+        };
+
         try {
-            $result = $this->flexPayService->initiateDeposit($user, (float) $amount, (string) $phoneNumber, [
+            $result = $this->optGatewayService->initiatePayment($user, (float) $amount, [
                 'provider' => $provider,
+                'phone' => (string) $phoneNumber,
                 'order_id' => $orderId,
-                'description' => 'Dépôt via '.ucfirst($provider).' Money',
+                'currency' => 'USD',
+                'methods' => $methods,
+                'description' => $orderId
+                    ? 'Paiement commande via '.ucfirst($provider)
+                    : 'Dépôt via '.ucfirst($provider),
             ]);
         } catch (\InvalidArgumentException $e) {
             return [
@@ -119,8 +146,10 @@ class PaymentService
             return [
                 'success' => true,
                 'reference' => $result['reference'] ?? null,
-                'order_number' => $result['order_number'] ?? null,
-                'transaction_id' => $result['order_number'] ?? null,
+                'order_number' => $result['session_id'] ?? $result['order_number'] ?? null,
+                'session_id' => $result['session_id'] ?? null,
+                'checkout_url' => $result['checkout_url'] ?? null,
+                'transaction_id' => $result['session_id'] ?? $result['order_number'] ?? null,
                 'message' => $result['message'] ?? 'Paiement initié',
                 'transaction' => $result['transaction'] ?? null,
             ];
@@ -135,68 +164,24 @@ class PaymentService
     }
 
     /**
-     * Finaliser un paiement
+     * Finaliser un paiement — interdit sans confirmation gateway.
+     * Conservé pour rétrocompatibilité d'appel ; ne crédite jamais le wallet.
+     *
+     * @param  array{force_admin?: bool}  $options
      */
-    public function completePayment($userId, $amount, $method)
+    public function completePayment($userId, $amount, $method, array $options = [])
     {
-        $wallet = Wallet::firstOrCreate(
-            ['user_id' => $userId],
-            [
-                'balance' => 0,
-                'pending_balance' => 0,
-                'total_withdrawn' => 0,
-                'total_deposited' => 0,
-                'currency' => 'USD',
-                'is_active' => true,
-            ]
-        );
+        Log::warning('PaymentService::completePayment bloqué (crédit sans gateway interdit)', [
+            'user_id' => $userId,
+            'amount' => $amount,
+            'method' => $method,
+            'actor_id' => auth()->id(),
+        ]);
 
-        DB::beginTransaction();
-        
-        try {
-            $balanceBefore = $wallet->balance;
-            
-            $wallet->balance += $amount;
-            $wallet->total_deposited += $amount;
-            $wallet->save();
-
-            Transaction::create([
-                'user_id' => $userId,
-                'wallet_id' => $wallet->id,
-                'type' => 'deposit',
-                'amount' => $amount,
-                'fee' => 0,
-                'net_amount' => $amount,
-                'balance_before' => $balanceBefore,
-                'balance_after' => $wallet->balance,
-                'status' => 'completed',
-                'reference' => 'DEP-' . strtoupper(uniqid()),
-                'description' => 'Dépôt via ' . $method,
-                'metadata' => ['method' => $method],
-                'completed_at' => now(),
-            ]);
-
-            DB::commit();
-            
-            Log::info('Payment completed for user: ' . $userId, [
-                'amount' => $amount,
-                'method' => $method
-            ]);
-            
-            return [
-                'success' => true,
-                'message' => 'Paiement effectué avec succès',
-                'balance' => $wallet->balance
-            ];
-
-        } catch (\Exception $e) {
-            DB::rollBack();
-            Log::error('Payment completion error: ' . $e->getMessage());
-            return [
-                'success' => false,
-                'message' => 'Erreur lors du paiement: ' . $e->getMessage()
-            ];
-        }
+        return [
+            'success' => false,
+            'message' => 'Crédit refusé : confirmation gateway (webhook / check statut) requise.',
+        ];
     }
 
     /**
@@ -356,26 +341,90 @@ class PaymentService
     }
 
     /**
-     * Confirmer un paiement mobile (fallback manuel / admin).
-     * Préférer le webhook FlexPay en production.
+     * Confirmer un paiement mobile.
+     * Crédit autorisé uniquement si :
+     * - le check OPTGateway confirme paid, ou
+     * - un administrateur force explicitement (ops / litige).
+     *
+     * @param  array{force_admin?: bool, actor?: User|null}  $options
      */
-    public function confirmMobilePayment($reference, $provider)
+    public function confirmMobilePayment($reference, $provider, array $options = [])
     {
-        return DB::transaction(function () use ($reference, $provider) {
+        $actor = $options['actor'] ?? auth()->user();
+        $forceAdmin = (bool) ($options['force_admin'] ?? false);
+        $isAdmin = $actor instanceof User && $actor->hasRole('admin');
+
+        $transaction = Transaction::query()
+            ->where('reference', $reference)
+            ->first();
+
+        if (! $transaction) {
+            Log::warning('confirmMobilePayment: transaction introuvable', ['reference' => $reference]);
+
+            return ['success' => false, 'message' => 'Transaction non trouvée'];
+        }
+
+        if ($transaction->status === 'completed') {
+            return ['success' => true, 'message' => 'Transaction déjà complétée', 'already_processed' => true];
+        }
+
+        $gatewayPaid = false;
+        $lookup = $transaction->transaction_id ?: $transaction->reference;
+        if (filled($lookup)) {
+            $check = $this->optGatewayService->checkStatus((string) $lookup);
+            $gatewayPaid = ($check['success'] ?? false) === true && ($check['paid'] ?? false) === true;
+
+            if ($gatewayPaid) {
+                $gatewayAmount = data_get($check, 'raw.transaction.amount') ?? data_get($check, 'raw.amount');
+                if ($gatewayAmount !== null
+                    && abs((float) $gatewayAmount - (float) $transaction->amount) > 0.01
+                ) {
+                    Log::error('confirmMobilePayment: montant gateway divergent', [
+                        'reference' => $reference,
+                        'expected' => $transaction->amount,
+                        'gateway' => $gatewayAmount,
+                    ]);
+
+                    return [
+                        'success' => false,
+                        'message' => 'Montant gateway incohérent avec la transaction en attente.',
+                    ];
+                }
+            }
+        }
+
+        if (! $gatewayPaid) {
+            if (! ($forceAdmin && $isAdmin)) {
+                Log::warning('confirmMobilePayment: crédit refusé sans preuve gateway', [
+                    'reference' => $reference,
+                    'actor_id' => $actor?->id,
+                    'force_admin' => $forceAdmin,
+                ]);
+
+                return [
+                    'success' => false,
+                    'message' => 'Crédit refusé : confirmation gateway requise (ou action admin explicite).',
+                ];
+            }
+        }
+
+        return DB::transaction(function () use ($reference, $provider, $gatewayPaid, $forceAdmin, $isAdmin, $actor) {
             $transaction = Transaction::query()
                 ->where('reference', $reference)
                 ->lockForUpdate()
                 ->first();
 
             if (! $transaction) {
-                Log::error('Transaction not found', ['reference' => $reference]);
-
                 return ['success' => false, 'message' => 'Transaction non trouvée'];
             }
 
             if ($transaction->status === 'completed') {
-                return ['success' => true, 'message' => 'Transaction déjà complétée'];
+                return ['success' => true, 'message' => 'Transaction déjà complétée', 'already_processed' => true];
             }
+
+            $meta = is_array($transaction->metadata) ? $transaction->metadata : [];
+            $orderId = $meta['order_id'] ?? $transaction->order_id;
+            $isOrderPayment = filled($orderId);
 
             $wallet = Wallet::query()
                 ->whereKey($transaction->wallet_id)
@@ -387,16 +436,24 @@ class PaymentService
             }
 
             $balanceBefore = (float) $wallet->balance;
-            $wallet->balance = $balanceBefore + (float) $transaction->amount;
-            $wallet->total_deposited = (float) $wallet->total_deposited + (float) $transaction->amount;
-            $wallet->save();
+            $amount = (float) $transaction->amount;
+
+            if (! $isOrderPayment) {
+                $wallet->balance = $balanceBefore + $amount;
+                $wallet->total_deposited = (float) $wallet->total_deposited + $amount;
+                $wallet->save();
+            }
 
             $transaction->status = 'completed';
+            $transaction->type = $isOrderPayment ? 'payment' : ($transaction->type ?: 'deposit');
             $transaction->balance_before = $balanceBefore;
-            $transaction->balance_after = $wallet->balance;
+            $transaction->balance_after = $isOrderPayment ? $balanceBefore : $wallet->balance;
             $transaction->completed_at = now();
-            $meta = is_array($transaction->metadata) ? $transaction->metadata : [];
-            $meta['manual_confirm_provider'] = $provider;
+            $meta['confirm_provider'] = $provider;
+            $meta['confirmed_via'] = $gatewayPaid ? 'optgateway_check' : 'admin_force';
+            if ($forceAdmin && $isAdmin) {
+                $meta['admin_force_by'] = $actor?->id;
+            }
             $transaction->metadata = $meta;
             $transaction->save();
 
@@ -404,6 +461,7 @@ class PaymentService
                 'reference' => $reference,
                 'provider' => $provider,
                 'user_id' => $transaction->user_id,
+                'via' => $meta['confirmed_via'],
             ]);
 
             return ['success' => true, 'message' => 'Paiement confirmé'];

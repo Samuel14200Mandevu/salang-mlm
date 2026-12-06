@@ -117,10 +117,15 @@ Route::view('/cookie-policy', 'pages.cookie-policy')->name('cookie-policy');
 // WEBHOOKS (PUBLIC) - Sans CSRF
 // ============================================================
 Route::prefix('webhook')->group(function () {
-    // Pas de middleware HMAC générique : FlexPay ne signe pas comme Stripe.
-    // Validité via FlexPayService::handleCallback (+ check statut optionnel).
+    // FlexPay retiré du flux actif (410).
     Route::post('/flexpay', [WebhookController::class, 'flexpay'])
         ->name('webhook.flexpay')
+        ->withoutMiddleware(['csrf']);
+
+    // OPTGateway — signature t=,v1= (docs.optgateway.com)
+    Route::post('/optgateway', [WebhookController::class, 'optgateway'])
+        ->middleware('webhook.optgateway')
+        ->name('webhook.optgateway')
         ->withoutMiddleware(['csrf']);
 
     Route::post('/crypto', [WebhookController::class, 'crypto'])

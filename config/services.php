@@ -4,18 +4,42 @@
 return [
 
     'webhooks' => [
+        // FlexPay retiré du flux actif — secret conservé uniquement pour historique.
         'flexpay' => ['secret' => env('FLEXPAY_WEBHOOK_SECRET')],
         'stripe' => ['secret' => env('STRIPE_WEBHOOK_SECRET')],
         'crypto' => ['secret' => env('CRYPTO_WEBHOOK_SECRET')],
         'mobile_money' => ['secret' => env('MOBILE_MONEY_WEBHOOK_SECRET')],
         'payment' => ['secret' => env('PAYMENT_WEBHOOK_SECRET')],
+        'optgateway' => ['secret' => env('OPTGATEWAY_WEBHOOK_SECRET')],
     ],
 
+    /*
+    |--------------------------------------------------------------------------
+    | FlexPay — DÉSACTIVÉ (remplacé par OPTGateway)
+    | Les FLEXPAY_* ne sont plus requis au démarrage ni pour initier un paiement.
+    |--------------------------------------------------------------------------
+    */
     'flexpay' => [
+        'enabled' => false,
         'token' => env('FLEXPAY_TOKEN'),
         'merchant_code' => env('FLEXPAY_MERCHANT_CODE'),
-        // FLEXPAY_ENV prioritaire ; fallback FLEXPAY_ENVIRONMENT (sandbox|dev|live|prod)
         'environment' => env('FLEXPAY_ENV', env('FLEXPAY_ENVIRONMENT', 'sandbox')),
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
+    | OPTGateway (passerelle principale) — Mobile Money RDC + illicocash + cartes
+    | Doc : https://docs.optgateway.com
+    | Clé : OPTGATEWAY_KEY (sk_test_… / sk_live_…) — alias OPTGATEWAY_API_KEY
+    |--------------------------------------------------------------------------
+    */
+    'optgateway' => [
+        'key' => env('OPTGATEWAY_KEY', env('OPTGATEWAY_API_KEY')),
+        'api_key' => env('OPTGATEWAY_API_KEY', env('OPTGATEWAY_KEY')),
+        'webhook_secret' => env('OPTGATEWAY_WEBHOOK_SECRET'),
+        'merchant_id' => env('OPTGATEWAY_MERCHANT_ID'), // code wallet optionnel
+        'base_url' => env('OPTGATEWAY_BASE_URL', 'https://pay.optgateway.com'),
+        'environment' => env('OPTGATEWAY_ENV', 'sandbox'),
     ],
 
     'binance_pay' => [

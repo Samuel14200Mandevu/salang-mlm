@@ -18,12 +18,18 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
 
+/**
+ * @deprecated FlexPay retiré du flux actif — utiliser {@see OptGatewayService}.
+ * Conservé pour référence historique uniquement ; le webhook /webhook/flexpay renvoie 410.
+ */
 class FlexPayService
 {
     protected ?FlexpayClient $client = null;
 
     /**
      * Initier un paiement Mobile Money via FlexPay.
+     *
+     * @deprecated
      *
      * @return array{success: bool, reference?: string, order_number?: string|null, message?: string, error?: string, raw?: array}
      */
@@ -206,18 +212,48 @@ class FlexPayService
             ];
         }
 
-        // handleCallback parse la réponse ; en cas de succès déclaré, on confirme
-        // éventuellement auprès de l'API FlexPay (check) avant de créditer.
+        // handleCallback parse la réponse ; confirmation API obligatoire avant crédit.
         $isPaid = $payment->isSuccessful();
+        $gatewayAmount = null;
+        $gatewayCurrency = null;
+
         if ($isPaid && $orderNumber) {
             $check = $this->verifierStatut((string) $orderNumber);
-            if (($check['success'] ?? false) === true) {
-                $isPaid = (bool) ($check['paid'] ?? false);
+            if (($check['success'] ?? false) !== true) {
+                Log::warning('FlexPayService: check API indisponible — crédit reporté', [
+                    'reference' => $reference,
+                    'order_number' => $orderNumber,
+                ]);
+
+                return [
+                    'success' => false,
+                    'message' => 'Vérification gateway indisponible, réessayez plus tard',
+                    'http_status' => 503,
+                ];
             }
-            // Si le check API échoue (réseau), on s'appuie sur handleCallback ($isPaid reste true).
+
+            $isPaid = (bool) ($check['paid'] ?? false);
+            $gatewayAmount = data_get($check, 'raw.transaction.amount');
+            $gatewayCurrency = data_get($check, 'raw.transaction.currency')
+                ?? data_get($check, 'raw.currency');
+        } elseif ($isPaid && ! $orderNumber) {
+            // Succès callback sans orderNumber : trop ambigu pour créditer.
+            return [
+                'success' => false,
+                'message' => 'orderNumber manquant pour confirmation gateway',
+                'http_status' => 422,
+            ];
         }
 
-        $result = DB::transaction(function () use ($payment, $payload, $reference, $orderNumber, $isPaid) {
+        $result = DB::transaction(function () use (
+            $payment,
+            $payload,
+            $reference,
+            $orderNumber,
+            $isPaid,
+            $gatewayAmount,
+            $gatewayCurrency
+        ) {
             $query = Transaction::query()->where(function ($q) use ($reference, $orderNumber) {
                 if ($reference) {
                     $q->where('reference', $reference);
@@ -271,7 +307,8 @@ class FlexPayService
 
             $meta = is_array($transaction->metadata) ? $transaction->metadata : [];
             $meta['flexpay_callback'] = $this->paymentResponseToArray($payment);
-            $meta['flexpay_raw'] = $payload;
+            // Ne pas stocker le payload brut (PII / fuite) — clés utiles seulement.
+            $meta['flexpay_callback_keys'] = array_keys($payload);
 
             if ($orderNumber && ! $transaction->transaction_id) {
                 $transaction->transaction_id = $orderNumber;
@@ -285,19 +322,61 @@ class FlexPayService
                 Log::info('FlexPayService: paiement échoué', [
                     'transaction_id' => $transaction->id,
                     'reference' => $transaction->reference,
-                    'message' => $payment->message,
                 ]);
 
                 return [
                     'success' => true,
                     'already_processed' => false,
                     'status' => 'failed',
-                    'message' => $payment->message ?: 'Paiement échoué',
+                    'message' => 'Paiement échoué',
                     'transaction_id' => $transaction->id,
                     'http_status' => 200,
                     'notify' => 'failed',
                 ];
             }
+
+            $amount = (float) $transaction->amount;
+            $expectedCurrency = strtoupper((string) (
+                $meta['currency']
+                ?? data_get($meta, 'flexpay_init.currency')
+                ?? 'USD'
+            ));
+
+            if ($gatewayAmount !== null && abs((float) $gatewayAmount - $amount) > 0.01) {
+                Log::error('FlexPayService: montant gateway divergent — crédit refusé', [
+                    'transaction_id' => $transaction->id,
+                    'expected' => $amount,
+                    'gateway' => $gatewayAmount,
+                ]);
+
+                return [
+                    'success' => false,
+                    'message' => 'Montant gateway incohérent',
+                    'http_status' => 422,
+                    'notify' => null,
+                ];
+            }
+
+            if ($gatewayCurrency !== null
+                && strtoupper((string) $gatewayCurrency) !== $expectedCurrency
+            ) {
+                Log::error('FlexPayService: devise gateway divergente — crédit refusé', [
+                    'transaction_id' => $transaction->id,
+                    'expected' => $expectedCurrency,
+                    'gateway' => $gatewayCurrency,
+                ]);
+
+                return [
+                    'success' => false,
+                    'message' => 'Devise gateway incohérente',
+                    'http_status' => 422,
+                    'notify' => null,
+                ];
+            }
+
+            $orderId = $meta['order_id'] ?? $transaction->order_id;
+            // Paiement commande : soldé la commande SANS créditer le wallet (évite double usage).
+            $isOrderPayment = filled($orderId);
 
             /** @var Wallet $wallet */
             $wallet = Wallet::query()
@@ -313,40 +392,44 @@ class FlexPayService
                     'notify' => null,
                 ];
             }
-
-            $amount = (float) $transaction->amount;
             $balanceBefore = (float) $wallet->balance;
 
-            $wallet->balance = $balanceBefore + $amount;
-            $wallet->total_deposited = (float) $wallet->total_deposited + $amount;
-            $wallet->save();
+            if (! $isOrderPayment) {
+                $wallet->balance = $balanceBefore + $amount;
+                $wallet->total_deposited = (float) $wallet->total_deposited + $amount;
+                $wallet->save();
+            }
 
             $transaction->status = 'completed';
+            $transaction->type = $isOrderPayment ? 'payment' : ($transaction->type ?: 'deposit');
             $transaction->balance_before = $balanceBefore;
-            $transaction->balance_after = $wallet->balance;
+            $transaction->balance_after = $isOrderPayment ? $balanceBefore : $wallet->balance;
             $transaction->completed_at = now();
             $transaction->metadata = $meta;
             $transaction->provider = $transaction->provider ?: 'flexpay';
             $transaction->save();
 
-            $orderId = $meta['order_id'] ?? $transaction->order_id;
-            if ($orderId) {
+            if ($isOrderPayment) {
                 $this->markOrderPaid((int) $orderId, $transaction);
             }
 
-            Log::info('FlexPayService: wallet crédité', [
+            Log::info('FlexPayService: paiement confirmé', [
                 'transaction_id' => $transaction->id,
                 'user_id' => $transaction->user_id,
                 'amount' => $amount,
                 'reference' => $transaction->reference,
                 'order_number' => $transaction->transaction_id,
+                'wallet_credited' => ! $isOrderPayment,
+                'order_id' => $orderId,
             ]);
 
             return [
                 'success' => true,
                 'already_processed' => false,
                 'status' => 'completed',
-                'message' => 'Paiement confirmé et wallet crédité',
+                'message' => $isOrderPayment
+                    ? 'Paiement confirmé et commande soldée'
+                    : 'Paiement confirmé et wallet crédité',
                 'transaction_id' => $transaction->id,
                 'http_status' => 200,
                 'notify' => 'completed',
@@ -403,7 +486,7 @@ class FlexPayService
                 'user_id' => $user->id,
                 'wallet_id' => $wallet->id,
                 'order_id' => $orderId,
-                'type' => 'deposit',
+                'type' => $orderId ? 'payment' : 'deposit',
                 'amount' => $amount,
                 'fee' => 0,
                 'net_amount' => $amount,
@@ -416,9 +499,11 @@ class FlexPayService
                 'description' => $description,
                 'metadata' => [
                     'provider' => $provider,
-                    'phone' => $phone,
+                    'phone_tail' => substr($phone, -4),
                     'order_id' => $orderId,
                     'user_id' => $user->id,
+                    // Wallet Salang = USD ledger ; CDF éventuel via taux futur (OPTGateway).
+                    'currency' => 'USD',
                 ],
             ]);
         });
@@ -429,6 +514,7 @@ class FlexPayService
             phone: $phone,
             reference: $reference,
             description: $description,
+            currency: 'USD',
         );
 
         if (! ($result['success'] ?? false)) {

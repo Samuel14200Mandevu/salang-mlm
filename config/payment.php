@@ -20,8 +20,10 @@ return [
         ],
         'mobile_money' => [
             'enabled' => env('MOBILE_MONEY_ENABLED', true),
-            'providers' => ['Airtel Money', 'Orange Money', 'M-Pesa'],
-            'default' => env('MOBILE_MONEY_DEFAULT_PROVIDER', 'Orange Money'),
+            // Passerelle active : OPTGateway (mobile_money, illicocash, card, pepele).
+            'gateway' => 'optgateway',
+            'providers' => ['Airtel Money', 'Orange Money', 'M-Pesa', 'Afrimoney', 'illicocash', 'card'],
+            'default' => env('MOBILE_MONEY_DEFAULT_PROVIDER', 'mobile_money'),
             'api_key' => env('MOBILE_MONEY_API_KEY', ''),
             'api_secret' => env('MOBILE_MONEY_API_SECRET', ''),
             'base_url' => env('MOBILE_MONEY_BASE_URL', ''),
@@ -88,8 +90,15 @@ return [
     |--------------------------------------------------------------------------
     */
 
+    /*
+    | Wallet ledger Salang = USD (balance users.wallets.currency).
+    | CDF : accepté côté PSP (OPTGateway / caisse) puis converti ou stocké
+    | en métadonnée de transaction ; ne pas mélanger les soldes wallet sans taux.
+    */
     'currencies' => [
         'default' => 'USD',
-        'supported' => ['USD', 'EUR', 'GBP', 'CFA'],
+        'wallet_ledger' => 'USD',
+        'supported' => ['USD', 'CDF', 'EUR', 'GBP', 'CFA'],
+        'psp' => ['USD', 'CDF'],
     ],
 ];

@@ -4,13 +4,14 @@ namespace App\Http\Controllers;
 
 use App\Models\Order;
 use App\Models\Transaction;
-use App\Models\Wallet;
 use App\Models\User;
+use App\Models\Wallet;
 use App\Services\BinancePayService;
-use App\Services\FlexPayService;
-use App\Services\MLM\MonthlyCommissionService;
-use App\Services\PaymentService;
 use App\Services\MobileMoneyService;
+use App\Services\MLM\MonthlyCommissionService;
+use App\Services\OptGatewayService;
+use App\Services\PaymentService;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
@@ -19,49 +20,70 @@ use Illuminate\Support\Facades\Log;
 class WebhookController extends Controller
 {
     protected MonthlyCommissionService $commissionService;
+
     protected PaymentService $paymentService;
+
     protected MobileMoneyService $mobileMoneyService;
-    protected FlexPayService $flexPayService;
+
+    protected OptGatewayService $optGatewayService;
+
     protected BinancePayService $binancePayService;
 
     public function __construct(
         MonthlyCommissionService $commissionService,
         PaymentService $paymentService,
         MobileMoneyService $mobileMoneyService,
-        FlexPayService $flexPayService,
+        OptGatewayService $optGatewayService,
         BinancePayService $binancePayService
     ) {
         $this->commissionService = $commissionService;
         $this->paymentService = $paymentService;
         $this->mobileMoneyService = $mobileMoneyService;
-        $this->flexPayService = $flexPayService;
+        $this->optGatewayService = $optGatewayService;
         $this->binancePayService = $binancePayService;
     }
 
     /**
-     * Webhook FlexPay (Orange Money, Airtel Money, M-Pesa).
-     * Pas de middleware HMAC générique : validation via SDK handleCallback (+ check statut).
-     * Crédit idempotent dans FlexPayService::processCallback.
+     * FlexPay retiré — utiliser POST /webhook/optgateway.
      */
-    public function flexpay(Request $request)
+    public function flexpay(Request $request): JsonResponse
     {
-        $data = $request->all();
+        Log::info('FlexPay webhook reçu mais désactivé — migrer vers OPTGateway');
 
-        Log::info('FlexPay Webhook received', [
-            'orderNumber' => $data['orderNumber'] ?? null,
-            'reference' => $data['reference'] ?? null,
-            'code' => $data['code'] ?? null,
+        return response()->json([
+            'success' => false,
+            'message' => 'FlexPay désactivé. Utilisez POST /webhook/optgateway.',
+        ], 410);
+    }
+
+    /**
+     * Webhook OPTGateway (signature via middleware webhook.optgateway).
+     * Crédit / solde commande idempotent dans OptGatewayService::processWebhook.
+     */
+    public function optgateway(Request $request): JsonResponse
+    {
+        $payload = json_decode($request->getContent(), true);
+        if (! is_array($payload)) {
+            $payload = $request->all();
+        }
+
+        Log::info('OPTGateway webhook received', [
+            'type' => $payload['type'] ?? null,
+            'id' => $payload['id'] ?? null,
+            'reference' => data_get($payload, 'data.reference') ?? ($payload['reference'] ?? null),
         ]);
 
         try {
-            $result = $this->flexPayService->processCallback($data);
+            $result = $this->optGatewayService->processWebhook($payload);
 
             if (($result['already_processed'] ?? false) === false
                 && ($result['status'] ?? null) === 'completed'
                 && ! empty($result['transaction_id'])
             ) {
-                $eventId = (string) ($data['reference'] ?? $data['orderNumber'] ?? $result['transaction_id']);
-                $this->markWebhookProcessed('flexpay', $eventId);
+                $eventId = (string) ($payload['id']
+                    ?? data_get($payload, 'data.reference')
+                    ?? $result['transaction_id']);
+                $this->markWebhookProcessed('optgateway', $eventId);
             }
 
             return response()->json([
@@ -72,14 +94,13 @@ class WebhookController extends Controller
                 'transaction_id' => $result['transaction_id'] ?? null,
             ], (int) ($result['http_status'] ?? 200));
         } catch (\Throwable $e) {
-            Log::error('FlexPay Webhook Error', [
+            Log::error('OPTGateway Webhook Error', [
                 'error' => $e->getMessage(),
-                'trace' => $e->getTraceAsString(),
             ]);
 
             return response()->json([
                 'error' => 'Internal server error',
-                'message' => $e->getMessage(),
+                'message' => 'Erreur lors du traitement du webhook',
             ], 500);
         }
     }
@@ -87,7 +108,7 @@ class WebhookController extends Controller
     /**
      * Webhook Binance Pay (signature via middleware webhook.binance).
      */
-    public function binancepay(Request $request)
+    public function binancepay(Request $request): JsonResponse
     {
         Log::info('Binance Pay webhook received', [
             'bizStatus' => $request->input('bizStatus'),
@@ -108,306 +129,335 @@ class WebhookController extends Controller
 
             return response()->json([
                 'returnCode' => 'FAIL',
-                'returnMessage' => $e->getMessage(),
+                'returnMessage' => 'Internal error',
             ], 200);
         }
     }
 
     /**
-     * Webhook Crypto (Coinbase) — DEPRECATED: Coinbase Commerce ferme en Mars 2026.
+     * Webhook Crypto (legacy) — HMAC obligatoire + réconciliation pending.
      */
-    public function crypto(Request $request)
+    public function crypto(Request $request): JsonResponse
     {
-        Log::info('Crypto webhook received', $request->all());
-
-        $data = $this->validateCryptoRequest($request);
-
-        try {
-            DB::beginTransaction();
-
-            $user = User::find($data['user_id']);
-            if (!$user) {
-                return response()->json(['error' => 'User not found'], 404);
-            }
-
-            $wallet = $user->wallet;
-            if (!$wallet) {
-                return response()->json(['error' => 'Wallet not found'], 404);
-            }
-
-            $existing = Transaction::where('reference', $data['transaction_id'])->first();
-            if ($existing) {
-                return response()->json(['message' => 'Transaction already processed'], 200);
-            }
-
-            if ($data['status'] === 'confirmed' || $data['status'] === 'completed') {
-                $balanceBefore = $wallet->balance;
-                $wallet->balance += $data['amount'];
-                $wallet->total_deposited += $data['amount'];
-                $wallet->save();
-
-                Transaction::create([
-                    'user_id' => $user->id,
-                    'wallet_id' => $wallet->id,
-                    'type' => 'deposit',
-                    'amount' => $data['amount'],
-                    'fee' => 0,
-                    'net_amount' => $data['amount'],
-                    'balance_before' => $balanceBefore,
-                    'balance_after' => $wallet->balance,
-                    'status' => 'completed',
-                    'reference' => $data['transaction_id'],
-                    'description' => "Crypto deposit {$data['currency']} on {$data['network']}",
-                    'metadata' => json_encode([
-                        'tx_hash' => $data['tx_hash'] ?? null,
-                        'network' => $data['network'],
-                        'currency' => $data['currency'],
-                    ]),
-                    'completed_at' => now(),
-                ]);
-
-                if (isset($data['order_id'])) {
-                    $this->processOrderPayment($user, $data['order_id']);
-                }
-            }
-
-            DB::commit();
-
-            return response()->json([
-                'success' => true,
-                'message' => 'Crypto webhook processed successfully'
-            ]);
-
-        } catch (\Exception $e) {
-            DB::rollBack();
-            Log::error('Error processing crypto webhook', [
-                'error' => $e->getMessage(),
-                'data' => $request->all()
-            ]);
-
-            return response()->json([
-                'error' => 'Internal server error',
-                'message' => $e->getMessage()
-            ], 500);
-        }
-    }
-
-    /**
-     * Webhook Mobile Money (Legacy - à garder pour compatibilité)
-     */
-    public function mobileMoney(Request $request)
-    {
-        Log::info('Mobile Money webhook received', $request->all());
-
-        $data = $this->validateMobileMoneyRequest($request);
-
-        try {
-            DB::beginTransaction();
-
-            $user = User::find($data['user_id']);
-            if (!$user) {
-                return response()->json(['error' => 'User not found'], 404);
-            }
-
-            $wallet = $user->wallet;
-            if (!$wallet) {
-                return response()->json(['error' => 'Wallet not found'], 404);
-            }
-
-            $existing = Transaction::where('reference', $data['transaction_id'])->first();
-            if ($existing) {
-                return response()->json(['message' => 'Transaction already processed'], 200);
-            }
-
-            if ($data['status'] === 'success') {
-                $balanceBefore = $wallet->balance;
-                $wallet->balance += $data['amount'];
-                $wallet->total_deposited += $data['amount'];
-                $wallet->save();
-
-                Transaction::create([
-                    'user_id' => $user->id,
-                    'wallet_id' => $wallet->id,
-                    'type' => 'deposit',
-                    'amount' => $data['amount'],
-                    'fee' => 0,
-                    'net_amount' => $data['amount'],
-                    'balance_before' => $balanceBefore,
-                    'balance_after' => $wallet->balance,
-                    'status' => 'completed',
-                    'reference' => $data['transaction_id'],
-                    'description' => "Mobile Money deposit {$data['provider']}",
-                    'metadata' => json_encode([
-                        'provider' => $data['provider'],
-                        'phone_number' => $data['phone_number'],
-                    ]),
-                    'completed_at' => now(),
-                ]);
-
-                if (isset($data['order_id'])) {
-                    $this->processOrderPayment($user, $data['order_id']);
-                }
-            }
-
-            DB::commit();
-
-            return response()->json([
-                'success' => true,
-                'message' => 'Mobile Money webhook processed successfully'
-            ]);
-
-        } catch (\Exception $e) {
-            DB::rollBack();
-            Log::error('Error processing mobile money webhook', [
-                'error' => $e->getMessage(),
-                'data' => $request->all()
-            ]);
-
-            return response()->json([
-                'error' => 'Internal server error',
-                'message' => $e->getMessage()
-            ], 500);
-        }
-    }
-
-    /**
-     * Webhook Générique (pour compatibilité)
-     */
-    public function payment(Request $request)
-    {
-        Log::info('Payment webhook received', $request->all());
+        Log::info('Crypto webhook received', [
+            'transaction_id' => $request->input('transaction_id'),
+            'status' => $request->input('status'),
+        ]);
 
         $data = $request->validate([
             'transaction_id' => 'required|string',
-            'user_id' => 'required|exists:users,id',
-            'amount' => 'required|numeric',
-            'status' => 'required|in:completed,pending,failed',
-            'payment_method' => 'required|string',
-            'order_id' => 'nullable|string',
-            'metadata' => 'nullable|array',
-        ]);
-
-        try {
-            DB::beginTransaction();
-
-            $user = User::find($data['user_id']);
-            $wallet = $user->wallet;
-
-            if (!$wallet) {
-                return response()->json(['error' => 'Wallet not found'], 404);
-            }
-
-            $existing = Transaction::where('reference', $data['transaction_id'])->first();
-            if ($existing) {
-                return response()->json(['message' => 'Transaction already processed'], 200);
-            }
-
-            if ($data['status'] === 'completed') {
-                $balanceBefore = $wallet->balance;
-                $wallet->balance += $data['amount'];
-                $wallet->total_deposited += $data['amount'];
-                $wallet->save();
-
-                Transaction::create([
-                    'user_id' => $user->id,
-                    'wallet_id' => $wallet->id,
-                    'type' => 'deposit',
-                    'amount' => $data['amount'],
-                    'fee' => 0,
-                    'net_amount' => $data['amount'],
-                    'balance_before' => $balanceBefore,
-                    'balance_after' => $wallet->balance,
-                    'status' => 'completed',
-                    'reference' => $data['transaction_id'],
-                    'description' => "Deposit via {$data['payment_method']}",
-                    'metadata' => json_encode($data['metadata'] ?? []),
-                    'completed_at' => now(),
-                ]);
-
-                if (isset($data['order_id'])) {
-                    $this->processOrderPayment($user, $data['order_id']);
-                }
-            }
-
-            DB::commit();
-
-            return response()->json([
-                'success' => true,
-                'message' => 'Payment webhook processed successfully'
-            ]);
-
-        } catch (\Exception $e) {
-            DB::rollBack();
-            Log::error('Error processing payment webhook', [
-                'error' => $e->getMessage(),
-                'data' => $request->all()
-            ]);
-
-            return response()->json([
-                'error' => 'Internal server error',
-                'message' => $e->getMessage()
-            ], 500);
-        }
-    }
-
-    /**
-     * Valider la requête crypto
-     */
-    private function validateCryptoRequest($request)
-    {
-        return $request->validate([
-            'transaction_id' => 'required|string',
-            'user_id' => 'required|exists:users,id',
             'amount' => 'required|numeric',
             'currency' => 'required|string',
             'network' => 'required|string',
-            'status' => 'required|string|in:confirmed,pending,failed',
+            'status' => 'required|string|in:confirmed,pending,failed,completed',
             'tx_hash' => 'nullable|string',
             'order_id' => 'nullable|string',
+            'user_id' => 'nullable|integer',
         ]);
+
+        return $this->settleLegacyPendingWebhook(
+            providerLabel: 'crypto',
+            reference: $data['transaction_id'],
+            payloadAmount: (float) $data['amount'],
+            payloadCurrency: strtoupper($data['currency']),
+            successStatuses: ['confirmed', 'completed'],
+            status: $data['status'],
+            orderId: $data['order_id'] ?? null,
+            extraMeta: [
+                'network' => $data['network'],
+                'tx_hash' => $data['tx_hash'] ?? null,
+            ]
+        );
     }
 
     /**
-     * Valider la requête Mobile Money (Legacy)
+     * Webhook Mobile Money (legacy) — HMAC obligatoire + réconciliation pending.
      */
-    private function validateMobileMoneyRequest($request)
+    public function mobileMoney(Request $request): JsonResponse
     {
-        return $request->validate([
+        Log::info('Mobile Money webhook received', [
+            'transaction_id' => $request->input('transaction_id'),
+            'status' => $request->input('status'),
+            'provider' => $request->input('provider'),
+        ]);
+
+        $data = $request->validate([
             'transaction_id' => 'required|string',
-            'user_id' => 'required|exists:users,id',
             'amount' => 'required|numeric',
+            'currency' => 'nullable|string',
             'provider' => 'required|string|in:Airtel,Orange,M-Pesa',
             'phone_number' => 'required|string',
             'status' => 'required|string|in:success,pending,failed',
             'order_id' => 'nullable|string',
+            'user_id' => 'nullable|integer',
         ]);
+
+        return $this->settleLegacyPendingWebhook(
+            providerLabel: 'mobile_money',
+            reference: $data['transaction_id'],
+            payloadAmount: (float) $data['amount'],
+            payloadCurrency: strtoupper((string) ($data['currency'] ?? 'USD')),
+            successStatuses: ['success'],
+            status: $data['status'],
+            orderId: $data['order_id'] ?? null,
+            extraMeta: [
+                'provider' => $data['provider'],
+                'phone_number' => $data['phone_number'],
+            ]
+        );
     }
 
     /**
-     * Traiter le paiement d'une commande
+     * Webhook générique (legacy) — HMAC obligatoire + réconciliation pending.
      */
-    private function processOrderPayment($user, $orderId)
+    public function payment(Request $request): JsonResponse
     {
-        $order = Order::where('order_number', $orderId)
+        Log::info('Payment webhook received', [
+            'transaction_id' => $request->input('transaction_id'),
+            'status' => $request->input('status'),
+            'payment_method' => $request->input('payment_method'),
+        ]);
+
+        $data = $request->validate([
+            'transaction_id' => 'required|string',
+            'amount' => 'required|numeric',
+            'currency' => 'nullable|string',
+            'status' => 'required|in:completed,pending,failed',
+            'payment_method' => 'required|string',
+            'order_id' => 'nullable|string',
+            'user_id' => 'nullable|integer',
+            'metadata' => 'nullable|array',
+        ]);
+
+        return $this->settleLegacyPendingWebhook(
+            providerLabel: 'payment',
+            reference: $data['transaction_id'],
+            payloadAmount: (float) $data['amount'],
+            payloadCurrency: strtoupper((string) ($data['currency'] ?? 'USD')),
+            successStatuses: ['completed'],
+            status: $data['status'],
+            orderId: $data['order_id'] ?? null,
+            extraMeta: array_merge($data['metadata'] ?? [], [
+                'payment_method' => $data['payment_method'],
+            ])
+        );
+    }
+
+    /**
+     * Crédite uniquement une transaction pending existante, après contrôle montant/devise.
+     * Ignore user_id du payload (source de vérité = ligne en base).
+     */
+    protected function settleLegacyPendingWebhook(
+        string $providerLabel,
+        string $reference,
+        float $payloadAmount,
+        string $payloadCurrency,
+        array $successStatuses,
+        string $status,
+        ?string $orderId,
+        array $extraMeta = []
+    ): JsonResponse {
+        try {
+            $result = DB::transaction(function () use (
+                $providerLabel,
+                $reference,
+                $payloadAmount,
+                $payloadCurrency,
+                $successStatuses,
+                $status,
+                $orderId,
+                $extraMeta
+            ) {
+                $transaction = Transaction::query()
+                    ->where('reference', $reference)
+                    ->lockForUpdate()
+                    ->first();
+
+                if (! $transaction) {
+                    Log::warning('Legacy webhook: transaction pending introuvable', [
+                        'provider' => $providerLabel,
+                        'reference' => $reference,
+                    ]);
+
+                    return [
+                        'success' => false,
+                        'http_status' => 404,
+                        'message' => 'Transaction introuvable',
+                    ];
+                }
+
+                if ($transaction->status === 'completed') {
+                    return [
+                        'success' => true,
+                        'http_status' => 200,
+                        'message' => 'Transaction already processed',
+                        'already_processed' => true,
+                        'transaction_id' => $transaction->id,
+                    ];
+                }
+
+                if (in_array($transaction->status, ['failed', 'cancelled'], true)) {
+                    return [
+                        'success' => true,
+                        'http_status' => 200,
+                        'message' => 'Transaction déjà clôturée',
+                        'already_processed' => true,
+                        'transaction_id' => $transaction->id,
+                    ];
+                }
+
+                if (! in_array($status, $successStatuses, true)) {
+                    if ($status === 'failed') {
+                        $transaction->status = 'failed';
+                        $meta = is_array($transaction->metadata) ? $transaction->metadata : [];
+                        $transaction->metadata = array_merge($meta, ['legacy_webhook' => $extraMeta]);
+                        $transaction->save();
+                    }
+
+                    return [
+                        'success' => true,
+                        'http_status' => 200,
+                        'message' => 'Statut non créditable enregistré',
+                        'transaction_id' => $transaction->id,
+                    ];
+                }
+
+                $expectedAmount = (float) $transaction->amount;
+                $expectedCurrency = strtoupper((string) (
+                    data_get($transaction->metadata, 'currency') ?? 'USD'
+                ));
+
+                if (abs($payloadAmount - $expectedAmount) > 0.01) {
+                    Log::error('Legacy webhook: montant divergent', [
+                        'provider' => $providerLabel,
+                        'reference' => $reference,
+                        'expected' => $expectedAmount,
+                        'payload' => $payloadAmount,
+                    ]);
+
+                    return [
+                        'success' => false,
+                        'http_status' => 422,
+                        'message' => 'Montant incohérent avec la transaction en attente',
+                    ];
+                }
+
+                if ($payloadCurrency !== $expectedCurrency) {
+                    Log::error('Legacy webhook: devise divergente', [
+                        'provider' => $providerLabel,
+                        'reference' => $reference,
+                        'expected' => $expectedCurrency,
+                        'payload' => $payloadCurrency,
+                    ]);
+
+                    return [
+                        'success' => false,
+                        'http_status' => 422,
+                        'message' => 'Devise incohérente avec la transaction en attente',
+                    ];
+                }
+
+                $wallet = Wallet::query()
+                    ->whereKey($transaction->wallet_id)
+                    ->lockForUpdate()
+                    ->first();
+
+                if (! $wallet) {
+                    return [
+                        'success' => false,
+                        'http_status' => 404,
+                        'message' => 'Portefeuille introuvable',
+                    ];
+                }
+
+                $balanceBefore = (float) $wallet->balance;
+                $wallet->balance = $balanceBefore + $expectedAmount;
+                $wallet->total_deposited = (float) $wallet->total_deposited + $expectedAmount;
+                $wallet->save();
+
+                $meta = is_array($transaction->metadata) ? $transaction->metadata : [];
+                $transaction->status = 'completed';
+                $transaction->balance_before = $balanceBefore;
+                $transaction->balance_after = $wallet->balance;
+                $transaction->completed_at = now();
+                $transaction->metadata = array_merge($meta, [
+                    'legacy_webhook' => $extraMeta,
+                    'settled_via' => $providerLabel,
+                ]);
+                $transaction->save();
+
+                if ($orderId) {
+                    $user = User::query()->find($transaction->user_id);
+                    if ($user) {
+                        $this->processOrderPayment($user, $orderId);
+                    }
+                }
+
+                return [
+                    'success' => true,
+                    'http_status' => 200,
+                    'message' => 'Webhook processed successfully',
+                    'already_processed' => false,
+                    'transaction_id' => $transaction->id,
+                ];
+            });
+
+            if (($result['already_processed'] ?? false) === false
+                && ($result['success'] ?? false) === true
+                && ! empty($result['transaction_id'])
+            ) {
+                $this->markWebhookProcessed($providerLabel, $reference);
+            }
+
+            return response()->json([
+                'success' => (bool) ($result['success'] ?? false),
+                'message' => $result['message'] ?? 'Webhook reçu',
+                'already_processed' => (bool) ($result['already_processed'] ?? false),
+                'transaction_id' => $result['transaction_id'] ?? null,
+            ], (int) ($result['http_status'] ?? 200));
+        } catch (\Throwable $e) {
+            Log::error('Legacy webhook error', [
+                'provider' => $providerLabel,
+                'error' => $e->getMessage(),
+            ]);
+
+            return response()->json([
+                'error' => 'Internal server error',
+                'message' => 'Erreur lors du traitement du webhook',
+            ], 500);
+        }
+    }
+
+    /**
+     * Traiter le paiement d'une commande liée (legacy).
+     */
+    private function processOrderPayment(User $user, string|int $orderId): void
+    {
+        $order = Order::query()
+            ->where('order_number', $orderId)
             ->orWhere('id', $orderId)
             ->first();
 
-        if (!$order) {
+        if (! $order) {
             Log::warning('Order not found', ['order_id' => $orderId]);
+
             return;
         }
 
-        // Vérifier que la commande appartient à l'utilisateur
-        if ($order->user_id !== $user->id) {
+        if ((int) $order->user_id !== (int) $user->id) {
             Log::warning('Order does not belong to user', [
                 'order_id' => $order->id,
                 'order_user' => $order->user_id,
-                'user' => $user->id
+                'user' => $user->id,
             ]);
+
             return;
         }
 
-        // Mettre à jour la commande
+        if (in_array($order->payment_status, ['completed', 'paid'], true)) {
+            return;
+        }
+
         $order->payment_status = 'completed';
         $order->paid_at = now();
         $order->save();
@@ -418,36 +468,33 @@ class WebhookController extends Controller
             'user_id' => $user->id,
         ]);
 
-        // Déclencher les commissions si nécessaire
         try {
             if (class_exists(\App\Services\MLM\MonthlyCommissionService::class)) {
                 $this->commissionService->calculateOrderCommissions($order);
-                Log::info('Commissions calculated for order', ['order_id' => $order->id]);
             }
         } catch (\Exception $e) {
             Log::error('Error calculating commissions', [
                 'order_id' => $order->id,
-                'error' => $e->getMessage()
+                'error' => $e->getMessage(),
             ]);
         }
 
-        // Envoyer une notification
         try {
             $user->notify(new \App\Notifications\PaymentReceivedNotification(
                 $order->total,
-                'FlexPay',
+                'Payment',
                 $order->id
             ));
         } catch (\Exception $e) {
             Log::error('Error sending payment notification', [
                 'user_id' => $user->id,
-                'error' => $e->getMessage()
+                'error' => $e->getMessage(),
             ]);
         }
     }
 
     /**
-     * Idempotence : true si l'événement peut être traité, false si déjà vu.
+     * Idempotence cache : true si l'événement peut être enregistré.
      */
     protected function markWebhookProcessed(string $provider, string $eventId): bool
     {
