@@ -77,6 +77,7 @@ class WalletController extends Controller
         // Historique portefeuille : dépôts, retraits, retours de fonds — pas les commissions.
         $transactions = Transaction::where('user_id', $user->id)
             ->whereIn('type', ['deposit', 'withdrawal', 'refund'])
+            ->visibleToMember()
             ->orderBy('created_at', 'desc')
             ->paginate(15)
             ->appends([
@@ -253,6 +254,7 @@ class WalletController extends Controller
 
         $deposits = Transaction::where('user_id', $user->id)
             ->where('type', 'deposit')
+            ->visibleToMember()
             ->orderBy('created_at', 'desc')
             ->take(10)
             ->get();
@@ -422,8 +424,8 @@ class WalletController extends Controller
     }
 
     /**
-     * Annule un dépôt encore pending (ex. essai OPTGateway non abouti).
-     * N'altère jamais le solde wallet.
+     * Annule un dépôt pending, ou retire de l'historique un dépôt failed/cancelled.
+     * N'altère jamais le solde wallet ; refuse les dépôts completed.
      */
     public function cancelDeposit(Request $request, Transaction $transaction)
     {
@@ -440,41 +442,58 @@ class WalletController extends Controller
             }
 
             if ($locked->type !== 'deposit') {
-                return ['ok' => false, 'message' => 'Seuls les dépôts peuvent être annulés ici.', 'status' => 422];
+                return ['ok' => false, 'message' => 'Seuls les dépôts peuvent être gérés ici.', 'status' => 422];
             }
 
-            if ($locked->status !== 'pending') {
+            if ($locked->status === 'completed') {
                 return [
                     'ok' => false,
-                    'message' => 'Ce dépôt n’est plus en attente (déjà '.$locked->status.').',
+                    'message' => 'Un dépôt confirmé ne peut pas être supprimé.',
+                    'status' => 422,
+                ];
+            }
+
+            if (! in_array($locked->status, ['pending', 'failed', 'cancelled'], true)) {
+                return [
+                    'ok' => false,
+                    'message' => 'Ce dépôt ne peut pas être retiré (statut '.$locked->status.').',
                     'status' => 422,
                 ];
             }
 
             $meta = is_array($locked->metadata) ? $locked->metadata : [];
-            $meta['cancelled_by'] = 'member';
-            $meta['cancelled_at'] = now()->toIso8601String();
 
-            $locked->status = 'cancelled';
+            if ($locked->status === 'pending') {
+                $meta['cancelled_by'] = 'member';
+                $meta['cancelled_at'] = now()->toIso8601String();
+                $locked->status = 'cancelled';
+                $message = 'Dépôt annulé. Il n’attend plus de confirmation réseau.';
+            } else {
+                $meta['hidden_by_member'] = true;
+                $meta['hidden_by_member_at'] = now()->toIso8601String();
+                $message = 'Dépôt retiré de votre historique.';
+            }
+
             $locked->metadata = $meta;
             $locked->save();
 
-            Log::info('Wallet deposit cancelled by member', [
+            Log::info('Wallet deposit dismissed by member', [
                 'user_id' => $user->id,
                 'transaction_id' => $locked->id,
                 'reference' => $locked->reference,
+                'status' => $locked->status,
             ]);
 
-            return ['ok' => true, 'message' => 'Dépôt annulé.', 'status' => 200];
+            return ['ok' => true, 'message' => $message, 'status' => 200];
         });
 
         if (! ($result['ok'] ?? false)) {
-            return back()->with('error', $result['message'] ?? 'Annulation impossible.');
+            return back()->with('error', $result['message'] ?? 'Action impossible.');
         }
 
         return redirect()
             ->route('wallet.index')
-            ->with('success', 'Dépôt annulé. Il n’attend plus de confirmation réseau.');
+            ->with('success', $result['message'] ?? 'Dépôt mis à jour.');
     }
 
     public function showTransaction(int $id)

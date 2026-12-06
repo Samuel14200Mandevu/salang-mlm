@@ -2,21 +2,27 @@
     /** @var \App\Models\Transaction $deposit */
     $compact = $compact ?? false;
     $iconOnly = $iconOnly ?? false;
+    $canDismiss = $deposit->canBeDismissedByMember();
+    $isPending = $deposit->status === 'pending';
+    $confirm = $isPending
+        ? 'Annuler ce dépôt en attente ? Aucun montant ne sera débité ni crédité.'
+        : 'Retirer ce dépôt de votre historique ?';
+    $label = $isPending ? 'Annuler le dépôt' : 'Supprimer de l’historique';
 @endphp
-@if($deposit->type === 'deposit' && $deposit->status === 'pending')
+@if($canDismiss)
     <form
         method="POST"
         action="{{ route('wallet.deposits.cancel', $deposit) }}"
         class="{{ $iconOnly ? 'member-wallet-cancel-form shrink-0' : ($compact ? 'inline' : 'mt-3 w-full') }}"
-        onsubmit="return confirm('Annuler ce dépôt en attente ? Aucun montant ne sera débité ni crédité.');"
+        onsubmit="return confirm(@js($confirm));"
     >
         @csrf
         @if($iconOnly)
             <button
                 type="submit"
                 class="member-wallet-cancel-icon inline-flex h-9 w-9 items-center justify-center rounded-full border border-red-300 bg-red-50 text-red-600 shadow-sm hover:bg-red-100 dark:border-red-700 dark:bg-red-950/40 dark:text-red-300"
-                title="Annuler le dépôt"
-                aria-label="Annuler le dépôt"
+                title="{{ $label }}"
+                aria-label="{{ $label }}"
             >
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
                     <path stroke-linecap="round" stroke-linejoin="round" d="M3 6h18"/>
@@ -32,7 +38,7 @@
                     ? 'btn btn-outline btn-sm text-amber-800 border-amber-300 hover:bg-amber-100'
                     : 'btn btn-outline w-full text-amber-800 border-amber-300 hover:bg-amber-50 dark:text-amber-200 dark:border-amber-700' }}"
             >
-                Annuler le dépôt
+                {{ $label }}
             </button>
         @endif
     </form>

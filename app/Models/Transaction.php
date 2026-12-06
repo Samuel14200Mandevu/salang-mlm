@@ -76,6 +76,32 @@ class Transaction extends Model
         return $query->where('status', 'failed');
     }
 
+    /**
+     * Masque les dépôts que le membre a retirés de son historique UI.
+     */
+    public function scopeVisibleToMember($query)
+    {
+        return $query->where(function ($q) {
+            $q->whereNull('metadata')
+                ->orWhereNull('metadata->hidden_by_member')
+                ->orWhere('metadata->hidden_by_member', false);
+        });
+    }
+
+    public function isHiddenByMember(): bool
+    {
+        $meta = is_array($this->metadata) ? $this->metadata : [];
+
+        return (bool) ($meta['hidden_by_member'] ?? false);
+    }
+
+    public function canBeDismissedByMember(): bool
+    {
+        return $this->type === 'deposit'
+            && in_array($this->status, ['pending', 'failed', 'cancelled'], true)
+            && ! $this->isHiddenByMember();
+    }
+
     public function scopeType($query, $type)
     {
         return $query->where('type', $type);

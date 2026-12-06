@@ -493,6 +493,31 @@ class PaymentSecurityHardeningTest extends TestCase
         $this->assertSame('completed', $tx->fresh()->status);
     }
 
+    public function test_member_can_hide_failed_deposit_from_history(): void
+    {
+        $owner = $this->createMember();
+        [, $wallet, $tx] = $this->createPendingDeposit($owner, 1, 'OG-HIDE-FAIL');
+        $tx->update(['status' => 'failed']);
+        $balanceBefore = (float) $wallet->balance;
+
+        $this->actingAs($owner)
+            ->post(route('wallet.deposits.cancel', $tx))
+            ->assertRedirect(route('wallet.index'));
+
+        $fresh = $tx->fresh();
+        $this->assertSame('failed', $fresh->status);
+        $this->assertTrue((bool) data_get($fresh->metadata, 'hidden_by_member'));
+        $this->assertEqualsWithDelta($balanceBefore, (float) $wallet->fresh()->balance, 0.01);
+
+        $visibleIds = Transaction::query()
+            ->where('user_id', $owner->id)
+            ->where('type', 'deposit')
+            ->visibleToMember()
+            ->pluck('id');
+
+        $this->assertFalse($visibleIds->contains($tx->id));
+    }
+
     public function test_confirm_mobile_payment_blocked_without_gateway_proof(): void
     {
         $owner = $this->createMember();
