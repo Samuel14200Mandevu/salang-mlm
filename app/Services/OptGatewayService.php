@@ -295,22 +295,16 @@ class OptGatewayService
             ?? $data['merchant_reference']
             ?? null;
 
-        if (! $reference) {
-            return [
-                'success' => false,
-                'message' => 'Référence manquante',
-                'http_status' => 400,
-            ];
-        }
-
         $isSuccess = in_array($eventType, self::SUCCESS_EVENTS, true)
             || in_array(strtolower((string) ($data['status'] ?? '')), ['succeeded', 'completed', 'paid'], true);
         $isFailure = in_array($eventType, self::FAILURE_EVENTS, true)
             || in_array(strtolower((string) ($data['status'] ?? '')), ['failed', 'expired', 'cancelled'], true);
 
+        // ping / événements non actionnables (test dashboard) : ack 200 même sans référence.
         if (! $isSuccess && ! $isFailure) {
             Log::info('OptGatewayService: événement ignoré', [
                 'type' => $eventType,
+                'id' => $eventId !== '' ? $eventId : null,
                 'reference' => $reference,
             ]);
 
@@ -320,6 +314,14 @@ class OptGatewayService
                 'status' => 'ignored',
                 'message' => 'Événement non créditable ignoré',
                 'http_status' => 200,
+            ];
+        }
+
+        if (! $reference) {
+            return [
+                'success' => false,
+                'message' => 'Référence manquante',
+                'http_status' => 400,
             ];
         }
 

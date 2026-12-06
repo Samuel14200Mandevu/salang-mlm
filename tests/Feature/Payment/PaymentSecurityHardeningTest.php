@@ -214,6 +214,32 @@ class PaymentSecurityHardeningTest extends TestCase
         $this->assertSame('pending', Transaction::where('reference', 'OG-BAD-SIG')->value('status'));
     }
 
+    public function test_optgateway_webhook_ping_acks_without_reference(): void
+    {
+        $this->signedOptGatewayCall([
+            'id' => 'evt_AiI-PAlK_3xCCKth',
+            'type' => 'ping',
+        ])
+            ->assertOk()
+            ->assertJsonPath('success', true)
+            ->assertJsonPath('status', 'ignored');
+    }
+
+    public function test_optgateway_webhook_payment_event_requires_reference(): void
+    {
+        $this->signedOptGatewayCall([
+            'id' => 'evt_no_ref',
+            'type' => 'checkout.session.completed',
+            'data' => [
+                'amount' => '25.00',
+                'currency' => 'USD',
+                'status' => 'succeeded',
+            ],
+        ])
+            ->assertStatus(400)
+            ->assertJsonPath('success', false);
+    }
+
     public function test_optgateway_webhook_idempotent_no_double_credit(): void
     {
         $owner = $this->createMember();
