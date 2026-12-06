@@ -626,6 +626,122 @@
         width: 100%;
         justify-content: center;
     }
+
+    .cash-pos-amount {
+        position: relative;
+    }
+    .cash-pos-amount .input {
+        width: 100%;
+        padding-right: 3rem;
+    }
+    .cash-pos-amount__unit {
+        position: absolute;
+        right: 0.85rem;
+        top: 50%;
+        transform: translateY(-50%);
+        font-size: 0.75rem;
+        font-weight: 650;
+        color: var(--text-secondary);
+        letter-spacing: 0.04em;
+        pointer-events: none;
+    }
+    .cash-pos-toggle {
+        position: relative;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 0.45rem;
+        width: 100%;
+        min-height: 2.65rem;
+        padding: 0.55rem 1rem;
+        border-radius: 8px;
+        border: 1px solid var(--border-color);
+        background: var(--bg-input, var(--bg-secondary, #f4f6f8));
+        color: var(--text-secondary);
+        font-size: 0.8125rem;
+        font-weight: 650;
+        letter-spacing: 0.02em;
+        cursor: pointer;
+        user-select: none;
+        transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease, box-shadow 0.15s ease;
+        white-space: nowrap;
+    }
+    .cash-pos-toggle:hover {
+        border-color: var(--primary, #1E5DAD);
+        color: var(--primary, #1E5DAD);
+    }
+    .cash-pos-toggle__input {
+        position: absolute;
+        opacity: 0;
+        width: 1px;
+        height: 1px;
+        pointer-events: none;
+    }
+    .cash-pos-toggle__dot {
+        width: 0.55rem;
+        height: 0.55rem;
+        border-radius: 999px;
+        background: currentColor;
+        opacity: 0.35;
+        transition: opacity 0.15s ease, background 0.15s ease;
+    }
+    .cash-pos-toggle:has(.cash-pos-toggle__input:checked) {
+        background: color-mix(in srgb, #1C7E4A 12%, transparent);
+        border-color: #1C7E4A;
+        color: #1C7E4A;
+        box-shadow: inset 0 0 0 1px color-mix(in srgb, #1C7E4A 25%, transparent);
+    }
+    .cash-pos-toggle:has(.cash-pos-toggle__input:checked) .cash-pos-toggle__dot {
+        opacity: 1;
+        background: #1C7E4A;
+    }
+    .price-tier-toggle {
+        display: inline-flex;
+        align-items: stretch;
+        gap: 0.4rem;
+    }
+    .price-tier-toggle__btn {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.4rem;
+        border: 1px solid var(--border-color);
+        border-radius: 8px;
+        background: var(--bg-secondary, #f4f6f8);
+        color: var(--text-secondary);
+        font-size: 0.75rem;
+        font-weight: 700;
+        padding: 0.4rem 0.7rem;
+        cursor: pointer;
+        transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+    }
+    .price-tier-toggle__check {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        width: 1.05rem;
+        height: 1.05rem;
+        border-radius: 999px;
+        border: 1.5px solid currentColor;
+        font-size: 0.65rem;
+        font-weight: 800;
+        line-height: 1;
+        opacity: 0.35;
+    }
+    .price-tier-toggle__btn.is-active {
+        background: color-mix(in srgb, var(--primary, #1E5DAD) 12%, transparent);
+        border-color: var(--primary, #1E5DAD);
+        color: var(--primary, #1E5DAD);
+    }
+    .price-tier-toggle__btn.is-active .price-tier-toggle__check {
+        opacity: 1;
+        background: var(--primary, #1E5DAD);
+        border-color: var(--primary, #1E5DAD);
+        color: #fff;
+    }
+    .price-tier-toggle__btn:hover:not(.is-active) {
+        border-color: var(--primary, #1E5DAD);
+        color: var(--primary, #1E5DAD);
+    }
     
     .badge-pos {
         background: rgba(34, 197, 94, 0.12);
@@ -836,16 +952,39 @@
             <div class="lg:col-span-2 space-y-3 sm:space-y-4">
                 
                 <!-- Liste des articles -->
+                @php
+                    $priceTier = $priceTier ?? 'normal';
+                    $cashPosBounds = $cashPosBounds ?? ['min' => 4, 'max' => 10, 'tier' => 'normal'];
+                @endphp
                 <div class="card animate-fadeInUp delay-1">
                     <div class="checkout-section-head">
                         <div>
                             <h3>Panier</h3>
                             <p>{{ isset($cartItems) ? $cartItems->count() : 0 }} article{{ (isset($cartItems) && $cartItems->count() > 1) ? 's' : '' }} à encaisser</p>
                         </div>
-                        <a href="{{ route('cashier.pos') }}" class="btn btn-outline btn-sm">
-                            Modifier
-                        </a>
+                        <div class="flex flex-wrap items-center gap-2">
+                            <div class="price-tier-toggle" role="group" aria-label="Tarif de vente">
+                                <button type="button"
+                                        class="price-tier-toggle__btn {{ $priceTier === 'normal' ? 'is-active' : '' }}"
+                                        data-price-tier="normal"
+                                        aria-pressed="{{ $priceTier === 'normal' ? 'true' : 'false' }}">
+                                    <span class="price-tier-toggle__check" aria-hidden="true">✓</span>
+                                    <span>Normal</span>
+                                </button>
+                                <button type="button"
+                                        class="price-tier-toggle__btn {{ $priceTier === 'member' ? 'is-active' : '' }}"
+                                        data-price-tier="member"
+                                        aria-pressed="{{ $priceTier === 'member' ? 'true' : 'false' }}">
+                                    <span class="price-tier-toggle__check" aria-hidden="true">✓</span>
+                                    <span>Membre</span>
+                                </button>
+                            </div>
+                            <a href="{{ route('cashier.pos') }}" class="btn btn-outline btn-sm">
+                                Modifier
+                            </a>
+                        </div>
                     </div>
+                    <input type="hidden" form="checkoutOrderForm" name="price_tier" id="price_tier" value="{{ $priceTier }}">
                     
                     <div id="checkoutItems">
                         @if(isset($cartItems) && $cartItems->isNotEmpty())
@@ -929,7 +1068,7 @@
                             </div>
                             <div class="min-w-0">
                                 <h3>Client</h3>
-                                <p>Existant (loupe) ou nouveau — nom & téléphone requis</p>
+                                <p>Existant (loupe) ou nouveau — nom requis</p>
                             </div>
                         </div>
                         <div class="customer-search-tools">
@@ -1009,12 +1148,12 @@
                                 </div>
 
                                 <div class="form-group">
-                                    <label for="phone">Téléphone <span class="text-red-500">*</span></label>
+                                    <label for="phone">Téléphone</label>
                                     <input type="tel" 
                                            id="phone" 
                                            name="phone" 
                                            class="input @error('phone') input-error @enderror" 
-                                           placeholder="Numéro de téléphone"
+                                           placeholder="Optionnel"
                                            value="{{ old('phone') }}">
                                     @error('phone')
                                         <p class="error-text">{{ $message }}</p>
@@ -1115,36 +1254,55 @@
                                 @enderror
                             </div>
 
-                            <div class="form-group md:col-span-2">
-                                <label for="commission_amount">Commission CASH POS <span class="normal-case tracking-normal font-normal text-[var(--text-tertiary)]">(optionnel · 4$–15$)</span></label>
-                                <div class="flex items-center gap-3">
-                                    <input type="number" 
-                                           id="commission_amount" 
-                                           name="commission_amount" 
-                                           class="input @error('commission_amount') input-error @enderror w-full md:w-40" 
-                                           placeholder="0 ou 4–15"
-                                           min="0"
-                                           max="15"
-                                           step="0.5"
-                                           value="{{ old('commission_amount', 0) }}"
-                                           title="0 = aucune commission ; sinon entre 4$ et 15$">
-                                    <span class="text-xs text-[var(--text-secondary)]">USD</span>
+                            <div id="cashPosFields"
+                                 class="contents"
+                                 data-public-min="{{ (int) config('commission.cash_pos.normal.min', 4) }}"
+                                 data-public-max="{{ (int) config('commission.cash_pos.normal.max', 15) }}"
+                                 style="{{ ($priceTier ?? 'normal') === 'normal' ? '' : 'display:none;' }}">
+                                <div class="form-group">
+                                    <label for="commission_amount">
+                                        Cash POS
+                                        <span id="cashPosRangeLabel" class="normal-case tracking-normal font-normal text-[var(--text-tertiary)]">
+                                            {{ (int) config('commission.cash_pos.normal.min', 4) }}$–{{ (int) config('commission.cash_pos.normal.max', 15) }}$
+                                        </span>
+                                    </label>
+                                    <div class="cash-pos-amount">
+                                        <input type="number"
+                                               id="commission_amount"
+                                               name="commission_amount"
+                                               class="input @error('commission_amount') input-error @enderror"
+                                               placeholder="0"
+                                               min="0"
+                                               max="{{ (int) config('commission.cash_pos.normal.max', 15) }}"
+                                               step="0.5"
+                                               value="{{ old('commission_amount', 0) }}"
+                                               title="Tarif normal uniquement · 0 = aucune">
+                                        <span class="cash-pos-amount__unit">USD</span>
+                                    </div>
+                                    @error('commission_amount')
+                                        <p class="error-text">{{ $message }}</p>
+                                    @enderror
                                 </div>
-                                @if($lockedPvCode)
-                                    <p class="text-[10px] text-[var(--text-tertiary)] mt-1.5">
-                                        Payée en espèces au membre Code ID
-                                        @if(!empty($consultationCheckout['pv_member_name']))
-                                            (<strong class="text-[var(--text-secondary)]">{{ $consultationCheckout['pv_member_name'] }}</strong>)
-                                        @endif
-                                        — enregistrée sur la vente consultation
-                                    </p>
-                                @else
-                                    <p class="text-[10px] text-[var(--text-tertiary)] mt-1.5">Payée en espèces au parrain</p>
-                                @endif
-                                @error('commission_amount')
-                                    <p class="error-text">{{ $message }}</p>
-                                @enderror
+
+                                <div class="form-group">
+                                    <label for="sponsor_present_for_cash">Remise</label>
+                                    <label class="cash-pos-toggle" id="sponsorPresentCashWrap" title="Remise cash maintenant · sinon crédit portefeuille">
+                                        <input type="checkbox"
+                                               name="sponsor_present_for_cash"
+                                               id="sponsor_present_for_cash"
+                                               value="1"
+                                               class="cash-pos-toggle__input"
+                                               {{ old('sponsor_present_for_cash') ? 'checked' : '' }}>
+                                        <span class="cash-pos-toggle__dot" aria-hidden="true"></span>
+                                        <span>Parrain présent</span>
+                                    </label>
+                                </div>
                             </div>
+                            <p id="cashPosMemberHint"
+                               class="md:col-span-2 text-[11px] text-[var(--text-tertiary)]"
+                               style="{{ ($priceTier ?? 'normal') === 'member' ? '' : 'display:none;' }}">
+                                Tarif membre : pas de cash POS pour le parrain.
+                            </p>
 
                             @php
                                 $pharmacyPatients = $pharmacyPatients ?? collect();
@@ -1589,6 +1747,7 @@ function checkSponsor() {
 // ============================================================
 document.addEventListener('DOMContentLoaded', function() {
     const portionUrl = @json(route('cashier.cart.portion'));
+    const priceTierUrl = @json(route('cashier.cart.price-tier'));
     const csrfToken = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content')
         || document.querySelector('#checkoutOrderForm input[name="_token"]')?.value
         || '';
@@ -1596,6 +1755,68 @@ document.addEventListener('DOMContentLoaded', function() {
     function money(n) {
         return Number(n || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
     }
+
+    function applyPriceTierUi(tier, cashPos) {
+        const hidden = document.getElementById('price_tier');
+        if (hidden) hidden.value = tier;
+        document.querySelectorAll('.price-tier-toggle__btn').forEach(function (btn) {
+            const active = btn.getAttribute('data-price-tier') === tier;
+            btn.classList.toggle('is-active', active);
+            btn.setAttribute('aria-pressed', active ? 'true' : 'false');
+        });
+
+        const fields = document.getElementById('cashPosFields');
+        const hint = document.getElementById('cashPosMemberHint');
+        const amountInput = document.getElementById('commission_amount');
+        const isPublic = tier === 'normal';
+
+        if (fields) fields.style.display = isPublic ? '' : 'none';
+        if (hint) hint.style.display = isPublic ? 'none' : '';
+
+        if (!isPublic && amountInput) {
+            amountInput.value = '0';
+        }
+        if (isPublic && amountInput && cashPos) {
+            amountInput.max = String(cashPos.max || 15);
+            const range = document.getElementById('cashPosRangeLabel');
+            if (range) range.textContent = (cashPos.min || 4) + '$–' + (cashPos.max || 15) + '$';
+        }
+    }
+
+    document.querySelectorAll('.price-tier-toggle__btn').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+            const tier = this.getAttribute('data-price-tier') || 'normal';
+            fetch(priceTierUrl, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'Accept': 'application/json',
+                    'X-CSRF-TOKEN': csrfToken,
+                    'X-Requested-With': 'XMLHttpRequest',
+                },
+                body: JSON.stringify({ price_tier: tier }),
+            })
+                .then(function (res) { return res.json().then(function (data) { return { ok: res.ok, data: data }; }); })
+                .then(function (result) {
+                    if (!result.ok || !result.data?.success) {
+                        throw new Error(result.data?.message || 'Impossible de changer le tarif');
+                    }
+                    applyPriceTierUi(result.data.price_tier, result.data.cash_pos);
+                    applyTotals(result.data.totals);
+                    (result.data.cart || []).forEach(function (item, index) {
+                        const row = document.querySelector('.checkout-item[data-cart-index="' + index + '"]');
+                        applyItemUi(row, item);
+                    });
+                })
+                .catch(function (err) {
+                    if (typeof window.showToast === 'function') {
+                        window.showToast(err.message || 'Erreur tarif', 'error');
+                    } else {
+                        alert(err.message || 'Erreur tarif');
+                    }
+                });
+        });
+    });
 
     function applyTotals(totals) {
         if (!totals) return;
@@ -1700,25 +1921,14 @@ document.addEventListener('DOMContentLoaded', function() {
             // ✅ Cas 1: Client sélectionné via la recherche
             const isCustomerSelected = selectedId.value !== '';
             
-            // ✅ Cas 2: Nouveau client - champs manuels
+            // ✅ Cas 2: Nouveau client — nom requis, téléphone optionnel
             const name = document.getElementById('name')?.value.trim();
-            const phone = document.getElementById('phone')?.value.trim();
-            
-            // ✅ Vérifier le code parrain
             const sponsorCode = document.getElementById('sponsor_code')?.value.trim();
-            
-            // ✅ Si client sélectionné, pas besoin de vérifier name et phone
-            if (!isCustomerSelected) {
-                // Client non sélectionné → vérifier les champs manuels
-                if (!name) {
-                    isValid = false;
-                    errorMessage = 'Veuillez entrer le nom du client';
-                    document.getElementById('name')?.focus();
-                } else if (!phone) {
-                    isValid = false;
-                    errorMessage = 'Veuillez entrer le téléphone du client';
-                    document.getElementById('phone')?.focus();
-                }
+
+            if (!isCustomerSelected && !name) {
+                isValid = false;
+                errorMessage = 'Veuillez entrer le nom du client';
+                document.getElementById('name')?.focus();
             }
             
             // ✅ Vérifier le code parrain (toujours requis)

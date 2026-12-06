@@ -131,6 +131,7 @@ class ProductController extends Controller
             'slug' => 'required|string|max:255|unique:products',
             'description' => 'nullable|string',
             'price' => 'required|numeric|min:0',
+            'member_price' => 'nullable|numeric|min:0',
             'half_price' => 'nullable|numeric|min:0',
             'half_pv' => 'nullable|integer|min:0',
             'full_price' => 'nullable|numeric|min:0',
@@ -156,6 +157,7 @@ class ProductController extends Controller
         $data['min_stock'] = $request->filled('min_stock') ? (int) $request->min_stock : 10;
         $data['ean'] = $request->filled('ean') ? trim((string) $request->ean) : null;
         $data['expires_at'] = $request->filled('expires_at') ? $request->expires_at : null;
+        $data['member_price'] = $request->filled('member_price') ? $request->input('member_price') : null;
         
         // Gestion de l'image
         if ($request->hasFile('image')) {
@@ -214,6 +216,7 @@ class ProductController extends Controller
             'slug' => 'required|string|max:255|unique:products,slug,' . $id,
             'description' => 'nullable|string',
             'price' => 'required|numeric|min:0',
+            'member_price' => 'nullable|numeric|min:0',
             'half_price' => 'nullable|numeric|min:0',
             'half_pv' => 'nullable|integer|min:0',
             'full_price' => 'nullable|numeric|min:0',
@@ -239,6 +242,7 @@ class ProductController extends Controller
         $data['min_stock'] = $request->filled('min_stock') ? (int) $request->min_stock : (int) ($product->min_stock ?? 10);
         $data['ean'] = $request->filled('ean') ? trim((string) $request->ean) : null;
         $data['expires_at'] = $request->filled('expires_at') ? $request->expires_at : null;
+        $data['member_price'] = $request->filled('member_price') ? $request->input('member_price') : null;
 
         // Gestion de l'image
         if ($request->hasFile('image')) {

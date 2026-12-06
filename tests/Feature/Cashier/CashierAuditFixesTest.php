@@ -130,25 +130,40 @@ class CashierAuditFixesTest extends TestCase
         $this->assertSame(1, (int) $product->fresh()->stock);
     }
 
-    public function test_create_order_decrements_stock(): void
+    public function test_checkout_order_decrements_stock(): void
     {
         $cashier = $this->createCashierUser();
         $sponsor = $this->createSponsor('AUDSNG01');
         $product = $this->createProduct(8, 30.00);
 
         $response = $this->actingAs($cashier)
-            ->post(route('cashier.pos.order'), [
+            ->withSession(['pos_cart' => $this->cartFor($product, 2)])
+            ->post(route('cashier.checkout.order'), [
                 'phone' => '+243933333333',
                 'name' => 'Client Single',
                 'sponsor_code' => $sponsor->sponsor_id,
-                'product_id' => $product->id,
-                'quantity' => 2,
                 'commission_amount' => 0,
             ]);
 
         $response->assertRedirect();
         $this->assertSame(1, Order::count());
         $this->assertSame(6, (int) $product->fresh()->stock);
+    }
+
+    public function test_legacy_pos_order_does_not_create_order(): void
+    {
+        $cashier = $this->createCashierUser();
+        $product = $this->createProduct(8, 30.00);
+
+        $response = $this->actingAs($cashier)
+            ->post(route('cashier.pos.order'), [
+                'product_id' => $product->id,
+                'quantity' => 2,
+            ]);
+
+        $response->assertRedirect(route('cashier.checkout'));
+        $this->assertSame(0, Order::count());
+        $this->assertSame(8, (int) $product->fresh()->stock);
     }
 
     public function test_create_customer_refuses_member_phone(): void

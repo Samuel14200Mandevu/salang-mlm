@@ -1,6 +1,7 @@
 <body
     class="cashier-app public-body h-full bg-[var(--bg-page)] text-[var(--text-primary)] antialiased"
     data-checkout-url="{{ route('cashier.checkout') }}"
+    data-has-consultation-checkout="{{ session()->has('consultation_checkout') ? '1' : '0' }}"
 >
     <a href="#main-content" class="sr-only focus:not-sr-only focus:absolute focus:top-2 focus:left-2 focus:z-[100] focus:bg-primary-600 focus:text-white focus:px-4 focus:py-2 focus:rounded-md">
         Aller au contenu principal

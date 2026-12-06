@@ -309,9 +309,11 @@
     $salePrice = (float) $product->price;
     $fullPrice = $product->full_price !== null ? (float) $product->full_price : $salePrice;
     $fullPv = $product->full_pv !== null ? (int) $product->full_pv : (int) ($product->pv_value ?? 0);
+    $memberPrice = $product->hasMemberPrice() ? (float) $product->member_price : null;
     $halfPrice = $hasHalf ? (float) $product->half_price : null;
     $halfPv = $hasHalf ? (int) $product->half_pv : null;
     $marginFull = ($cost !== null && $fullPrice > 0) ? $fullPrice - $cost : null;
+    $destCols = 3 + ($hasHalf ? 1 : 0) + ($memberPrice !== null ? 1 : 0);
 
     $money = fn (?float $value) => $value === null
         ? '—'
@@ -332,6 +334,7 @@
 
     $ficheFields = array_filter([
         ['label' => 'Prix catalogue', 'value' => $money($salePrice)],
+        ['label' => 'Prix membre', 'value' => $memberPrice !== null ? $money($memberPrice) : null],
         ['label' => 'PV catalogue', 'value' => ((int) ($product->pv_value ?? 0)).' PV'],
         ['label' => 'SKU', 'value' => $product->sku ?: null, 'mono' => true],
         ['label' => 'EAN fabricant', 'value' => $product->ean ?: '—', 'mono' => true],
@@ -386,7 +389,7 @@
         </div>
     @endif
 
-    <div class="dest-grid {{ $hasHalf ? 'is-4' : 'is-3' }} animate-fadeInUp delay-1">
+    <div class="dest-grid is-{{ min(4, max(3, $destCols)) }} animate-fadeInUp delay-1">
         <div class="dest-card">
             <span class="dest-icon" aria-hidden="true">
                 <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2">
@@ -409,6 +412,19 @@
                 <p class="text-xs text-[var(--text-secondary)] mt-0.5">Prix flacon · {{ $fullPv }} PV</p>
             </div>
         </div>
+        @if($memberPrice !== null)
+            <div class="dest-card">
+                <span class="dest-icon is-success" aria-hidden="true">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0z"/>
+                    </svg>
+                </span>
+                <div class="min-w-0">
+                    <p class="text-sm font-semibold text-[var(--text-primary)]">{{ $money($memberPrice) }}</p>
+                    <p class="text-xs text-[var(--text-secondary)] mt-0.5">Prix membre (POS)</p>
+                </div>
+            </div>
+        @endif
         @if($hasHalf)
             <div class="dest-card">
                 <span class="dest-icon is-warning" aria-hidden="true">

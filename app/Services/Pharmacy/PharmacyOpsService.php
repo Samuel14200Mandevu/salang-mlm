@@ -95,7 +95,7 @@ class PharmacyOpsService
      * Enregistre une vente pharmacie liée à une commande POS.
      * Ne décrémente pas le stock (déjà fait via ProductStockService::consumeForSale).
      *
-     * @param  list<array{product_id:int,quantity:int,unit_price:float|int|string,unit_cost?:float|int|string|null}>  $items
+     * @param  list<array{product_id:int,quantity:int|float,portion?:string|null,unit_price:float|int|string,unit_cost?:float|int|string|null}>  $items
      * @param  array{
      *     payment_method?:string,
      *     patient_tender?:string|null,
@@ -111,8 +111,16 @@ class PharmacyOpsService
         $productLines = [];
         foreach ($items as $row) {
             $productId = (int) ($row['product_id'] ?? 0);
-            $qty = (int) ($row['quantity'] ?? 0);
-            if ($productId < 1 || $qty < 1) {
+            // quantity peut déjà être en unités stock (0.5 pour ½) ou qty portion + portion.
+            if (isset($row['stock_units'])) {
+                $qty = round((float) $row['stock_units'], 2);
+            } else {
+                $qty = ProductStockService::unitsForPortion(
+                    (float) ($row['quantity'] ?? 0),
+                    $row['portion'] ?? null
+                );
+            }
+            if ($productId < 1 || $qty <= 0) {
                 continue;
             }
             $productLines[] = [
@@ -236,6 +244,7 @@ class PharmacyOpsService
                 'order_id' => $order->id,
                 'sold_at' => $meta['sold_at'] ?? now()->toDateString(),
                 'ticket_number' => Sale::nextTicketNumber(),
+                'status' => Sale::STATUS_COMPLETED,
                 'patient_id' => $patientId,
                 'customer_name' => $customerName,
                 'payment_method' => $paymentMethod,
@@ -283,6 +292,68 @@ class PharmacyOpsService
             'notes' => $data['notes'] ?? null,
             'user_id' => $actor?->id,
         ]);
+    }
+
+    /**
+     * Annule le miroir pharmacie d'une commande POS (vente + écriture caisse inverse).
+     */
+    public function cancelSaleForOrder(Order $order, ?User $actor = null): ?Sale
+    {
+        $sale = Sale::query()->where('order_id', $order->id)->first();
+        if (! $sale) {
+            return null;
+        }
+
+        if ($sale->isCancelled()) {
+            return $sale;
+        }
+
+        return DB::transaction(function () use ($sale, $order, $actor) {
+            $sale->update([
+                'status' => Sale::STATUS_CANCELLED,
+                'cancelled_at' => now(),
+                'notes' => trim(($sale->notes ?? '').' | Annulée avec commande #'.$order->order_number),
+            ]);
+
+            $receipts = CashEntry::query()
+                ->where('sale_id', $sale->id)
+                ->where('category', 'sales_receipt')
+                ->where('amount_in', '>', 0)
+                ->get();
+
+            foreach ($receipts as $receipt) {
+                $alreadyReversed = CashEntry::query()
+                    ->where('sale_id', $sale->id)
+                    ->where('category', 'sales_receipt')
+                    ->where('amount_out', '>', 0)
+                    ->where('notes', 'like', '%reversal_of:'.$receipt->id.'%')
+                    ->exists();
+
+                if ($alreadyReversed) {
+                    continue;
+                }
+
+                $amount = round((float) $receipt->amount_in, 2);
+                if ($amount <= 0) {
+                    continue;
+                }
+
+                CashEntry::query()->create([
+                    'entry_date' => now()->toDateString(),
+                    'label' => 'Annulation recette '.$sale->ticket_number,
+                    'category' => 'sales_receipt',
+                    'amount_in' => 0,
+                    'amount_out' => $amount,
+                    'notes' => 'Annulation commande #'.$order->order_number
+                        .' · ticket '.$sale->ticket_number
+                        .' · reversal_of:'.$receipt->id,
+                    'user_id' => $actor?->id ?? $sale->user_id,
+                    'sale_id' => $sale->id,
+                ]);
+            }
+
+            return $sale->fresh();
+        });
     }
 
     /**

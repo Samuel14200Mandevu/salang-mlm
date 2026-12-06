@@ -46,7 +46,6 @@
                            class="form-control font-mono @error('slug') form-control-error @enderror"
                            placeholder="nom-du-produit"
                            required>
-                    <span class="help-text">Identifiant unique pour l’URL</span>
                     @error('slug')
                         <p class="field-error">{{ $message }}</p>
                     @enderror
@@ -72,7 +71,6 @@
                            value="{{ $val('sku') }}"
                            class="form-control font-mono"
                            placeholder="M001 / SAL-000001">
-                    <span class="help-text">Vide = généré automatiquement · scan POS</span>
                 </div>
 
                 <div class="form-group">
@@ -160,6 +158,20 @@
                     @enderror
                 </div>
                 <div class="form-group">
+                    <label for="member_price">Prix membre (USD)</label>
+                    <input type="number"
+                           id="member_price"
+                           name="member_price"
+                           step="0.01"
+                           min="0"
+                           value="{{ $val('member_price') }}"
+                           class="form-control @error('member_price') form-control-error @enderror"
+                           placeholder="Optionnel">
+                    @error('member_price')
+                        <p class="field-error">{{ $message }}</p>
+                    @enderror
+                </div>
+                <div class="form-group">
                     <label for="cost">Prix de revient (USD)</label>
                     <input type="number"
                            id="cost"
@@ -169,7 +181,7 @@
                            class="form-control"
                            placeholder="0.00">
                 </div>
-                <div class="form-group product-form-grid__span-2">
+                <div class="form-group">
                     <label for="pv_value">Valeur PV <span class="required">*</span></label>
                     <select id="pv_value"
                             name="pv_value"

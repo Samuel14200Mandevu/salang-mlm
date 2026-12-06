@@ -58,6 +58,7 @@ class NetworkController extends Controller
         }
         
         $children = User::where('parrain_id', $userId)
+            ->where('user_type', 'member')
             ->with(['package', 'rank', 'genealogy'])
             ->withCount('filleuls as children_count')
             ->get();
@@ -116,6 +117,7 @@ public function treeData()
         // On n'envoie PAS les relations en récursivité pour l'OrgChart,
         // c'est le lazy loading qui s'en occupera.
         $children = User::where('parrain_id', $user->id)
+            ->where('user_type', 'member')
             ->with(['rank', 'package'])
             ->get();
 
@@ -125,7 +127,7 @@ public function treeData()
             
             // OrgChart a besoin de savoir si le noeud a des enfants pour afficher le bouton "+"
             // On fait une requête légère pour vérifier l'existence plutôt que de tout charger.
-            $hasChildren = User::where('parrain_id', $child->id)->exists();
+            $hasChildren = User::where('parrain_id', $child->id)->where('user_type', 'member')->exists();
             $childData['className'] = $hasChildren ? 'has-children' : 'no-children';
             
             // Ajout obligatoire d'un tableau children vide pour indiquer la possibilité de lazy loading
@@ -148,6 +150,7 @@ public function treeData()
         }
 
         $downlines = User::where('parrain_id', $user->id)
+            ->where('user_type', 'member')
             ->with(['package', 'rank', 'genealogy'])
             ->withCount('filleuls as children_count')
             ->get();
@@ -193,12 +196,12 @@ public function treeData()
                 'WITH RECURSIVE team AS (
                     SELECT id, is_active, 1 AS lvl
                     FROM users
-                    WHERE parrain_id = ?
+                    WHERE parrain_id = ? AND user_type = \'member\'
                     UNION ALL
                     SELECT u.id, u.is_active, t.lvl + 1
                     FROM users u
                     INNER JOIN team t ON u.parrain_id = t.id
-                    WHERE t.lvl < 20
+                    WHERE t.lvl < 20 AND u.user_type = \'member\'
                 )
                 SELECT
                     COUNT(*) AS total,
@@ -240,7 +243,10 @@ public function treeData()
         if ($currentLevel > $maxLevel) return [];
         
         $results = [];
-        $children = User::where('parrain_id', $userId)->with(['package', 'rank', 'genealogy'])->get();
+        $children = User::where('parrain_id', $userId)
+            ->where('user_type', 'member')
+            ->with(['package', 'rank', 'genealogy'])
+            ->get();
         
         foreach ($children as $child) {
             $child->level = $currentLevel;
@@ -255,7 +261,10 @@ public function treeData()
         $level = 0;
         $currentIds = [$user->id];
         while ($level < $targetLevel) {
-            $nextIds = User::whereIn('parrain_id', $currentIds)->pluck('id')->toArray();
+            $nextIds = User::whereIn('parrain_id', $currentIds)
+                ->where('user_type', 'member')
+                ->pluck('id')
+                ->toArray();
             if (empty($nextIds)) return 0;
             $currentIds = $nextIds;
             $level++;
@@ -456,12 +465,15 @@ public function treeData()
         }
 
         $downlines = User::where('parrain_id', $member->id)
+            ->where('user_type', 'member')
             ->with(['package', 'rank', 'genealogy'])
             ->get();
 
         foreach ($downlines as $downline) {
             $downline->level = $this->getUserLevel($member->id, $downline->id);
-            $downline->downline_count = User::where('parrain_id', $downline->id)->count();
+            $downline->downline_count = User::where('parrain_id', $downline->id)
+                ->where('user_type', 'member')
+                ->count();
         }
 
         $memberStats = [
@@ -503,22 +515,26 @@ public function treeData()
 
         $like = '%'.$term.'%';
 
-        // Tous les filleuls du réseau (pas seulement le niveau 1), filtrés en SQL
+        // Tous les filleuls membres du réseau (pas les clients POS), filtrés en SQL
         $rows = DB::select(
             'WITH RECURSIVE downline AS (
-                SELECT id FROM users WHERE parrain_id = ?
+                SELECT id FROM users WHERE parrain_id = ? AND user_type = \'member\'
                 UNION ALL
                 SELECT u.id
                 FROM users u
                 INNER JOIN downline d ON u.parrain_id = d.id
+                WHERE u.user_type = \'member\'
             )
             SELECT u.id, u.name, u.email, u.sponsor_id, u.phone, u.is_active, u.rank_id, u.rank_level
             FROM users u
             INNER JOIN downline d ON d.id = u.id
-            WHERE u.name LIKE ?
-               OR u.email LIKE ?
-               OR u.sponsor_id LIKE ?
-               OR u.phone LIKE ?
+            WHERE u.user_type = \'member\'
+              AND (
+                   u.name LIKE ?
+                OR u.email LIKE ?
+                OR u.sponsor_id LIKE ?
+                OR u.phone LIKE ?
+              )
             ORDER BY u.name
             LIMIT 20',
             [(int) $user->id, $like, $like, $like, $like]
@@ -571,8 +587,9 @@ public function treeData()
             return response()->json(['error' => 'Accès non autorisé au réseau de ce membre'], 403);
         }
 
-        // 2. Charger les enfants du parent demandé
+        // 2. Charger les enfants membres du parent demandé (hors clients POS)
         $children = User::where('parrain_id', $id)
+            ->where('user_type', 'member')
             ->with(['rank', 'package'])
             ->get();
 
@@ -582,7 +599,7 @@ public function treeData()
             $childData = $this->formatUserForOrgChart($child);
             
             // Vérifier s'il y a une profondeur supplémentaire
-            $hasChildren = User::where('parrain_id', $child->id)->exists();
+            $hasChildren = User::where('parrain_id', $child->id)->where('user_type', 'member')->exists();
             $childData['className'] = $hasChildren ? 'has-children' : 'no-children';
             $childData['children'] = []; // Obligatoire pour le lazy loading
 

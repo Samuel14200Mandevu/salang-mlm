@@ -533,19 +533,10 @@
                     </form>
                 @endif
 
-                @if($order->status == 'pending')
-                    <form action="{{ route('admin.orders.update-status', $order) }}" method="POST"
-                          onsubmit="return confirm('Confirmer l\'annulation de cette commande ?')">
-                        @csrf
-                        @method('PUT')
-                        <input type="hidden" name="status" value="cancelled">
-                        <button type="submit" class="btn btn-danger w-full text-sm">
-                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2">
-                                <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/>
-                            </svg>
-                            Annuler la commande
-                        </button>
-                    </form>
+                @if($order->status == 'pending' && empty($order->metadata['cancellation_request']))
+                    <p class="text-xs text-[var(--text-tertiary)] leading-snug">
+                        Annulation complète : demande caissier puis approbation ci-dessous (stock, PV, pharmacie, caisse).
+                    </p>
                 @endif
             </div>
 

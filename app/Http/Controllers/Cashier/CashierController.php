@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Cashier;
 
 
+use App\Support\LoginIdentifier;
 use App\Support\MlmPeriod;
 use App\Http\Controllers\Controller;
 use App\Models\User;
@@ -27,12 +28,15 @@ use App\Http\Controllers\Concerns\DispatchesMlmRecalculation;
 use App\Http\Controllers\Concerns\GeneratesPdfSafely;
 use App\Notifications\CashierMemberRegisteredNotification;
 use App\Notifications\CommissionPaidNotification;
+use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\Str;
+use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Barryvdh\DomPDF\Facade\Pdf;
 
@@ -124,16 +128,28 @@ public function dashboard()
     {
         $products = Product::where('is_active', true)->get();
         $packages = Package::where('is_active', true)->get();
-        return view('cashier.pos', compact('products', 'packages'));
+        $sessionCart = array_values(session()->get('pos_cart', []));
+        $sessionCartCount = (int) collect($sessionCart)->sum(fn ($item) => (int) ($item['quantity'] ?? 1));
+
+        return view('cashier.pos', compact('products', 'packages', 'sessionCart', 'sessionCartCount'));
     }
 
     /**
-     * Page de vente d'un produit spécifique (single product)
+     * Ancienne vente produit unique → panier session + checkout unifié.
      */
-    public function posSale($productId)
+    public function posSale(Product $product)
     {
-        $product = Product::where('is_active', true)->findOrFail($productId);
-        return view('cashier.pos-sale', compact('product'));
+        if (! $product->is_active) {
+            abort(404);
+        }
+
+        try {
+            $this->seedPosCartForProduct($product, 1);
+        } catch (\RuntimeException $e) {
+            return redirect()->route('cashier.pos')->with('error', $e->getMessage());
+        }
+
+        return redirect()->route('cashier.checkout');
     }
 
     /**
@@ -203,294 +219,29 @@ public function dashboard()
  */
 public function createOrder(Request $request)
 {
-    Log::info('=== CREATION COMMANDE POS (SINGLE PRODUCT) ===');
-    
-    try {
-        $request->validate([
-            'phone' => 'required|string',
-            'name' => 'required|string',
-            'sponsor_code' => 'required|string',
-            'product_id' => 'required|exists:products,id',
-            'quantity' => 'nullable|integer|min:1',
-            'commission_amount' => 'nullable|numeric|min:0|max:15',
-            'email' => 'nullable|email',
-            'address' => 'nullable|string|max:255',
-            'city' => 'nullable|string|max:255',
-            'country' => 'nullable|string|max:255',
-            'pharmacy_patient_id' => 'nullable|exists:pharmacy_patients,id',
-            'pharmacy_customer_name' => 'nullable|string|max:255',
-            'payment_method' => 'nullable|in:'.implode(',', array_keys(Sale::PAYMENT_METHODS)),
-            'patient_tender' => 'nullable|in:'.implode(',', array_keys(Sale::PATIENT_TENDERS)),
-            'pharmacy_insurer_id' => 'nullable|exists:pharmacy_insurers,id',
-        ]);
+    // Legacy single-product POS sale: never bill here — force unified checkout (priceForPos / portions).
+    $validated = $request->validate([
+        'product_id' => 'required|exists:products,id',
+        'quantity' => 'nullable|integer|min:1',
+        'price_tier' => 'nullable|string|in:normal,member',
+    ]);
 
-        $paymentMethod = (string) $request->input('payment_method', 'cash');
-        if (! array_key_exists($paymentMethod, Sale::PAYMENT_METHODS)) {
-            $paymentMethod = 'cash';
-        }
-
-        $commissionAmount = $this->validatedCashPosAmount($request);
-
-        $sponsor = $this->resolvePosSponsor($request->sponsor_code);
-            
-        if (!$sponsor) {
-            return redirect()->back()->with('error', 'Code parrain invalide, inactif ou non membre');
-        }
-        
-        if ($request->filled('phone')) {
-            $memberWithPhone = User::where('user_type', 'member')->where('phone', $request->phone)->first(['id', 'name', 'sponsor_id']);
-            if ($memberWithPhone) {
-                return redirect()->back()->with(
-                    'error',
-                    'Ce numéro appartient au membre '
-                    .($memberWithPhone->sponsor_id ? $memberWithPhone->sponsor_id.' : ' : '')
-                    .$memberWithPhone->name
-                    .'. Utilisez un autre téléphone client.'
-                );
-            }
-        }
-
-        $client = User::where('user_type', 'client')->where('phone', $request->phone)->first();
-        
-        if (!$client) {
-            $client = User::create([
-                'name' => $request->name,
-                'email' => $request->email ?: $this->makeClientPlaceholderEmail((string) $request->phone),
-                'phone' => $request->phone,
-                'password' => bcrypt(Str::random(12)),
-                'sponsor_id' => 'CLT' . strtoupper(Str::random(6)),
-                'parrain_id' => $sponsor->id,
-                'is_active' => true,
-                'user_type' => 'client',
-                'kyc_status' => 'not_submitted',
-                'pv_balance' => 0,
-                'bv_balance' => 0,
-                'monthly_pv' => 0,
-                'monthly_bv' => 0,
-                'team_pv' => 0,
-                'team_bv' => 0,
-                'total_team' => 0,
-                'address' => $request->address,
-                'city' => $request->city,
-                'country' => $request->country,
-            ]);
-            
-            Wallet::create([
-                'user_id' => $client->id,
-                'balance' => 0,
-                'pending_balance' => 0,
-                'currency' => 'USD',
-                'is_active' => true,
-            ]);
-            
-            Log::info('Nouveau client POS créé', [
-                'client_id' => $client->id,
-                'client_name' => $client->name,
-                'sponsor_id' => $sponsor->id,
-            ]);
-        } else {
-            $this->syncClientParrainIfMissing($client, $sponsor);
-            if ($request->filled('address')) {
-                $client->address = $request->address;
-            }
-            if ($request->filled('city')) {
-                $client->city = $request->city;
-            }
-            if ($request->filled('country')) {
-                $client->country = $request->country;
-            }
-            $client->save();
-        }
-        
-        $product = Product::find($request->product_id);
-        if (!$product) {
-            return redirect()->back()->with('error', 'Produit non trouvé');
-        }
-        
-        $quantity = $request->input('quantity', 1);
-        $subtotal = $product->price * $quantity;
-        $total = $subtotal;
-        $totalPv = ($product->pv_value ?? 0) * $quantity;
-        $totalBv = ($product->bv_value ?? 0) * $quantity;
-        
-        DB::beginTransaction();
-        
-        try {
-            $orderNumber = 'POS-' . date('Ymd') . '-' . strtoupper(Str::random(6));
-            
-            $order = Order::create([
-                'user_id' => $client->id,
-                'cashier_id' => auth()->id(),
-                'created_by' => auth()->id(),
-                'order_number' => $orderNumber,
-                'subtotal' => $subtotal,
-                'tax' => 0,
-                'shipping' => 0,
-                'discount' => 0,
-                'total' => $total,
-                'total_pv' => $totalPv,
-                'status' => 'completed',
-                'payment_status' => 'completed',
-                'payment_method' => $paymentMethod,
-                'source' => 'pos',
-                'shipping_address' => $client->address,
-                'billing_address' => $client->address,
-                'metadata' => [
-                    'cashier_id' => auth()->id(),
-                    'sponsor_id' => $sponsor->id,
-                    'cashier_name' => auth()->user()->name,
-                    'pos_sale' => true,
-                    'commission_amount' => $commissionAmount,
-                    'pharmacy_payment_method' => $paymentMethod,
-                    'pharmacy_patient_id' => $request->input('pharmacy_patient_id'),
-                    'pharmacy_insurer_id' => $request->input('pharmacy_insurer_id'),
-                ],
-                'paid_at' => now(),
-            ]);
-
-            OrderItem::create([
-                'order_id' => $order->id,
-                'product_id' => $product->id,
-                'name' => $product->name,
-                'sku' => 'PROD-' . $product->id,
-                'quantity' => $quantity,
-                'price' => $product->price,
-                'total' => $subtotal,
-                'pv_value' => $product->pv_value ?? 0,
-                'bv_value' => $product->bv_value ?? 0,
-            ]);
-
-            $this->decrementProductStock((int) $product->id, (int) $quantity, $product->name, $order);
-
-            $this->recordPharmacySaleForPosOrder(
-                $order,
-                [[
-                    'product_id' => (int) $product->id,
-                    'quantity' => (int) $quantity,
-                    'unit_price' => (float) $product->price,
-                    'unit_cost' => (float) ($product->cost ?? 0),
-                ]],
-                $paymentMethod,
-                $request,
-                $client->name
-            );
-            
-            // ============================================================
-            // GESTION DES PV - VENTE POS
-            // Les PV vont UNIQUEMENT dans user_pv_balances du PARRAIN
-            // Ils seront synchronisés vers users UNIQUEMENT après distribution + approbation
-            // ============================================================
-            if ($totalPv > 0 && $sponsor) {
-                
-                // 1. NOUVEAU SYSTÈME : user_pv_balances (PARRAIN)
-                // Les PV sont donnés au PARRAIN pour qu'il les distribue
-                // Ils ne vont PAS encore dans team_pv !
-                $this->pvService->addPvFromSale($sponsor, $order, [
-                    'pv' => $totalPv,
-                    'bv' => $totalBv
-                ]);
-                
-                Log::info('PV ajoutés au PARRAIN (disponibles pour distribution)', [
-                    'parrain_id' => $sponsor->id,
-                    'parrain_name' => $sponsor->name,
-                    'pv_added' => $totalPv,
-                    'bv_added' => $totalBv,
-                    'client_id' => $client->id,
-                    'order_id' => $order->id,
-                ]);
-            }
-            
-            // Commission CASH POS
-            if ($commissionAmount >= 4) {
-                $this->createPaidCashPosCommission(
-                    $sponsor,
-                    $client,
-                    $order,
-                    $orderNumber,
-                    $commissionAmount,
-                    "Montant: $" . number_format($commissionAmount, 2) . " (4$ à 15$) - Payé en espèce"
-                );
-                
-                Log::info('Commission CASH POS créée', [
-                    'sponsor_id' => $sponsor->id,
-                    'amount' => $commissionAmount,
-                    'order_id' => $order->id,
-                ]);
-            }
-            
-            // Commission POS TRANSACTION
-            Commission::create([
-                'user_id' => auth()->id(),
-                'from_user_id' => $client->id,
-                'period' => now()->format('Y-m'),
-                'type' => 'pos_transaction',
-                'source' => 'pos',
-                'amount' => 0,
-                'percentage' => 0,
-                'description' => "Vente POS - Commande #{$orderNumber}",
-                'notes' => "Client: {$client->name} - Produit: {$product->name} x{$quantity} - Total: $" . number_format($total, 2),
-                'order_id' => $order->id,
-                'status' => 'completed',
-            ]);
-            
-            if ($client->wasRecentlyCreated) {
-                Commission::create([
-                    'user_id' => $client->id,
-                    'from_user_id' => $sponsor->id,
-                    'period' => now()->format('Y-m'),
-                    'type' => 'new_client',
-                    'source' => 'pos',
-                    'amount' => 0,
-                    'percentage' => 0,
-                    'description' => "Nouveau client - Parrain: {$sponsor->name}",
-                    'notes' => "Code parrain: {$sponsor->sponsor_id}",
-                    'order_id' => $order->id,
-                    'status' => 'completed',
-                ]);
-            }
-            
-            Commission::create([
-                'user_id' => $client->id,
-                'from_user_id' => $sponsor->id,
-                'period' => now()->format('Y-m'),
-                'type' => 'purchase',
-                'source' => 'pos',
-                'amount' => $total,
-                'percentage' => 0,
-                'description' => "Achat POS - Commande #{$orderNumber}",
-                'notes' => "Produit: {$product->name} x{$quantity} - Total: $" . number_format($total, 2),
-                'order_id' => $order->id,
-                'status' => 'completed',
-            ]);
-            
-            // Mise à jour du grade du sponsor (sans team_pv car pas encore distribué)
-            // Le grade du sponsor sera recalculé après les distributions
-            // UpdateTeamPV::dispatch($sponsor->id, true);
-            // $sponsor->calculateAndUpdateRank();
-            
-            $this->saveOrderData($order, $commissionAmount);
-
-            session()->forget('pos_cart');
-            session()->forget('consultation_checkout');
-            
-            DB::commit();
-            
-            return redirect()->route('cashier.orders.invoice', $order->id)
-                ->with('success', 'Vente #' . $orderNumber . ' validée avec succès ! PV disponibles pour distribution.')
-                ->with('clear_cart', true);
-                
-        } catch (\Exception $e) {
-            DB::rollBack();
-            Log::error('Erreur création commande POS: ' . $e->getMessage());
-            return redirect()->back()->with('error', 'Erreur: ' . $e->getMessage());
-        }
-        
-    } catch (ValidationException $e) {
-        throw $e;
-    } catch (\Exception $e) {
-        Log::error('Erreur validation: ' . $e->getMessage());
-        return redirect()->back()->with('error', 'Erreur: ' . $e->getMessage());
+    $product = Product::where('is_active', true)->find($validated['product_id']);
+    if (! $product) {
+        return redirect()
+            ->route('cashier.pos')
+            ->with('error', 'Produit non trouvé ou inactif.');
     }
+
+    $this->seedPosCartForProduct(
+        $product,
+        (int) ($validated['quantity'] ?? 1),
+        $validated['price_tier'] ?? null
+    );
+
+    return redirect()
+        ->route('cashier.checkout')
+        ->with('info', 'Finalisez la vente via Passer la commande (tarifs et portions unifiés).');
 }
 
     /**
@@ -736,17 +487,27 @@ public function createMultiOrder(Request $request)
         $productId = $request->product_id;
         $type = $request->type;
         $quantity = $request->quantity ?? 1;
-        
-        $key = $type . '_' . $productId;
-        
-        if (isset($cart[$key])) {
-            $cart[$key]['quantity'] += $quantity;
-        } else {
-            if ($type === 'product') {
-                $product = Product::where('is_active', true)->find($productId);
-                if (!$product) {
-                    return response()->json(['success' => false, 'message' => 'Produit non trouvé'], 404);
-                }
+
+        $key = $type.'_'.$productId;
+
+        if ($type === 'product') {
+            $product = Product::where('is_active', true)->find($productId);
+            if (! $product) {
+                return response()->json(['success' => false, 'message' => 'Produit non trouvé'], 404);
+            }
+            // Recontrôle systématique (y compris incrément d'une ligne déjà présente).
+            if ($product->isExpired()) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Produit périmé (péremption '
+                        .optional($product->expires_at)->format('d/m/Y')
+                        .'). Impossible de l’ajouter au panier.',
+                ], 422);
+            }
+
+            if (isset($cart[$key])) {
+                $cart[$key]['quantity'] += $quantity;
+            } else {
                 $cart[$key] = $this->enrichPosCartItem([
                     'id' => $product->id,
                     'type' => 'product',
@@ -758,19 +519,21 @@ public function createMultiOrder(Request $request)
                     'quantity' => $quantity,
                     'portion' => ConsultationSaleService::PORTION_FULL,
                 ]);
-            } else {
-                // Vente package = adhésion membre (pas de panier POS)
-                $package = Package::where('is_active', true)->find($productId);
-                if (! $package) {
-                    return response()->json(['success' => false, 'message' => 'Package non trouvé'], 404);
-                }
-
-                return response()->json([
-                    'success' => true,
-                    'redirect' => route('cashier.members.create', ['package_id' => $package->id]),
-                    'message' => 'Redirection vers le formulaire d\'adhésion',
-                ]);
             }
+        } elseif (isset($cart[$key])) {
+            $cart[$key]['quantity'] += $quantity;
+        } else {
+            // Vente package = adhésion membre (pas de panier POS)
+            $package = Package::where('is_active', true)->find($productId);
+            if (! $package) {
+                return response()->json(['success' => false, 'message' => 'Package non trouvé'], 404);
+            }
+
+            return response()->json([
+                'success' => true,
+                'redirect' => route('cashier.members.create', ['package_id' => $package->id]),
+                'message' => 'Redirection vers le formulaire d\'adhésion',
+            ]);
         }
         
         session()->put('pos_cart', $cart);
@@ -782,6 +545,42 @@ public function createMultiOrder(Request $request)
             'message' => 'Article ajouté au panier',
             'total_items' => $totalItems,
             'cart' => $cart,
+        ]);
+    }
+
+    /**
+     * Bascule tarif public / membre pour tout le panier POS.
+     */
+    public function updateCartPriceTier(Request $request)
+    {
+        $data = $request->validate([
+            'price_tier' => ['required', 'string', 'in:normal,member'],
+        ]);
+
+        $tier = $data['price_tier'] === 'member' ? 'member' : 'normal';
+        session(['pos_price_tier' => $tier]);
+
+        $cart = array_values(session()->get('pos_cart', []));
+        $cart = array_map(function ($item) use ($tier) {
+            $row = is_array($item) ? $item : (array) $item;
+            $row['price_tier'] = $tier;
+
+            return $this->enrichPosCartItem($row, $tier);
+        }, $cart);
+        session()->put('pos_cart', $cart);
+
+        $total = collect($cart)->sum(fn ($row) => ((float) ($row['price'] ?? 0)) * ((int) ($row['quantity'] ?? 1)));
+        $cashPos = $this->cashPosCommissionBounds($tier, $cart);
+
+        return response()->json([
+            'success' => true,
+            'price_tier' => $tier,
+            'cart' => $cart,
+            'cash_pos' => $cashPos,
+            'totals' => [
+                'total' => round($total, 2),
+                'count' => count($cart),
+            ],
         ]);
     }
 
@@ -852,7 +651,42 @@ public function createMultiOrder(Request $request)
      * @param  array<string, mixed>  $item
      * @return array<string, mixed>
      */
-    protected function enrichPosCartItem(array $item): array
+    /**
+     * Prépare un panier session à un produit pour le checkout unifié.
+     */
+    protected function seedPosCartForProduct(Product $product, int $quantity = 1, ?string $priceTier = null): void
+    {
+        if ($product->isExpired()) {
+            throw new \RuntimeException(
+                'Produit périmé : '.$product->name.' (péremption '
+                .optional($product->expires_at)->format('d/m/Y').').'
+            );
+        }
+
+        $tier = $this->resolvePosPriceTier($priceTier);
+        session(['pos_price_tier' => $tier]);
+
+        $item = $this->enrichPosCartItem([
+            'id' => $product->id,
+            'type' => 'product',
+            'name' => $product->name,
+            'image' => $product->image ? asset('storage/products/'.$product->image) : null,
+            'source' => 'pos',
+            'source_label' => 'POS',
+            'bv_value' => $product->bv_value ?? 0,
+            'quantity' => max(1, $quantity),
+            'portion' => ConsultationSaleService::PORTION_FULL,
+            'price_tier' => $tier,
+        ], $tier);
+
+        session()->put('pos_cart', [$item]);
+    }
+
+    /**
+     * @param  array<string, mixed>  $item
+     * @return array<string, mixed>
+     */
+    protected function enrichPosCartItem(array $item, ?string $forcedTier = null): array
     {
         if (($item['type'] ?? 'product') !== 'product') {
             return $item;
@@ -870,17 +704,28 @@ public function createMultiOrder(Request $request)
         $portion = ConsultationSaleService::resolvePortionForProduct($product, $item['portion'] ?? null);
         $baseName = preg_replace('/\s*\(1\/2\)\s*$/u', '', (string) ($item['name'] ?? $product->name)) ?: $product->name;
 
+        // Tarif session / forcé prime sur l'ancien price_tier de la ligne (évite tarif « collant »).
+        $tier = $this->resolvePosPriceTier(
+            $forcedTier
+            ?? session('pos_price_tier')
+            ?? ($item['price_tier'] ?? null)
+        );
+
         $item['portion'] = $portion;
         $item['has_half'] = $hasHalf;
-        $item['full_price'] = $product->priceForPortion(ConsultationSaleService::PORTION_FULL);
+        $item['price_tier'] = $tier;
+        $item['has_member_price'] = $product->hasMemberPrice();
+        $item['member_price'] = $product->hasMemberPrice() ? round((float) $product->member_price, 2) : null;
+        $item['public_price'] = $product->priceForPortion(ConsultationSaleService::PORTION_FULL);
+        $item['full_price'] = $product->priceForPos(ConsultationSaleService::PORTION_FULL, $tier);
         $item['half_price'] = $hasHalf
-            ? $product->priceForPortion(ConsultationSaleService::PORTION_HALF)
+            ? $product->priceForPos(ConsultationSaleService::PORTION_HALF, $tier)
             : null;
         $item['full_pv'] = $product->pvForPortion(ConsultationSaleService::PORTION_FULL);
         $item['half_pv'] = $hasHalf
             ? $product->pvForPortion(ConsultationSaleService::PORTION_HALF)
             : null;
-        $item['price'] = ConsultationSaleService::priceForProduct($product, $portion);
+        $item['price'] = $product->priceForPos($portion, $tier);
         $item['pv_value'] = ConsultationSaleService::pvForProduct($product, $portion);
         $item['name'] = ConsultationSaleService::productDisplayName([
             'produit' => $baseName,
@@ -890,6 +735,57 @@ public function createMultiOrder(Request $request)
         return $item;
     }
 
+    protected function resolvePosPriceTier(?string $tier = null): string
+    {
+        $candidate = $tier ?: session('pos_price_tier', 'normal');
+
+        return $candidate === 'member' ? 'member' : 'normal';
+    }
+
+    /**
+     * Tarif effectif pour le cash POS : « member » uniquement si au moins un
+     * produit du panier a un member_price réellement appliqué.
+     *
+     * @param  array<int, array<string, mixed>>|null  $cart
+     */
+    protected function effectiveCashPosTier(?string $tier = null, ?array $cart = null): string
+    {
+        $tier = $this->resolvePosPriceTier($tier);
+        if ($tier !== 'member') {
+            return 'normal';
+        }
+
+        $cart = $cart ?? array_values(session()->get('pos_cart', []));
+        $usesMemberPrice = collect($cart)->contains(function ($item) {
+            if (($item['type'] ?? 'product') !== 'product') {
+                return false;
+            }
+
+            return ($item['price_tier'] ?? '') === 'member'
+                && ! empty($item['has_member_price']);
+        });
+
+        return $usesMemberPrice ? 'member' : 'normal';
+    }
+
+    /**
+     * @param  array<int, array<string, mixed>>|null  $cart
+     * @return array{min:float,max:float,tier:string,enabled:bool}
+     */
+    protected function cashPosCommissionBounds(?string $tier = null, ?array $cart = null): array
+    {
+        $tier = $this->effectiveCashPosTier($tier, $cart);
+        $cfg = config('commission.cash_pos.'.$tier, []);
+        $enabled = (bool) ($cfg['enabled'] ?? ($tier === 'normal'));
+
+        return [
+            'tier' => $tier,
+            'enabled' => $enabled,
+            'min' => $enabled ? (float) ($cfg['min'] ?? 4) : 0.0,
+            'max' => $enabled ? (float) ($cfg['max'] ?? 15) : 0.0,
+        ];
+    }
+
     /**
      * Vider le panier POS (session) et renvoyer au Point de Vente.
      */
@@ -897,6 +793,7 @@ public function createMultiOrder(Request $request)
     {
         session()->forget('pos_cart');
         session()->forget('consultation_checkout');
+        session()->forget('pos_price_tier');
 
         return redirect()
             ->route('cashier.pos')
@@ -1040,13 +937,12 @@ public function createMultiOrder(Request $request)
     }
 
     /**
-     * Page de checkout - Récupère les items depuis l'URL ou la session
+     * Page de checkout - Récupère les items depuis l'URL (?items=) ou la session
      */
     public function checkout(Request $request)
     {
         $itemsParam = $request->query('items', '');
-        $cartJson = $request->query('cart', '');
-        
+
         Log::info('=== CHECKOUT ===');
         Log::info('itemsParam: ' . $itemsParam);
         
@@ -1062,11 +958,14 @@ public function createMultiOrder(Request $request)
             foreach ($parts as $part) {
                 if (empty($part)) continue;
                 $data = explode(':', $part);
-                if (count($data) !== 2) continue;
-                
-                list($type, $id) = $data;
-                $id = (int)$id;
-                
+                if (count($data) < 2 || count($data) > 3) {
+                    continue;
+                }
+
+                $type = $data[0];
+                $id = (int) $data[1];
+                $quantity = max(1, (int) ($data[2] ?? 1));
+
                 if ($type === 'product') {
                     $product = Product::where('is_active', true)->find($id);
                     if ($product) {
@@ -1078,7 +977,7 @@ public function createMultiOrder(Request $request)
                             'source' => 'pos',
                             'source_label' => 'POS',
                             'bv_value' => $product->bv_value ?? 0,
-                            'quantity' => 1,
+                            'quantity' => $quantity,
                             'portion' => ConsultationSaleService::PORTION_FULL,
                         ]);
                     }
@@ -1095,7 +994,7 @@ public function createMultiOrder(Request $request)
                             'source_label' => 'Package',
                             'pv_value' => $package->pv_value ?? 0,
                             'bv_value' => $package->bv_value ?? 0,
-                            'quantity' => 1
+                            'quantity' => $quantity,
                         ];
                     }
                 }
@@ -1111,17 +1010,6 @@ public function createMultiOrder(Request $request)
             }
         }
         
-        if ($cartItems->isEmpty() && !empty($cartJson)) {
-            try {
-                $decoded = json_decode(base64_decode($cartJson), true);
-                if (is_array($decoded) && !empty($decoded)) {
-                    $cartItems = collect($decoded);
-                }
-            } catch (\Exception $e) {
-                Log::error('Erreur décodage localStorage: ' . $e->getMessage());
-            }
-        }
-
         // Package = adhésion : rediriger vers le formulaire membre
         $packageItem = $cartItems->first(fn ($item) => ($item['type'] ?? null) === 'package');
         if ($packageItem) {
@@ -1175,6 +1063,12 @@ public function createMultiOrder(Request $request)
             ->orderBy('name')
             ->get(['id', 'name', 'coverage_rate']);
 
+        $priceTier = $this->resolvePosPriceTier();
+        $cashPosBounds = $this->cashPosCommissionBounds(
+            $priceTier,
+            $cartItems->values()->map(fn ($i) => is_array($i) ? $i : (array) $i)->all()
+        );
+
         return view('cashier.checkout', compact(
             'cartItems',
             'total',
@@ -1183,7 +1077,9 @@ public function createMultiOrder(Request $request)
             'consultationCheckout',
             'linkedConsultation',
             'pharmacyPatients',
-            'pharmacyInsurers'
+            'pharmacyInsurers',
+            'priceTier',
+            'cashPosBounds'
         ));
     }
 
@@ -1204,6 +1100,7 @@ public function createCheckoutOrder(Request $request)
             'email' => 'nullable|email|max:255',
             'sponsor_code' => 'required|string|exists:users,sponsor_id',
             'commission_amount' => 'nullable|numeric|min:0|max:15',
+            'price_tier' => 'nullable|string|in:normal,member',
             'address' => 'nullable|string|max:255',
             'city' => 'nullable|string|max:255',
             'country' => 'nullable|string|max:255',
@@ -1232,13 +1129,16 @@ public function createCheckoutOrder(Request $request)
             }
         }
 
-        $commissionAmount = $this->validatedCashPosAmount($request);
+        $priceTier = $this->resolvePosPriceTier($request->input('price_tier'));
+        session(['pos_price_tier' => $priceTier]);
 
         $cart = array_values(session()->get('pos_cart', []));
         $cart = array_map(fn ($item) => $this->enrichPosCartItem(is_array($item) ? $item : (array) $item), $cart);
         if (! empty($cart)) {
             session()->put('pos_cart', $cart);
         }
+
+        $commissionAmount = $this->validatedCashPosAmount($request, $cart);
 
         $cartFingerprint = ! empty($cart) ? $this->posCartFingerprint($cart) : null;
 
@@ -1419,24 +1319,16 @@ public function createCheckoutOrder(Request $request)
             return redirect()->back()->with('error', 'Code membre / parrain invalide, inactif ou non membre');
         }
 
-        // Client POS = uniquement user_type=client.
-        // Si le téléphone appartient déjà à un membre → vente refusée.
-        $client = null;
+        // Client POS = uniquement user_type=client (réutiliser si déjà en liste).
+        $clientName = $request->input('name') ?: $request->input('customer_name');
+        $lookupPhone = $request->input('phone') ?: $request->input('customer_phone');
 
-        if ($request->filled('customer_id')) {
-            $client = User::query()
-                ->where('id', $request->customer_id)
-                ->where('user_type', 'client')
-                ->first();
-            Log::info('Client trouvé par ID:', ['id' => $client->id ?? null, 'requested' => $request->customer_id]);
+        if ($consultationForSale && ! filled($clientName)) {
+            $clientName = $consultationForSale->nom_complet;
         }
 
-        $lookupPhone = $request->input('phone') ?: $request->input('customer_phone');
         if (filled($lookupPhone)) {
-            $memberWithPhone = User::query()
-                ->where('user_type', 'member')
-                ->where('phone', $lookupPhone)
-                ->first(['id', 'name', 'sponsor_id', 'phone']);
+            $memberWithPhone = $this->findMemberByPhone((string) $lookupPhone);
 
             if ($memberWithPhone) {
                 return redirect()->back()->with(
@@ -1449,76 +1341,31 @@ public function createCheckoutOrder(Request $request)
             }
         }
 
-        if (! $client && filled($lookupPhone)) {
-            $client = User::query()
-                ->where('user_type', 'client')
-                ->where('phone', $lookupPhone)
-                ->first();
-            Log::info('Client trouvé par téléphone:', [
-                'phone' => $lookupPhone,
-                'id' => $client->id ?? null,
-            ]);
+        $existingClient = $this->findExistingPosClient(
+            $request->filled('customer_id') ? (int) $request->customer_id : null,
+            filled($lookupPhone) ? (string) $lookupPhone : null,
+            filled($clientName) ? (string) $clientName : null
+        );
+
+        if (! $existingClient && ! filled($clientName)) {
+            return redirect()->back()->with('error', 'Veuillez renseigner le nom du client.');
         }
 
-        if (! $client) {
-            $clientName = $request->input('name') ?: $request->input('customer_name');
-            $clientPhone = $request->input('phone') ?: $request->input('customer_phone');
-
-            if ($consultationForSale && ! filled($clientName)) {
-                $clientName = $consultationForSale->nom_complet;
+        // Sécurité pharmaceutique : refuser tout produit périmé avant d'ouvrir la transaction.
+        foreach ($cart as $item) {
+            if (($item['type'] ?? 'product') !== 'product') {
+                continue;
             }
-
-            if (! filled($clientName) || ! filled($clientPhone)) {
-                return redirect()->back()->with('error', 'Veuillez remplir le nom et le téléphone du client.');
+            $probe = Product::query()->find($item['id'] ?? null);
+            if ($probe && $probe->isExpired()) {
+                return redirect()->back()->with(
+                    'error',
+                    'Produit périmé : '.$probe->name.' (péremption '
+                    .optional($probe->expires_at)->format('d/m/Y').'). Retirez-le du panier.'
+                )->withInput();
             }
-
-            $client = User::create([
-                'name' => $clientName,
-                'email' => $request->email
-                    ?: ($request->customer_email ?: $this->makeClientPlaceholderEmail((string) $clientPhone)),
-                'phone' => $clientPhone,
-                'password' => bcrypt(Str::random(12)),
-                'sponsor_id' => 'CLT'.strtoupper(Str::random(6)),
-                'parrain_id' => $sponsor->id,
-                'is_active' => true,
-                'user_type' => 'client',
-                'kyc_status' => 'not_submitted',
-                'pv_balance' => 0,
-                'bv_balance' => 0,
-                'monthly_pv' => 0,
-                'monthly_bv' => 0,
-                'team_pv' => 0,
-                'team_bv' => 0,
-                'total_team' => 0,
-                'address' => $request->address ?: $request->customer_address,
-                'city' => $request->city ?: $request->customer_city,
-                'country' => $request->country ?: $request->customer_country,
-            ]);
-
-            Wallet::create([
-                'user_id' => $client->id,
-                'balance' => 0,
-                'pending_balance' => 0,
-                'currency' => 'USD',
-                'is_active' => true,
-            ]);
-
-            Log::info('Nouveau client créé:', ['id' => $client->id, 'parrain_id' => $sponsor->id]);
-        } else {
-            $this->syncClientParrainIfMissing($client, $sponsor);
-            if ($request->filled('address') || $request->filled('customer_address')) {
-                $client->address = $request->input('address') ?: $request->input('customer_address');
-            }
-            if ($request->filled('city') || $request->filled('customer_city')) {
-                $client->city = $request->input('city') ?: $request->input('customer_city');
-            }
-            if ($request->filled('country') || $request->filled('customer_country')) {
-                $client->country = $request->input('country') ?: $request->input('customer_country');
-            }
-            $client->save();
-            Log::info('Client mis à jour:', ['id' => $client->id, 'parrain_id' => $sponsor->id]);
         }
-        
+
         $subtotal = 0;
         $totalPv = 0;
         $totalBv = 0;
@@ -1534,6 +1381,20 @@ public function createCheckoutOrder(Request $request)
         DB::beginTransaction();
         
         try {
+            // Client / patient dans la transaction (rollback si vente échoue).
+            $client = $this->resolvePosClientForSale(
+                $sponsor,
+                $request->filled('customer_id') ? (int) $request->customer_id : null,
+                filled($clientName) ? (string) $clientName : null,
+                filled($lookupPhone) ? (string) $lookupPhone : null,
+                [
+                    'email' => $request->email ?: $request->customer_email,
+                    'address' => $request->address ?: $request->customer_address,
+                    'city' => $request->city ?: $request->customer_city,
+                    'country' => $request->country ?: $request->customer_country,
+                ]
+            );
+
             $orderNumber = 'POS-' . date('Ymd') . '-' . strtoupper(Str::random(6));
             
             // Vente POS (produit ou package) ≠ adhésion : l'adhésion passe par l'inscription membre.
@@ -1563,6 +1424,7 @@ public function createCheckoutOrder(Request $request)
                     'multi_products' => true,
                     'product_count' => count($cart),
                     'commission_amount' => $commissionAmount,
+                    'price_tier' => $priceTier,
                     'consultation_id' => $consultationId,
                     'cart_fingerprint' => $cartFingerprint,
                     'has_package' => collect($cart)->contains(fn ($i) => ($i['type'] ?? '') === 'package'),
@@ -1635,6 +1497,8 @@ public function createCheckoutOrder(Request $request)
                     throw new \RuntimeException('Article introuvable dans le panier (id='.$item['id'].').');
                 }
 
+                $portion = $item['portion'] ?? ConsultationSaleService::PORTION_FULL;
+
                 OrderItem::create([
                     'order_id' => $order->id,
                     'product_id' => $product?->id,
@@ -1646,19 +1510,41 @@ public function createCheckoutOrder(Request $request)
                     'total' => $item['price'] * $item['quantity'],
                     'pv_value' => $item['pv_value'] ?? 0,
                     'bv_value' => $item['bv_value'] ?? 0,
+                    'options' => $product ? [
+                        'portion' => ConsultationSaleService::resolvePortion($portion),
+                        'price_tier' => $item['price_tier'] ?? session('pos_price_tier', 'normal'),
+                        'consultation_line_key' => $item['consultation_line_key'] ?? null,
+                        'consultation_id' => $item['consultation_id'] ?? $consultationId,
+                    ] : null,
                 ]);
 
                 if ($product) {
+                    if ($product->isExpired()) {
+                        throw new \RuntimeException(
+                            'Produit périmé : '.$product->name.' (péremption '
+                            .optional($product->expires_at)->format('d/m/Y').').'
+                        );
+                    }
+
                     $this->decrementProductStock(
                         (int) $product->id,
                         (int) $item['quantity'],
                         $item['name'] ?? $product->name,
-                        $order
+                        $order,
+                        $portion
                     );
+                    $lineQty = max(1, (int) $item['quantity']);
+                    $stockUnits = ProductStockService::unitsForPortion($lineQty, $portion);
+                    // Prix unitaire = tarif flacon (ligne / unités stock) pour marge COGS exacte en ½.
+                    $unitPricePharmacy = $stockUnits > 0
+                        ? round(((float) $item['price'] * $lineQty) / $stockUnits, 2)
+                        : (float) $item['price'];
                     $pharmacyProductLines[] = [
                         'product_id' => (int) $product->id,
-                        'quantity' => (int) $item['quantity'],
-                        'unit_price' => (float) $item['price'],
+                        'quantity' => $stockUnits,
+                        'stock_units' => $stockUnits,
+                        'portion' => ConsultationSaleService::resolvePortion($portion),
+                        'unit_price' => $unitPricePharmacy,
                         'unit_cost' => (float) ($product->cost ?? 0),
                     ];
                 }
@@ -1673,16 +1559,20 @@ public function createCheckoutOrder(Request $request)
             );
             
             // ============================================================
-            // GESTION DES PV - CHECKOUT
+            // GESTION DES PV - CHECKOUT (échec = rollback de toute la vente)
             // ============================================================
             if ($totalPv > 0 && $sponsor) {
-                
-                // 1. NOUVEAU SYSTÈME : user_pv_balances (PARRAIN)
-                $this->pvService->addPvFromSale($sponsor, $order, [
+                $pvCredited = $this->pvService->addPvFromSale($sponsor, $order, [
                     'pv' => $totalPv,
-                    'bv' => $totalBv
+                    'bv' => $totalBv,
                 ]);
-                
+
+                if ($pvCredited !== true) {
+                    throw new \RuntimeException(
+                        'Échec du crédit PV : la vente a été annulée pour éviter une commande partielle.'
+                    );
+                }
+
                 Log::info('PV ajoutés au PARRAIN (checkout)', [
                     'parrain_id' => $sponsor->id,
                     'parrain_name' => $sponsor->name,
@@ -1692,9 +1582,11 @@ public function createCheckoutOrder(Request $request)
                 ]);
             }
             
-            if ($commissionAmount >= 4) {
-                $commissionNotes = "Montant: $" . number_format($commissionAmount, 2) . " (4$ à 15$) - "
-                    . count($cart) . " produits - Payé en espèce";
+            if ($commissionAmount > 0) {
+                $remitNow = $request->boolean('sponsor_present_for_cash');
+                $commissionNotes = "Montant: $" . number_format($commissionAmount, 2) . " - Tarif normal - "
+                    . count($cart) . " produits - Payé en espèce"
+                    . ($remitNow ? ' - Remis au parrain présent' : ' - Crédité wallet (parrain absent)');
                 if ($consultationId) {
                     $commissionNotes .= " - Consultation #{$consultationId}"
                         . " - Bénéficiaire: {$sponsor->name} ({$sponsor->sponsor_id})";
@@ -1706,7 +1598,8 @@ public function createCheckoutOrder(Request $request)
                     $order,
                     $orderNumber,
                     $commissionAmount,
-                    $commissionNotes
+                    $commissionNotes,
+                    $remitNow
                 );
             }
             
@@ -1763,6 +1656,7 @@ public function createCheckoutOrder(Request $request)
             
             session()->forget('pos_cart');
             session()->forget('consultation_checkout');
+            session()->forget('pos_price_tier');
             
             DB::commit();
 
@@ -2014,42 +1908,66 @@ public function destroyProfile(Request $request)
      */
     public function cancelOrder($id)
     {
-        $order = Order::findOrFail($id);
-        
-        if ($order->status === 'cancelled') {
-            return redirect()->back()->with('error', 'Cette commande est déjà annulée.');
-        }
-        
-        if ($order->status === 'completed') {
-            return redirect()->back()->with(
-                'error',
-                'Une commande complétée ne peut pas être annulée directement. Utilisez « Demander l\'annulation » (délai 10 min).'
-            );
-        }
-
-        if (! in_array($order->status, ['pending', 'processing'], true)) {
-            return redirect()->back()->with('error', 'Cette commande ne peut pas être annulée.');
-        }
-
         DB::beginTransaction();
         try {
+            $order = Order::query()
+                ->where('id', $id)
+                ->lockForUpdate()
+                ->firstOrFail();
+
+            // Idempotence sous verrou.
+            if ($order->status === 'cancelled') {
+                DB::commit();
+
+                return redirect()->back()->with('success', 'Cette commande est déjà annulée.');
+            }
+
+            if (! $this->cashierMayCancelOrder($order)) {
+                DB::rollBack();
+
+                return redirect()->back()->with(
+                    'error',
+                    'Seul un administrateur peut annuler une commande d\'un autre caissier ou d\'un jour précédent.'
+                );
+            }
+
+            if ($order->status === 'completed') {
+                DB::rollBack();
+
+                return redirect()->back()->with(
+                    'error',
+                    'Une commande complétée ne peut pas être annulée directement. Utilisez « Demander l\'annulation » (délai 10 min).'
+                );
+            }
+
+            if (! in_array($order->status, ['pending', 'processing'], true)) {
+                DB::rollBack();
+
+                return redirect()->back()->with('error', 'Cette commande ne peut pas être annulée.');
+            }
+
             $this->applyPosOrderCancellationEffects($order);
 
-            $order->update([
+            $cancelPayload = [
                 'status' => 'cancelled',
                 'payment_status' => 'cancelled',
-                'cancelled_at' => now(),
-                'cancelled_by' => auth()->id(),
-            ]);
+            ];
+            if (Schema::hasColumn('orders', 'cancelled_at')) {
+                $cancelPayload['cancelled_at'] = now();
+            }
+            if (Schema::hasColumn('orders', 'cancelled_by')) {
+                $cancelPayload['cancelled_by'] = auth()->id();
+            }
+            $order->update($cancelPayload);
 
             DB::commit();
         } catch (\Throwable $e) {
             DB::rollBack();
-            Log::error('Erreur cancelOrder: '.$e->getMessage(), ['order_id' => $order->id]);
+            Log::error('Erreur cancelOrder: '.$e->getMessage(), ['order_id' => $id]);
 
             return redirect()->back()->with('error', 'Erreur lors de l\'annulation: '.$e->getMessage());
         }
-        
+
         return redirect()->back()->with('success', 'Commande annulée avec succès.');
     }
 
@@ -2058,8 +1976,6 @@ public function destroyProfile(Request $request)
      */
     public function requestCancellation(Request $request, $id)
     {
-        $order = Order::findOrFail($id);
-
         $reason = trim((string) $request->input('reason', ''));
         if (strlen($reason) < 10) {
             return response()->json([
@@ -2068,57 +1984,118 @@ public function destroyProfile(Request $request)
             ], 422);
         }
 
-        if ($order->status === 'cancelled') {
+        DB::beginTransaction();
+        try {
+            $order = Order::query()
+                ->where('id', $id)
+                ->lockForUpdate()
+                ->firstOrFail();
+
+            if ($order->status === 'cancelled') {
+                DB::commit();
+
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Cette commande est déjà annulée.',
+                ], 422);
+            }
+
+            if (! $this->cashierMayCancelOrder($order)) {
+                DB::rollBack();
+
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Seul un administrateur peut traiter une commande d\'un autre caissier ou d\'un jour précédent.',
+                ], 403);
+            }
+
+            if (! in_array($order->status, ['pending', 'processing', 'completed'], true)) {
+                DB::rollBack();
+
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Cette commande ne peut pas faire l\'objet d\'une demande d\'annulation.',
+                ], 422);
+            }
+
+            if ($order->created_at->diffInMinutes(now()) > 10) {
+                DB::rollBack();
+
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Le délai de 10 minutes pour demander l\'annulation est dépassé.',
+                ], 422);
+            }
+
+            $metadata = $order->metadata ?? [];
+            $existing = $metadata['cancellation_request'] ?? null;
+            if (is_array($existing) && ($existing['status'] ?? null) === 'pending') {
+                DB::rollBack();
+
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Une demande d\'annulation est déjà en attente.',
+                ], 422);
+            }
+
+            $metadata['cancellation_request'] = [
+                'status' => 'pending',
+                'reason' => $reason,
+                'requested_at' => now()->toISOString(),
+                'requested_by' => auth()->id(),
+                'requested_by_name' => auth()->user()->name,
+            ];
+
+            $order->metadata = $metadata;
+            $order->save();
+
+            DB::commit();
+
+            Log::info('Demande d\'annulation POS créée', [
+                'order_id' => $order->id,
+                'order_number' => $order->order_number,
+                'cashier_id' => auth()->id(),
+            ]);
+
+            return response()->json([
+                'success' => true,
+                'message' => 'Demande d\'annulation envoyée à l\'administrateur.',
+            ]);
+        } catch (\Throwable $e) {
+            DB::rollBack();
+            Log::error('Erreur requestCancellation: '.$e->getMessage(), ['order_id' => $id]);
+
             return response()->json([
                 'success' => false,
-                'message' => 'Cette commande est déjà annulée.',
-            ], 422);
+                'message' => 'Erreur lors de la demande d\'annulation.',
+            ], 500);
+        }
+    }
+
+    /**
+     * Un caissier n'annule que ses commandes du jour ; l'admin n'a pas cette limite.
+     */
+    protected function cashierMayCancelOrder(Order $order): bool
+    {
+        $user = auth()->user();
+        if (! $user) {
+            return false;
         }
 
-        if (! in_array($order->status, ['pending', 'processing', 'completed'], true)) {
-            return response()->json([
-                'success' => false,
-                'message' => 'Cette commande ne peut pas faire l\'objet d\'une demande d\'annulation.',
-            ], 422);
+        if ($user->hasRole('admin')) {
+            return true;
         }
 
-        if ($order->created_at->diffInMinutes(now()) > 10) {
-            return response()->json([
-                'success' => false,
-                'message' => 'Le délai de 10 minutes pour demander l\'annulation est dépassé.',
-            ], 422);
+        $cashierId = (int) $user->id;
+        $ownsOrder = (int) ($order->cashier_id ?? 0) === $cashierId
+            || (int) ($order->created_by ?? 0) === $cashierId
+            || (int) data_get($order->metadata, 'cashier_id') === $cashierId;
+
+        if (! $ownsOrder) {
+            return false;
         }
 
-        $metadata = $order->metadata ?? [];
-        $existing = $metadata['cancellation_request'] ?? null;
-        if (is_array($existing) && ($existing['status'] ?? null) === 'pending') {
-            return response()->json([
-                'success' => false,
-                'message' => 'Une demande d\'annulation est déjà en attente.',
-            ], 422);
-        }
-
-        $metadata['cancellation_request'] = [
-            'status' => 'pending',
-            'reason' => $reason,
-            'requested_at' => now()->toISOString(),
-            'requested_by' => auth()->id(),
-            'requested_by_name' => auth()->user()->name,
-        ];
-
-        $order->metadata = $metadata;
-        $order->save();
-
-        Log::info('Demande d\'annulation POS créée', [
-            'order_id' => $order->id,
-            'order_number' => $order->order_number,
-            'cashier_id' => auth()->id(),
-        ]);
-
-        return response()->json([
-            'success' => true,
-            'message' => 'Demande d\'annulation envoyée à l\'administrateur.',
-        ]);
+        return $order->created_at !== null && $order->created_at->isSameDay(now());
     }
 
     /**
@@ -2263,6 +2240,7 @@ public function destroyProfile(Request $request)
         }
 
         $phone = trim((string) $request->phone);
+        $name = trim((string) $request->name);
         if ($phone === '' || strcasecmp($phone, 'N/A') === 0) {
             return response()->json([
                 'success' => false,
@@ -2270,10 +2248,7 @@ public function destroyProfile(Request $request)
             ], 422);
         }
 
-        $memberWithPhone = User::query()
-            ->where('user_type', 'member')
-            ->where('phone', $phone)
-            ->first(['id', 'name', 'sponsor_id']);
+        $memberWithPhone = $this->findMemberByPhone($phone);
 
         if ($memberWithPhone) {
             return response()->json([
@@ -2285,16 +2260,25 @@ public function destroyProfile(Request $request)
             ], 422);
         }
 
-        if (User::query()->where('user_type', 'client')->where('phone', $phone)->exists()) {
+        $existing = $this->findExistingPosClient(null, $phone, $name);
+        if ($existing) {
             return response()->json([
-                'success' => false,
-                'message' => 'Un client existe déjà avec ce téléphone.',
-            ], 422);
+                'success' => true,
+                'already_exists' => true,
+                'message' => 'Ce client est déjà dans la liste POS. Aucun doublon créé.',
+                'customer' => [
+                    'id' => $existing->id,
+                    'name' => $existing->name,
+                    'email' => $existing->email,
+                    'phone' => $existing->phone,
+                    'sponsor_id' => $existing->sponsor_id,
+                ],
+            ]);
         }
 
         try {
             $user = User::create([
-                'name' => $request->name,
+                'name' => $name,
                 'email' => $request->email,
                 'phone' => $phone,
                 'address' => $request->address,
@@ -2324,6 +2308,7 @@ public function destroyProfile(Request $request)
 
             return response()->json([
                 'success' => true,
+                'already_exists' => false,
                 'message' => 'Client créé avec succès',
                 'customer' => [
                     'id' => $user->id,
@@ -2333,7 +2318,27 @@ public function destroyProfile(Request $request)
                     'sponsor_id' => $user->sponsor_id,
                 ],
             ]);
+        } catch (UniqueConstraintViolationException $e) {
+            $existingAfterRace = $this->findExistingPosClient(null, $phone, $name);
+            if ($existingAfterRace) {
+                return response()->json([
+                    'success' => true,
+                    'already_exists' => true,
+                    'message' => 'Ce client est déjà dans la liste POS. Aucun doublon créé.',
+                    'customer' => [
+                        'id' => $existingAfterRace->id,
+                        'name' => $existingAfterRace->name,
+                        'email' => $existingAfterRace->email,
+                        'phone' => $existingAfterRace->phone,
+                        'sponsor_id' => $existingAfterRace->sponsor_id,
+                    ],
+                ]);
+            }
 
+            return response()->json([
+                'success' => false,
+                'message' => 'Ce numéro de téléphone est déjà utilisé.',
+            ], 422);
         } catch (\Exception $e) {
             return response()->json([
                 'success' => false,
@@ -2368,7 +2373,21 @@ public function destroyProfile(Request $request)
                 ->find($entryId);
         }
 
-        return view('cashier.members.create', compact('packages', 'selectedPackageId', 'activityEntry'));
+        $posClient = null;
+        $posClientId = $request->integer('pos_client') ?: (int) old('pos_client_id');
+        if ($posClientId) {
+            $posClient = User::query()
+                ->where('user_type', 'client')
+                ->with(['parrain:id,name,sponsor_id'])
+                ->find($posClientId);
+        }
+
+        return view('cashier.members.create', compact(
+            'packages',
+            'selectedPackageId',
+            'activityEntry',
+            'posClient'
+        ));
     }
 
     /**
@@ -2403,6 +2422,58 @@ public function destroyProfile(Request $request)
     }
 
     /**
+     * Recherche de clients POS (pas encore membres) pour préremplir l’adhésion.
+     */
+    public function searchPosClients(Request $request)
+    {
+        $q = trim((string) $request->query('q', ''));
+        if (mb_strlen($q) < 2) {
+            return response()->json([]);
+        }
+
+        $select = ['id', 'name', 'email', 'phone', 'address', 'sponsor_id', 'parrain_id'];
+        foreach (['birth_date', 'gender', 'profession', 'identity_number'] as $optionalCol) {
+            if (Schema::hasColumn('users', $optionalCol)) {
+                $select[] = $optionalCol;
+            }
+        }
+
+        $clients = User::query()
+            ->where('user_type', 'client')
+            ->where('is_active', true)
+            ->where(function ($query) use ($q) {
+                $query->where('name', 'like', "%{$q}%")
+                    ->orWhere('phone', 'like', "%{$q}%")
+                    ->orWhere('email', 'like', "%{$q}%")
+                    ->orWhere('sponsor_id', 'like', "%{$q}%");
+            })
+            ->with(['parrain:id,name,sponsor_id'])
+            ->orderBy('name')
+            ->limit(10)
+            ->get($select);
+
+        return response()->json(
+            $clients->map(function (User $client) {
+                return [
+                    'id' => $client->id,
+                    'name' => $client->name,
+                    'phone' => $client->phone,
+                    'email' => $client->email,
+                    'address' => $client->address,
+                    'birth_date' => $client->birth_date?->toDateString(),
+                    'gender' => $client->gender,
+                    'profession' => $client->profession,
+                    'identity_number' => $client->identity_number,
+                    'client_code' => $client->sponsor_id,
+                    'member_code' => $client->parrain?->sponsor_id,
+                    'member_name' => $client->parrain?->name,
+                    'url' => route('cashier.members.create', ['pos_client' => $client->id]),
+                ];
+            })->values()
+        );
+    }
+
+    /**
      * Enregistrer un nouveau membre (par le caissier)
      * UTILISE UNIQUEMENT CommissionDistributor
      */
@@ -2411,12 +2482,29 @@ public function destroyProfile(Request $request)
         Log::info('=== MEMBER STORE START ===');
         Log::info('Données reçues:', $request->all());
 
+        $posClientId = $request->filled('pos_client_id') ? (int) $request->input('pos_client_id') : null;
+
         $validator = Validator::make($request->all(), [
             'name' => 'required|string|max:255',
-            'phone' => 'required|string|max:20|unique:users,phone',
-            'email' => 'nullable|email|max:255|unique:users,email',
+            'phone' => [
+                'required',
+                'string',
+                'max:20',
+                Rule::unique('users', 'phone')->ignore($posClientId),
+            ],
+            'email' => [
+                'nullable',
+                'email',
+                'max:255',
+                Rule::unique('users', 'email')->ignore($posClientId),
+            ],
             'sponsor_code' => 'required|string|exists:users,sponsor_id',
-            'member_code' => ['required', 'string', 'regex:/^\d{6}$/', 'unique:users,sponsor_id'],
+            'member_code' => [
+                'required',
+                'string',
+                'regex:/^\d{6}$/',
+                Rule::unique('users', 'sponsor_id')->ignore($posClientId),
+            ],
             'package_id' => 'required|exists:packages,id',
             'birth_date' => 'nullable|date',
             'gender' => 'nullable|string|in:male,female',
@@ -2433,6 +2521,11 @@ public function destroyProfile(Request $request)
             'signature_date' => 'nullable|date',
             'signature_location' => 'nullable|string|max:255',
             'activity_entry_id' => 'nullable|integer|exists:activity_entries,id',
+            'pos_client_id' => [
+                'nullable',
+                'integer',
+                Rule::exists('users', 'id')->where(fn ($q) => $q->where('user_type', 'client')),
+            ],
         ]);
 
         if ($validator->fails()) {
@@ -2447,6 +2540,7 @@ public function destroyProfile(Request $request)
             // 1. Trouver le parrain
             $sponsor = User::where('sponsor_id', $request->sponsor_code)
                 ->where('is_active', true)
+                ->where('user_type', 'member')
                 ->first();
 
             if (!$sponsor) {
@@ -2474,6 +2568,22 @@ public function destroyProfile(Request $request)
                 'price' => $package->price ?? 0,
             ]);
 
+            $existingClient = null;
+            if ($posClientId) {
+                $existingClient = User::query()
+                    ->where('id', $posClientId)
+                    ->where('user_type', 'client')
+                    ->lockForUpdate()
+                    ->first();
+
+                if (! $existingClient) {
+                    DB::rollBack();
+                    return redirect()->back()
+                        ->with('error', 'Client POS introuvable ou déjà membre.')
+                        ->withInput();
+                }
+            }
+
             // 3. Générer un email si non fourni
             $email = $request->email;
             if (!$email) {
@@ -2488,7 +2598,11 @@ public function destroyProfile(Request $request)
                 $email = $localPart.'@salanggroup.com';
 
                 $counter = 1;
-                while (User::where('email', $email)->exists()) {
+                while (
+                    User::where('email', $email)
+                        ->when($existingClient, fn ($q) => $q->where('id', '!=', $existingClient->id))
+                        ->exists()
+                ) {
                     $email = $localPart.$counter.'@salanggroup.com';
                     $counter++;
                 }
@@ -2514,10 +2628,7 @@ public function destroyProfile(Request $request)
                 $rankLevel = 1;
             }
 
-            // 5. CRÉER LE MEMBRE
-            Log::info('Tentative de création du membre...');
-            
-            $member = User::create([
+            $memberPayload = [
                 'name' => $request->name,
                 'email' => $email,
                 'phone' => $request->phone,
@@ -2564,14 +2675,49 @@ public function destroyProfile(Request $request)
                     'sponsor_code' => $sponsor->sponsor_id,
                     'cashier_id' => auth()->id(),
                     'cashier_name' => auth()->user()->name,
+                    'upgraded_from_pos_client' => (bool) $existingClient,
+                    'previous_client_code' => $existingClient?->sponsor_id,
                 ],
-            ]);
+            ];
+
+            // Colonnes absentes selon l’environnement (ex. SQLite tests sans profil étendu).
+            $userColumns = array_flip(Schema::getColumnListing('users'));
+            $memberPayload = array_filter(
+                $memberPayload,
+                static fn ($value, $key) => isset($userColumns[$key]),
+                ARRAY_FILTER_USE_BOTH
+            );
+
+            // 5. CRÉER LE MEMBRE (ou promouvoir un client POS existant)
+            if ($existingClient) {
+                Log::info('Promotion client POS → membre', [
+                    'client_id' => $existingClient->id,
+                    'old_code' => $existingClient->sponsor_id,
+                ]);
+                $existingClient->fill($memberPayload);
+                $existingClient->save();
+                $member = $existingClient->fresh();
+
+                if (! $member->wallet) {
+                    Wallet::create([
+                        'user_id' => $member->id,
+                        'balance' => 0,
+                        'pending_balance' => 0,
+                        'currency' => 'USD',
+                        'is_active' => true,
+                    ]);
+                }
+            } else {
+                Log::info('Tentative de création du membre...');
+                $member = User::create($memberPayload);
+            }
             
             Log::info('Membre créé avec succès!', [
                 'id' => $member->id,
                 'name' => $member->name,
                 'sponsor_id' => $member->sponsor_id,
                 'rank' => $member->rank,
+                'upgraded_from_client' => (bool) $existingClient,
             ]);
 
             // Lier explicitement la fiche invité du registre IT (si fournie)
@@ -2602,16 +2748,18 @@ public function destroyProfile(Request $request)
 
             try {
                 $level = ($sponsor->genealogy?->level ?? 0) + 1;
-                Genealogy::create([
-                    'user_id' => $member->id,
-                    'sponsor_id' => $sponsor->id,
-                    'parent_id' => $sponsor->id,
-                    'level' => $level,
-                    'position' => $this->getPosition($sponsor),
-                    'left_count' => 0,
-                    'right_count' => 0,
-                    'total_children' => 0,
-                ]);
+                Genealogy::updateOrCreate(
+                    ['user_id' => $member->id],
+                    [
+                        'sponsor_id' => $sponsor->id,
+                        'parent_id' => $sponsor->id,
+                        'level' => $level,
+                        'position' => $this->getPosition($sponsor),
+                        'left_count' => 0,
+                        'right_count' => 0,
+                        'total_children' => 0,
+                    ]
+                );
             } catch (\Exception $e) {
                 Log::error('Erreur création généalogie: '.$e->getMessage());
             }
@@ -2785,19 +2933,35 @@ public function destroyProfile(Request $request)
     }
 
     /**
-     * Commission CASH POS : 0 (aucune) ou entre 4$ et 15$.
+     * Cash POS : uniquement si le tarif effectivement facturé est « normal »
+     * (member_price réel → désactivé ; member sans member_price → normal).
+     *
+     * @param  array<int, array<string, mixed>>|null  $cart
      */
-    protected function validatedCashPosAmount(Request $request): float
+    protected function validatedCashPosAmount(Request $request, ?array $cart = null): float
     {
+        $tier = $this->resolvePosPriceTier(
+            $request->input('price_tier') ?: session('pos_price_tier')
+        );
+        $bounds = $this->cashPosCommissionBounds($tier, $cart);
+
+        if (! $bounds['enabled']) {
+            return 0.0;
+        }
+
         $amount = (float) ($request->input('commission_amount') ?? 0);
 
         if ($amount <= 0) {
             return 0.0;
         }
 
-        if ($amount < 4 || $amount > 15) {
+        if ($amount < $bounds['min'] || $amount > $bounds['max']) {
             throw ValidationException::withMessages([
-                'commission_amount' => 'La commission CASH POS doit être entre 4$ et 15$ (ou 0 si aucune).',
+                'commission_amount' => 'Cash POS (tarif normal) : entre $'
+                    .number_format($bounds['min'], 0)
+                    .' et $'
+                    .number_format($bounds['max'], 0)
+                    .' (ou 0 si aucune).',
             ]);
         }
 
@@ -2867,10 +3031,16 @@ public function destroyProfile(Request $request)
 
     /**
      * Décrémente le stock de façon atomique ; refuse si insuffisant + journal.
+     * Portion ½ → 0.5 unité.
      */
-    protected function decrementProductStock(int $productId, int $quantity, ?string $productName = null, ?Order $order = null): void
-    {
-        $this->stockService->consumeForSale($productId, $quantity, $order, $productName);
+    protected function decrementProductStock(
+        int $productId,
+        int|float $quantity,
+        ?string $productName = null,
+        ?Order $order = null,
+        ?string $portion = null
+    ): void {
+        $this->stockService->consumeForSale($productId, $quantity, $order, $productName, $portion);
     }
 
     protected function restoreOrderStock(Order $order): void
@@ -2879,7 +3049,7 @@ public function destroyProfile(Request $request)
     }
 
     /**
-     * Annule les commissions cash_pos payées et reverse le crédit wallet si possible.
+     * Annule les commissions cash_pos payées et reverse le crédit wallet (strict).
      */
     protected function reverseOrderCashPosCommissions(Order $order): void
     {
@@ -2887,51 +3057,124 @@ public function destroyProfile(Request $request)
             ->where('order_id', $order->id)
             ->where('type', 'cash_pos')
             ->where('status', 'paid')
+            ->lockForUpdate()
             ->get();
 
         foreach ($commissions as $commission) {
-            $wallet = Wallet::query()->where('user_id', $commission->user_id)->lockForUpdate()->first();
-            if ($wallet && (float) $wallet->balance >= (float) $commission->amount) {
-                try {
-                    $wallet->debit(
-                        (float) $commission->amount,
-                        'Annulation commission CASH POS #'.$order->order_number
-                    );
-                } catch (\Throwable $e) {
-                    Log::warning('Impossible de débiter le wallet pour annulation cash_pos', [
-                        'commission_id' => $commission->id,
-                        'error' => $e->getMessage(),
-                    ]);
-                }
+            $amount = round((float) $commission->amount, 2);
+            if ($amount > 0) {
+                $this->reverseCashPosFunds($order, $commission, $amount);
             }
 
-            $commission->update([
+            $payload = [
                 'status' => 'cancelled',
-                'cancelled_at' => now(),
-                'cancelled_by' => auth()->id(),
                 'notes' => trim(($commission->notes ?? '').' | Annulée avec la commande'),
-            ]);
+            ];
+            if (Schema::hasColumn('commissions', 'cancelled_at')) {
+                $payload['cancelled_at'] = now();
+            }
+            if (Schema::hasColumn('commissions', 'cancelled_by')) {
+                $payload['cancelled_by'] = auth()->id();
+            }
+            $commission->update($payload);
+        }
+
+        $bulk = ['status' => 'cancelled'];
+        if (Schema::hasColumn('commissions', 'cancelled_at')) {
+            $bulk['cancelled_at'] = now();
+        }
+        if (Schema::hasColumn('commissions', 'cancelled_by')) {
+            $bulk['cancelled_by'] = auth()->id();
         }
 
         Commission::query()
             ->where('order_id', $order->id)
             ->whereIn('type', ['pos_transaction', 'purchase', 'new_client'])
             ->where('status', '!=', 'cancelled')
-            ->update([
-                'status' => 'cancelled',
-                'cancelled_at' => now(),
-                'cancelled_by' => auth()->id(),
-            ]);
+            ->update($bulk);
     }
 
     /**
-     * Effets métier d'une annulation POS approuvée (stock, PV, commissions).
+     * Débite le wallet, ou annule un retrait guichet cash_pos déjà remis.
+     */
+    protected function reverseCashPosFunds(Order $order, Commission $commission, float $amount): void
+    {
+        $wallet = Wallet::query()->where('user_id', $commission->user_id)->lockForUpdate()->first();
+        if ($wallet && (float) $wallet->balance + 0.00001 >= $amount) {
+            $wallet->debit($amount, 'Annulation commission CASH POS #'.$order->order_number);
+
+            return;
+        }
+
+        $withdrawal = Withdrawal::query()
+            ->where('user_id', $commission->user_id)
+            ->where('method', 'guichet')
+            ->where('status', 'completed')
+            ->where(function ($q) use ($commission, $order) {
+                $q->where('notes', 'like', '%[commission_id='.$commission->id.']%')
+                    ->orWhere('notes', 'like', '%Commande #'.($order->order_number ?? '').'%');
+            })
+            ->lockForUpdate()
+            ->first();
+
+        if ($withdrawal) {
+            $withdrawal->update([
+                'status' => 'cancelled',
+                'notes' => trim(($withdrawal->notes ?? '').' | Annulé avec commande #'.$order->order_number),
+            ]);
+
+            if ($wallet) {
+                $wallet->total_withdrawn = max(0, (float) $wallet->total_withdrawn - $amount);
+                $wallet->save();
+            }
+
+            return;
+        }
+
+        throw new \RuntimeException(
+            'Impossible de réverser le cash POS $'.number_format($amount, 2)
+            .' (solde wallet insuffisant et aucun retrait guichet lié).'
+        );
+    }
+
+    /**
+     * Effets métier d'une annulation POS approuvée (stock, PV, commissions, pharmacie).
+     * Strict : toute erreur doit faire échouer la transaction appelante.
      */
     public function applyPosOrderCancellationEffects(Order $order): void
     {
         $this->restoreOrderStock($order);
         $this->reverseOrderCashPosCommissions($order);
-        $this->pvService->reversePvFromSale($order);
+
+        $pvOk = $this->pvService->reversePvFromSale($order);
+        if ($pvOk !== true) {
+            throw new \RuntimeException(
+                'Échec de la réversion PV : annulation annulée pour éviter un état partiel.'
+            );
+        }
+
+        $this->pharmacyOps->cancelSaleForOrder($order, auth()->user());
+        $this->reopenConsultationLinesForCancelledOrder($order);
+    }
+
+    /**
+     * Remet les lignes / services consultation à « À payer » après annulation.
+     */
+    protected function reopenConsultationLinesForCancelledOrder(Order $order): void
+    {
+        $consultationId = (int) ($order->consultation_id
+            ?? (is_array($order->metadata) ? ($order->metadata['consultation_id'] ?? 0) : 0));
+
+        if ($consultationId < 1) {
+            return;
+        }
+
+        $consultation = Consultation::query()->find($consultationId);
+        if (! $consultation) {
+            return;
+        }
+
+        ConsultationSaleService::reopenLinesForCancelledOrder($consultation, (int) $order->id);
     }
 
     /**
@@ -2943,6 +3186,282 @@ public function destroyProfile(Request $request)
         if (! $client->parrain_id) {
             $client->parrain_id = $sponsor->id;
         }
+    }
+
+    protected function normalizeClientName(string $name): string
+    {
+        $name = Str::lower(trim($name));
+
+        return preg_replace('/\s+/u', ' ', $name) ?? '';
+    }
+
+    protected function findMemberByPhone(string $phone): ?User
+    {
+        $phone = trim($phone);
+        if ($phone === '') {
+            return null;
+        }
+
+        $exact = User::query()
+            ->where('user_type', 'member')
+            ->where('phone', $phone)
+            ->first(['id', 'name', 'sponsor_id', 'phone']);
+
+        if ($exact) {
+            return $exact;
+        }
+
+        $digits = LoginIdentifier::digitsOnly($phone);
+        if (strlen($digits) < 8) {
+            return null;
+        }
+
+        $tail = substr($digits, -3);
+        $candidates = User::query()
+            ->where('user_type', 'member')
+            ->whereNotNull('phone')
+            ->where('phone', '!=', '')
+            ->where('phone', 'like', '%'.$tail.'%')
+            ->limit(50)
+            ->get(['id', 'name', 'sponsor_id', 'phone']);
+
+        return $candidates->first(function (User $user) use ($digits) {
+            $phoneDigits = LoginIdentifier::digitsOnly((string) $user->phone);
+
+            return $phoneDigits !== ''
+                && ($phoneDigits === $digits
+                    || str_ends_with($phoneDigits, $digits)
+                    || str_ends_with($digits, $phoneDigits));
+        });
+    }
+
+    protected function findPosClientByPhone(string $phone): ?User
+    {
+        $phone = trim($phone);
+        if ($phone === '') {
+            return null;
+        }
+
+        $digits = LoginIdentifier::digitsOnly($phone);
+
+        if ($digits !== '' && Schema::hasColumn('users', 'phone_normalized')) {
+            $byNormalized = User::query()
+                ->where('user_type', 'client')
+                ->where('phone_normalized', $digits)
+                ->orderBy('id')
+                ->first();
+
+            if ($byNormalized) {
+                return $byNormalized;
+            }
+        }
+
+        $exact = User::query()
+            ->where('user_type', 'client')
+            ->where('phone', $phone)
+            ->orderBy('id')
+            ->first();
+
+        if ($exact) {
+            return $exact;
+        }
+
+        if (strlen($digits) < 8) {
+            return null;
+        }
+
+        $tail = substr($digits, -3);
+        $candidates = User::query()
+            ->where('user_type', 'client')
+            ->whereNotNull('phone')
+            ->where('phone', '!=', '')
+            ->where('phone', 'like', '%'.$tail.'%')
+            ->orderBy('id')
+            ->limit(50)
+            ->get();
+
+        $matches = $candidates->filter(function (User $user) use ($digits) {
+            $phoneDigits = LoginIdentifier::digitsOnly((string) $user->phone);
+
+            return $phoneDigits !== ''
+                && ($phoneDigits === $digits
+                    || str_ends_with($phoneDigits, $digits)
+                    || str_ends_with($digits, $phoneDigits));
+        });
+
+        $exactDigits = $matches->first(
+            fn (User $user) => LoginIdentifier::digitsOnly((string) $user->phone) === $digits
+        );
+
+        return $exactDigits ?? $matches->first();
+    }
+
+    protected function findPosClientByName(string $name): ?User
+    {
+        $normalized = $this->normalizeClientName($name);
+        if ($normalized === '') {
+            return null;
+        }
+
+        $tokens = preg_split('/\s+/u', $normalized) ?: [];
+        $firstToken = $tokens[0] ?? '';
+        if (strlen($firstToken) < 2) {
+            return null;
+        }
+
+        $candidates = User::query()
+            ->where('user_type', 'client')
+            ->whereNotNull('name')
+            ->where('name', '!=', '')
+            ->whereRaw('LOWER(name) LIKE ?', [$firstToken.'%'])
+            ->orderBy('id')
+            ->limit(100)
+            ->get();
+
+        return $candidates->first(
+            fn (User $user) => $this->normalizeClientName((string) $user->name) === $normalized
+        );
+    }
+
+    /**
+     * Client POS déjà en liste : ID → téléphone normalisé.
+     * Le nom seul ne fusionne plus (homonymes = fiches distinctes).
+     */
+    protected function findExistingPosClient(?int $customerId, ?string $phone, ?string $name = null): ?User
+    {
+        if ($customerId) {
+            $byId = User::query()
+                ->where('user_type', 'client')
+                ->where('id', $customerId)
+                ->first();
+
+            if ($byId) {
+                return $byId;
+            }
+        }
+
+        if (filled($phone)) {
+            return $this->findPosClientByPhone($phone);
+        }
+
+        return null;
+    }
+
+    /**
+     * Réutilise un client POS existant ; ne crée que s'il est vraiment nouveau.
+     *
+     * @param  array{email?: ?string, address?: ?string, city?: ?string, country?: ?string}  $extra
+     */
+    protected function resolvePosClientForSale(
+        User $sponsor,
+        ?int $customerId,
+        ?string $name,
+        ?string $phone,
+        array $extra = []
+    ): User {
+        $client = $this->findExistingPosClient($customerId, $phone, $name);
+
+        if ($client) {
+            $this->syncClientParrainIfMissing($client, $sponsor);
+
+            if (filled($phone)) {
+                $phoneDigits = LoginIdentifier::digitsOnly($phone);
+                $currentDigits = LoginIdentifier::digitsOnly((string) $client->phone);
+                if ($phoneDigits !== '' && $phoneDigits !== $currentDigits) {
+                    $phoneTakenByClient = $this->findPosClientByPhone($phone);
+                    $phoneTakenByMember = $this->findMemberByPhone($phone);
+                    if ((! $phoneTakenByClient || $phoneTakenByClient->id === $client->id) && ! $phoneTakenByMember) {
+                        $client->phone = $phone;
+                    }
+                }
+            }
+
+            if (filled($name) && $this->normalizeClientName($name) !== $this->normalizeClientName((string) $client->name)) {
+                // Conserver le nom déjà enregistré pour éviter de « renommer » un client existant.
+            }
+
+            foreach (['address', 'city', 'country'] as $field) {
+                if (filled($extra[$field] ?? null)) {
+                    $client->{$field} = $extra[$field];
+                }
+            }
+
+            $client->save();
+
+            Log::info('Client POS réutilisé (pas de doublon)', [
+                'client_id' => $client->id,
+                'parrain_id' => $client->parrain_id,
+            ]);
+
+            return $client;
+        }
+
+        $clientName = trim((string) $name);
+        $clientPhone = filled($phone) ? trim((string) $phone) : null;
+
+        if ($clientName === '') {
+            throw ValidationException::withMessages([
+                'name' => 'Le nom du client est obligatoire.',
+            ]);
+        }
+
+        try {
+            $client = User::create([
+                'name' => $clientName,
+                'email' => filled($extra['email'] ?? null)
+                    ? $extra['email']
+                    : $this->makeClientPlaceholderEmail((string) ($clientPhone ?? '')),
+                'phone' => $clientPhone,
+                'password' => bcrypt(Str::random(12)),
+                'sponsor_id' => 'CLT'.strtoupper(Str::random(6)),
+                'parrain_id' => $sponsor->id,
+                'is_active' => true,
+                'user_type' => 'client',
+                'kyc_status' => 'not_submitted',
+                'pv_balance' => 0,
+                'bv_balance' => 0,
+                'monthly_pv' => 0,
+                'monthly_bv' => 0,
+                'team_pv' => 0,
+                'team_bv' => 0,
+                'total_team' => 0,
+                'address' => $extra['address'] ?? null,
+                'city' => $extra['city'] ?? null,
+                'country' => $extra['country'] ?? null,
+            ]);
+        } catch (UniqueConstraintViolationException $e) {
+            $raced = filled($clientPhone) ? $this->findPosClientByPhone($clientPhone) : null;
+            if ($raced) {
+                $this->syncClientParrainIfMissing($raced, $sponsor);
+                $raced->save();
+
+                Log::info('Client POS réutilisé après course d\'insertion', [
+                    'client_id' => $raced->id,
+                    'parrain_id' => $raced->parrain_id,
+                ]);
+
+                return $raced;
+            }
+
+            throw ValidationException::withMessages([
+                'phone' => 'Ce numéro de téléphone est déjà utilisé.',
+            ]);
+        }
+
+        Wallet::create([
+            'user_id' => $client->id,
+            'balance' => 0,
+            'pending_balance' => 0,
+            'currency' => 'USD',
+            'is_active' => true,
+        ]);
+
+        Log::info('Nouveau client POS créé', [
+            'client_id' => $client->id,
+            'parrain_id' => $sponsor->id,
+        ]);
+
+        return $client;
     }
 
     /**
@@ -2964,13 +3483,19 @@ public function destroyProfile(Request $request)
         return $email;
     }
 
+    /**
+     * Cash POS : toujours status=paid.
+     * - Parrain présent ($remitNow) → crédit wallet puis retrait guichet completed (espèces remises).
+     * - Parrain absent → crédit wallet seul ; retrait guichet phase cash_pos plus tard.
+     */
     private function createPaidCashPosCommission(
         User $sponsor,
         User $client,
         Order $order,
         string $orderNumber,
         float $commissionAmount,
-        string $notes
+        string $notes,
+        bool $remitNow = false
     ): Commission {
         $periodValue = MlmPeriod::current();
         $period = CommissionPeriod::findOrCreateForValue($periodValue);
@@ -2991,7 +3516,6 @@ public function destroyProfile(Request $request)
             'paid_at' => now(),
         ]);
 
-        // CASH POS = payée en espèces au guichet ; le crédit wallet est un miroir optionnel.
         $wallet = Wallet::creditCommissionToUser(
             (int) $sponsor->id,
             (float) $commissionAmount,
@@ -3005,9 +3529,80 @@ public function destroyProfile(Request $request)
                 'commission_id' => $commission->id,
                 'amount' => $commissionAmount,
             ]);
+        } elseif ($remitNow) {
+            $this->remitCashPosImmediately($sponsor, $commission, $order);
         }
 
         return $commission;
+    }
+
+    /**
+     * Remise espèces immédiate au parrain présent (retrait guichet completed).
+     */
+    private function remitCashPosImmediately(User $sponsor, Commission $commission, Order $order): void
+    {
+        $amount = round((float) $commission->amount, 2);
+        if ($amount <= 0) {
+            return;
+        }
+
+        $wallet = Wallet::query()->where('user_id', $sponsor->id)->lockForUpdate()->first();
+        if (! $wallet || (float) $wallet->balance < $amount) {
+            Log::warning('Remise cash_pos immédiate impossible (solde insuffisant)', [
+                'sponsor_id' => $sponsor->id,
+                'commission_id' => $commission->id,
+                'amount' => $amount,
+                'balance' => $wallet?->balance,
+            ]);
+
+            return;
+        }
+
+        $balanceBefore = (float) $wallet->balance;
+        $wallet->balance = $balanceBefore - $amount;
+        $wallet->total_withdrawn = (float) $wallet->total_withdrawn + $amount;
+        $wallet->save();
+
+        $paidOnTag = now()->toDateString();
+        $withdrawal = Withdrawal::create([
+            'user_id' => $sponsor->id,
+            'wallet_id' => $wallet->id,
+            'amount' => $amount,
+            'fee' => 0,
+            'net_amount' => $amount,
+            'method' => 'guichet',
+            'status' => 'completed',
+            'cashier_id' => auth()->id(),
+            'processed_at' => now(),
+            'completed_at' => now(),
+            'notes' => 'Cash POS remis au parrain présent à la vente'
+                .' · Commande #'.($order->order_number ?? $order->id)
+                .' · Commission #'.$commission->id
+                ."\n[bonus_phase=cash_pos]"
+                ."\n[paid_on={$paidOnTag}]"
+                ."\n[commission_id={$commission->id}]",
+        ]);
+
+        Transaction::create([
+            'user_id' => $sponsor->id,
+            'wallet_id' => $wallet->id,
+            'type' => 'withdrawal',
+            'amount' => -$amount,
+            'fee' => 0,
+            'net_amount' => -$amount,
+            'balance_before' => $balanceBefore,
+            'balance_after' => (float) $wallet->balance,
+            'status' => 'completed',
+            'description' => 'Remise Cash POS (parrain présent) #'.$withdrawal->id,
+            'metadata' => [
+                'bonus_phase' => 'cash_pos',
+                'source' => 'pos_sale_present',
+                'commission_id' => $commission->id,
+                'order_id' => $order->id,
+                'paid_on' => $paidOnTag,
+            ],
+            'completed_at' => now(),
+        ]);
     }
 
     /**

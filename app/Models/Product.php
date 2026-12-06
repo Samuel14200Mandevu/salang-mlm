@@ -17,6 +17,7 @@ class Product extends Model
         'slug',
         'description',
         'price',
+        'member_price',
         'half_price',
         'half_pv',
         'full_price',
@@ -41,14 +42,15 @@ class Product extends Model
 
     protected $casts = [
         'price' => 'decimal:2',
+        'member_price' => 'decimal:2',
         'half_price' => 'decimal:2',
         'full_price' => 'decimal:2',
         'pv_value' => 'integer',
         'half_pv' => 'integer',
         'full_pv' => 'integer',
         'cost' => 'decimal:2',
-        'stock' => 'integer',
-        'min_stock' => 'integer',
+        'stock' => 'decimal:2',
+        'min_stock' => 'decimal:2',
         'expires_at' => 'date',
         'is_active' => 'boolean',
         'is_featured' => 'boolean',
@@ -130,19 +132,19 @@ class Product extends Model
 
     public function minStockThreshold(): int
     {
-        $min = (int) ($this->min_stock ?? 10);
+        $min = (float) ($this->min_stock ?? 10);
 
         return max(0, $min);
     }
 
     public function isOutOfStock(): bool
     {
-        return (int) $this->stock <= 0;
+        return (float) $this->stock <= 0;
     }
 
     public function isBelowMinStock(): bool
     {
-        return ! $this->isOutOfStock() && (int) $this->stock <= $this->minStockThreshold();
+        return ! $this->isOutOfStock() && (float) $this->stock <= $this->minStockThreshold();
     }
 
     public function isExpired(): bool
@@ -239,6 +241,11 @@ class Product extends Model
         return !is_null($this->full_price) && !is_null($this->full_pv);
     }
 
+    public function hasMemberPrice(): bool
+    {
+        return $this->member_price !== null && (float) $this->member_price > 0;
+    }
+
     /**
      * Prix catalogue selon la portion (1/2 uniquement si half_price/half_pv renseignés).
      */
@@ -249,6 +256,27 @@ class Product extends Model
         }
 
         return round((float) ($this->full_price ?? $this->price), 2);
+    }
+
+    /**
+     * Prix POS : public (flacon/½ catalogue) ou membre (flacon = member_price, ½ = moitié).
+     */
+    public function priceForPos(?string $portion, string $tier = 'normal'): float
+    {
+        $tier = $tier === 'member' ? 'member' : 'normal';
+        $isHalf = $portion === 'half' && $this->hasHalfOption();
+
+        if ($tier === 'member' && $this->hasMemberPrice()) {
+            $member = round((float) $this->member_price, 2);
+
+            return $isHalf ? round($member / 2, 2) : $member;
+        }
+
+        if ($isHalf) {
+            return round((float) $this->half_price, 2);
+        }
+
+        return $this->priceForPortion('full');
     }
 
     /**

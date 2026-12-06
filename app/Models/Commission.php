@@ -31,6 +31,8 @@ class Commission extends Model
         'status',
         'paid_at',
         'approved_at',
+        'cancelled_at',
+        'cancelled_by',
     ];
 
     protected $casts = [
@@ -39,6 +41,7 @@ class Commission extends Model
         'pv_used' => 'decimal:2',
         'paid_at' => 'datetime',
         'approved_at' => 'datetime',
+        'cancelled_at' => 'datetime',
         'generation' => 'integer',
     ];
 

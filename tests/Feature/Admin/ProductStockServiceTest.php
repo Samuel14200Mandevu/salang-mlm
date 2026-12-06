@@ -37,11 +37,11 @@ class ProductStockServiceTest extends TestCase
 
         $movement = app(ProductStockService::class)->receive($product, 3, 'Réception', $admin);
 
-        $this->assertSame(8, (int) $product->fresh()->stock);
+        $this->assertEqualsWithDelta(8.0, (float) $product->fresh()->stock, 0.01);
         $this->assertSame(StockMovement::TYPE_ENTRY, $movement->type);
-        $this->assertSame(3, $movement->quantity_delta);
-        $this->assertSame(5, $movement->quantity_before);
-        $this->assertSame(8, $movement->quantity_after);
+        $this->assertEqualsWithDelta(3.0, (float) $movement->quantity_delta, 0.01);
+        $this->assertEqualsWithDelta(5.0, (float) $movement->quantity_before, 0.01);
+        $this->assertEqualsWithDelta(8.0, (float) $movement->quantity_after, 0.01);
     }
 
     public function test_remove_refuses_when_insufficient(): void
@@ -78,22 +78,18 @@ class ProductStockServiceTest extends TestCase
         $service = app(ProductStockService::class);
         $service->consumeForSale($product->id, 4, $order, $product->name);
 
-        $this->assertSame(6, (int) $product->fresh()->stock);
+        $this->assertEqualsWithDelta(6.0, (float) $product->fresh()->stock, 0.01);
         $this->assertDatabaseHas('stock_movements', [
             'product_id' => $product->id,
             'type' => StockMovement::TYPE_SALE,
-            'quantity_delta' => -4,
             'reference_id' => $order->id,
         ]);
+        $this->assertEqualsWithDelta(-4.0, (float) StockMovement::where('type', StockMovement::TYPE_SALE)->value('quantity_delta'), 0.01);
 
         $service->restoreForCancelledOrder($order->fresh());
 
-        $this->assertSame(10, (int) $product->fresh()->stock);
-        $this->assertDatabaseHas('stock_movements', [
-            'product_id' => $product->id,
-            'type' => StockMovement::TYPE_SALE_CANCEL,
-            'quantity_delta' => 4,
-        ]);
+        $this->assertEqualsWithDelta(10.0, (float) $product->fresh()->stock, 0.01);
+        $this->assertEqualsWithDelta(4.0, (float) StockMovement::where('type', StockMovement::TYPE_SALE_CANCEL)->value('quantity_delta'), 0.01);
     }
 
     public function test_adjust_to_sets_absolute_stock(): void
@@ -103,12 +99,8 @@ class ProductStockServiceTest extends TestCase
 
         app(ProductStockService::class)->adjustTo($product, 12, 'Inventaire', $admin);
 
-        $this->assertSame(12, (int) $product->fresh()->stock);
-        $this->assertDatabaseHas('stock_movements', [
-            'product_id' => $product->id,
-            'type' => StockMovement::TYPE_ADJUSTMENT,
-            'quantity_delta' => 5,
-            'quantity_after' => 12,
-        ]);
+        $this->assertEqualsWithDelta(12.0, (float) $product->fresh()->stock, 0.01);
+        $this->assertEqualsWithDelta(5.0, (float) StockMovement::where('type', StockMovement::TYPE_ADJUSTMENT)->value('quantity_delta'), 0.01);
+        $this->assertEqualsWithDelta(12.0, (float) StockMovement::where('type', StockMovement::TYPE_ADJUSTMENT)->value('quantity_after'), 0.01);
     }
 }

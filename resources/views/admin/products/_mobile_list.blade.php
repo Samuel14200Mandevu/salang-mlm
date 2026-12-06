@@ -10,6 +10,7 @@
             $hasImage = $product->image && file_exists(storage_path('app/public/products/'.$product->image));
             $flaconPrice = (float) ($product->display_price ?? $product->full_price ?? $product->price);
             $catalogPv = (int) ($product->display_pv ?? $product->pv_value ?? 0);
+            $memberPrice = $product->hasMemberPrice() ? (float) $product->member_price : null;
             $halfPrice = $product->hasHalfOption() ? (float) $product->half_price : null;
         @endphp
         <a href="{{ route('admin.products.show', $product->id) }}" class="products-mobile-card">
@@ -42,7 +43,7 @@
                 </div>
             </div>
 
-            <div class="products-mobile-grid">
+            <div class="products-mobile-grid products-mobile-grid--4">
                 <div class="metric">
                     <span>PV</span>
                     <strong>{{ $catalogPv }}</strong>
@@ -50,6 +51,10 @@
                 <div class="metric">
                     <span>Flacon</span>
                     <strong class="is-primary">{{ number_format($flaconPrice, 2) }} $</strong>
+                </div>
+                <div class="metric">
+                    <span>Membre</span>
+                    <strong>{{ $memberPrice !== null ? number_format($memberPrice, 2).' $' : '—' }}</strong>
                 </div>
                 <div class="metric">
                     <span>½</span>

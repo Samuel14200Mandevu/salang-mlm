@@ -43,14 +43,61 @@
 
         window.buildCheckoutUrl = function () {
             if (window.cart.length === 0) return null;
-            var items = window.cart.map(function (item) { return item.type + ':' + item.id; });
             var base = document.body.dataset.checkoutUrl;
             if (!base) return null;
+
+            // Consultation : ne pas reconstruire via ?items= (perd les clés / services).
+            var hasConsultationMeta = document.body.dataset.hasConsultationCheckout === '1'
+                || window.cart.some(function (item) {
+                    return !!(item.consultation_line_key || item.consultation_service_key || item.consultation_id)
+                        || item.type === 'consultation_service';
+                });
+            if (hasConsultationMeta) {
+                return base;
+            }
+
+            var items = window.cart.map(function (item) {
+                var qty = Math.max(1, parseInt(item.quantity, 10) || 1);
+                return (item.type || 'product') + ':' + item.id + ':' + qty;
+            });
             return base + '?items=' + items.join(',');
+        };
+
+        window.mapSessionCartItem = function (item) {
+            return {
+                id: item.id,
+                type: item.type || 'product',
+                name: item.name || 'Article',
+                price: parseFloat(item.price) || 0,
+                image: item.image || null,
+                source: item.source || 'pos',
+                sourceLabel: item.source_label || item.sourceLabel || 'POS',
+                pv_value: parseFloat(item.pv_value) || 0,
+                bv_value: parseFloat(item.bv_value) || 0,
+                quantity: Math.max(1, parseInt(item.quantity, 10) || 1),
+                portion: item.portion || null,
+                price_tier: item.price_tier || 'normal',
+                consultation_id: item.consultation_id || null,
+                consultation_line_key: item.consultation_line_key || null,
+                consultation_service_key: item.consultation_service_key || item.service_key || null
+            };
         };
 
         window.loadCart = function () {
             try {
+                var sessionNode = document.getElementById('posSessionCartData');
+                if (sessionNode) {
+                    var sessionRaw = JSON.parse(sessionNode.textContent || '[]');
+                    if (Array.isArray(sessionRaw) && sessionRaw.length > 0) {
+                        window.cart = sessionRaw.map(window.mapSessionCartItem).filter(function (item) {
+                            return item && item.type !== 'package';
+                        });
+                        window.saveCart();
+                        window.renderCart();
+                        return;
+                    }
+                }
+
                 var saved = localStorage.getItem('pos_cart');
                 if (saved) {
                     window.cart = JSON.parse(saved);
@@ -249,6 +296,8 @@
             var mobileCartCount = document.getElementById('mobileCartCount');
             var mirror = document.getElementById('cartHeaderCountMirror');
             var emptyFooter = document.getElementById('cartEmptyFooter');
+            var returnBtn = document.getElementById('posReturnCheckoutBtn');
+            var returnCount = document.getElementById('posReturnCheckoutCount');
 
             if (count > 0) {
                 if (headerCartCount) {
@@ -264,11 +313,26 @@
                     mirror.classList.remove('hidden');
                 }
                 if (emptyFooter) emptyFooter.classList.add('hidden');
+                if (returnBtn) {
+                    returnBtn.classList.remove('hidden');
+                    returnBtn.removeAttribute('aria-hidden');
+                    var checkoutUrl = window.buildCheckoutUrl();
+                    if (checkoutUrl) {
+                        returnBtn.setAttribute('href', checkoutUrl);
+                    }
+                }
+                if (returnCount) {
+                    returnCount.textContent = count > 99 ? '99+' : String(count);
+                }
             } else {
                 if (headerCartCount) headerCartCount.classList.add('hidden');
                 if (mobileCartCount) mobileCartCount.classList.add('hidden');
                 if (mirror) mirror.classList.add('hidden');
                 if (emptyFooter) emptyFooter.classList.remove('hidden');
+                if (returnBtn) {
+                    returnBtn.classList.add('hidden');
+                    returnBtn.setAttribute('aria-hidden', 'true');
+                }
             }
         };
 

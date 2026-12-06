@@ -15,6 +15,7 @@ use Spatie\Permission\Traits\HasRoles;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Schema;
 use App\Services\MLM\AdvancedRankCalculator;
 use App\Services\MLM\TeamPVCalculator;
 use App\Jobs\RecalculateAfterPVImport;
@@ -26,7 +27,7 @@ class User extends Authenticatable implements MustVerifyEmail
     protected $table = 'users';
 
     protected $fillable = [
-        'name', 'email', 'password', 'phone', 'sponsor_id', 'parrain_id',
+        'name', 'email', 'password', 'phone', 'phone_normalized', 'sponsor_id', 'parrain_id',
         'position', 'rank_id', 'rank', 'rank_level', 'rank4_grandfathered', 'package_id',
         'pv_balance', 'bv_balance', 'monthly_pv', 'monthly_bv',
         'team_pv', 'team_bv', 'qualified_branches', 'direct_sponsors_count',
@@ -91,6 +92,23 @@ class User extends Authenticatable implements MustVerifyEmail
     // ══════════════════════════════════════════════════════════════
     protected static function booted(): void
     {
+        static::saving(function (User $user) {
+            if (! Schema::hasColumn('users', 'phone_normalized')) {
+                return;
+            }
+
+            // Unicité téléphone réservée aux clients POS (les membres peuvent
+            // partager un même numéro — flux login « choisir le compte »).
+            if (($user->user_type ?? null) !== 'client') {
+                $user->phone_normalized = null;
+
+                return;
+            }
+
+            $digits = preg_replace('/\D+/', '', (string) ($user->phone ?? '')) ?: null;
+            $user->phone_normalized = ($digits !== null && $digits !== '') ? $digits : null;
+        });
+
         static::created(function ($user) {
             try {
                 RecalculateAfterPVImport::dispatch([$user->id], MlmPeriod::current())
@@ -243,7 +261,9 @@ class User extends Authenticatable implements MustVerifyEmail
 
     public function tousFilleuls()
     {
-        return $this->hasMany(User::class, 'parrain_id')->where('is_active', true);
+        return $this->hasMany(User::class, 'parrain_id')
+            ->where('user_type', 'member')
+            ->where('is_active', true);
     }
 
     public function wallet()

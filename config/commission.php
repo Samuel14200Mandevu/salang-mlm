@@ -461,4 +461,25 @@ return [
             'color' => 'info',
         ],
     ],
+
+    /*
+    |--------------------------------------------------------------------------
+    | Cash POS (vente caisse)
+    |--------------------------------------------------------------------------
+    | Tarif normal  → cash POS pour le parrain (plage min–max, ou 0 si aucune).
+    | Tarif membre  → pas de cash POS.
+    */
+
+    'cash_pos' => [
+        'normal' => [
+            'enabled' => true,
+            'min' => 4,
+            'max' => 15,
+        ],
+        'member' => [
+            'enabled' => false,
+            'min' => 0,
+            'max' => 0,
+        ],
+    ],
 ];

@@ -21,6 +21,7 @@ class MembersController extends Controller
         $members = User::query()
             ->select(['id', 'name', 'sponsor_id', 'phone', 'email', 'is_active', 'user_type', 'created_at'])
             ->where('is_active', true)
+            ->where('user_type', 'member')
             ->when($q !== '', function ($query) use ($q) {
                 $query->where(function ($inner) use ($q) {
                     $inner->where('sponsor_id', 'like', "%{$q}%")
@@ -28,11 +29,6 @@ class MembersController extends Controller
                         ->orWhere('phone', 'like', "%{$q}%")
                         ->orWhere('email', 'like', "%{$q}%");
                 });
-            })
-            ->where(function ($query) {
-                $query->whereNull('user_type')
-                    ->orWhere('user_type', '!=', 'client')
-                    ->orWhereNotNull('sponsor_id');
             })
             ->orderBy('name')
             ->paginate(25)

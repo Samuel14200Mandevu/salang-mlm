@@ -114,6 +114,7 @@ class CheckoutRegressionTest extends TestCase
                 'name' => 'Client Checkout',
                 'phone' => '+243900000001',
                 'sponsor_code' => $sponsor->sponsor_id,
+                'price_tier' => 'normal',
                 'commission_amount' => 10,
             ]);
 
@@ -182,44 +183,59 @@ class CheckoutRegressionTest extends TestCase
     }
 
     /**
-     * Test 3 — createOrder POS déclenche commission cash_pos.
-     * Contrôleur : createOrder() CashierController.php:191-417 (commission :337-352)
+     * Test 3 — legacy pos.order ne crée plus de commande : redirige vers le checkout unifié.
      */
-    public function test_create_order_triggers_cash_pos_commission_for_sponsor(): void
+    public function test_legacy_pos_order_redirects_to_unified_checkout_without_creating_order(): void
+    {
+        $cashier = $this->createCashierUser();
+        $product = $this->createProductInStock(30.00);
+
+        $response = $this->actingAs($cashier)
+            ->post(route('cashier.pos.order'), [
+                'product_id' => $product->id,
+                'quantity' => 1,
+                'price_tier' => 'normal',
+            ]);
+
+        $response->assertRedirect(route('cashier.checkout'));
+        $this->assertSame(0, Order::count());
+        $this->assertNotEmpty(session('pos_cart'));
+        $this->assertSame($product->id, (int) (session('pos_cart')[0]['id'] ?? 0));
+    }
+
+    /**
+     * Test 3b — cash_pos via checkout unifié (ex-createOrder).
+     */
+    public function test_checkout_order_triggers_cash_pos_commission_for_sponsor(): void
     {
         $cashier = $this->createCashierUser();
         $sponsor = $this->createSponsor('POSSPON03');
         $product = $this->createProductInStock(30.00);
 
         $response = $this->actingAs($cashier)
-            ->post(route('cashier.pos.order'), [
+            ->withSession(['pos_cart' => $this->cartLineForProduct($product)])
+            ->post(route('cashier.checkout.order'), [
                 'phone' => '+243900000003',
                 'name' => 'Client POS',
                 'sponsor_code' => $sponsor->sponsor_id,
-                'product_id' => $product->id,
-                'quantity' => 1,
+                'price_tier' => 'normal',
                 'commission_amount' => 12,
             ]);
 
         $order = Order::query()->latest('id')->first();
-        if ($order === null) {
-            $this->fail(sprintf(
-                'BUG EXISTANT — aucune commande après POST cashier/pos/order. HTTP %s. Flash error: %s. Validation: %s',
-                $response->status(),
-                session('error') ?? 'none',
-                json_encode(session('errors')?->getMessages() ?? [])
-            ));
-        }
+        $this->assertNotNull($order, sprintf(
+            'Aucune commande après checkout.order. HTTP %s. Flash: %s',
+            $response->status(),
+            session('error') ?? 'none'
+        ));
 
         $response->assertRedirect();
 
         $commission = Commission::where('order_id', $order->id)
-            ->whereIn('type', ['cash_pos', 'direct'])
+            ->where('type', 'cash_pos')
             ->first();
 
-        $this->assertNotNull($commission, 'Commission attendue (CashierController.php:337-352)');
-        $this->assertSame('cash_pos', $commission->type);
-        $this->assertGreaterThan(0, (float) $commission->amount);
+        $this->assertNotNull($commission);
         $this->assertEqualsWithDelta(12.0, (float) $commission->amount, 0.01);
         $this->assertSame($sponsor->id, $commission->user_id);
     }

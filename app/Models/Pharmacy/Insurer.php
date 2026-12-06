@@ -35,7 +35,7 @@ class Insurer extends Model
 
     public function billedAmount(): float
     {
-        return round((float) $this->sales()->sum('insurance_amount'), 2);
+        return round((float) $this->sales()->active()->sum('insurance_amount'), 2);
     }
 
     public function paidAmount(): float

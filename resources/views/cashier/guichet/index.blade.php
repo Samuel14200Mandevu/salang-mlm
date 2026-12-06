@@ -418,7 +418,7 @@
 @php
     $currentStatus = $status ?? request('status', 'all');
     $dateFilter = $dateFilter ?? request('date');
-    $phaseFilter = in_array(request('phase'), ['direct', 'il'], true) ? request('phase') : null;
+    $phaseFilter = in_array(request('phase'), ['direct', 'il', 'cash_pos'], true) ? request('phase') : null;
     $filterActive = in_array($currentStatus, ['pending', 'completed'], true)
         || filled($dateFilter)
         || filled($phaseFilter);
@@ -430,6 +430,7 @@
     $phaseLabels = [
         'direct' => 'Direct',
         'il' => 'Indirect & Leadership',
+        'cash_pos' => 'Cash POS',
     ];
     $filterButtonLabel = filled($phaseFilter)
         ? ($phaseLabels[$phaseFilter] ?? 'Paiement')
@@ -535,6 +536,10 @@
                         <a href="{{ route('cashier.guichet.index', array_merge(array_filter(['status' => $currentStatus, 'search' => request('search'), 'date' => $dateFilter], fn ($v) => filled($v)), ['phase' => 'il'])) }}"
                            class="filter-link {{ $phaseFilter === 'il' ? 'is-active' : '' }}">
                             <span>Indirect &amp; Leadership</span>
+                        </a>
+                        <a href="{{ route('cashier.guichet.index', array_merge(array_filter(['status' => $currentStatus, 'search' => request('search'), 'date' => $dateFilter], fn ($v) => filled($v)), ['phase' => 'cash_pos'])) }}"
+                           class="filter-link {{ $phaseFilter === 'cash_pos' ? 'is-active' : '' }}">
+                            <span>Cash POS</span>
                         </a>
                         @if(filled($phaseFilter))
                             <a href="{{ route('cashier.guichet.index', array_filter(['status' => $currentStatus, 'search' => request('search'), 'date' => $dateFilter], fn ($v) => filled($v))) }}"
@@ -686,6 +691,10 @@
                     <a href="{{ route('cashier.guichet.index', array_merge(array_filter(['status' => $currentStatus, 'search' => request('search'), 'date' => $dateFilter], fn ($v) => filled($v)), ['phase' => 'il'])) }}"
                        class="filter-link {{ $phaseFilter === 'il' ? 'is-active' : '' }}">
                         <span>Indirect &amp; Leadership</span>
+                    </a>
+                    <a href="{{ route('cashier.guichet.index', array_merge(array_filter(['status' => $currentStatus, 'search' => request('search'), 'date' => $dateFilter], fn ($v) => filled($v)), ['phase' => 'cash_pos'])) }}"
+                       class="filter-link {{ $phaseFilter === 'cash_pos' ? 'is-active' : '' }}">
+                        <span>Cash POS</span>
                     </a>
                     @if(filled($phaseFilter))
                         <a href="{{ route('cashier.guichet.index', array_filter(['status' => $currentStatus, 'search' => request('search'), 'date' => $dateFilter], fn ($v) => filled($v))) }}"
@@ -879,7 +888,16 @@
                                     @click="setBonusPhase('il')">
                                 Indirect &amp; Leadership
                             </button>
+                            <button type="button"
+                                    :class="{ 'is-active': bonusPhase === 'cash_pos' }"
+                                    @click="setBonusPhase('cash_pos')">
+                                Cash POS
+                            </button>
                         </div>
+                        <p class="help-text mt-2" x-show="selected && Number(selected.cash_pos_reste || 0) > 0" x-cloak>
+                            Cash POS à remettre :
+                            <strong x-text="'$' + Number(selected.cash_pos_reste || 0).toFixed(2)"></strong>
+                        </p>
                     </div>
                 </section>
 
@@ -1092,12 +1110,15 @@
                                 : '—';
                             $detailUrl = route('cashier.guichet.show', $w->id);
                             $phaseTag = null;
-                            if (is_string($w->notes) && preg_match('/\[bonus_phase=(direct|il)\]/', $w->notes, $m)) {
+                            if (is_string($w->notes) && preg_match('/\[bonus_phase=(direct|il|cash_pos)\]/', $w->notes, $m)) {
                                 $phaseTag = $m[1];
                             }
-                            $phaseLabel = $phaseTag === 'il'
-                                ? 'Indirect & Leadership'
-                                : ($phaseTag === 'direct' ? 'Direct' : '—');
+                            $phaseLabel = match ($phaseTag) {
+                                'il' => 'Indirect & Leadership',
+                                'cash_pos' => 'Cash POS',
+                                'direct' => 'Direct',
+                                default => '—',
+                            };
                         @endphp
                         <tr class="commission-row"
                             role="link"
@@ -1296,7 +1317,7 @@ function guichetCreateForm(startOpen = false) {
             this.results = [];
             this.focusIndex = -1;
             this.hintError = false;
-            this.statusMessage = 'Membre sélectionné — choisissez Direct ou I&L.';
+            this.statusMessage = 'Membre sélectionné — choisissez Direct, I&L ou Cash POS.';
             this.applyPhaseAmount();
             this.$nextTick(() => {
                 if (this.$refs.amountInput) {
@@ -1317,11 +1338,15 @@ function guichetCreateForm(startOpen = false) {
         },
         phaseSuggestedAmount() {
             if (!this.selected || !this.bonusPhase) return 0;
-            // Montant de la phase (Direct ou I&L), pas plafonné au portefeuille
-            // pour l’affichage Récap — le contrôle solde reste sur canCreate.
-            const phaseReste = this.bonusPhase === 'il'
-                ? Number(this.selected.il_reste ?? this.selected.il_total) || 0
-                : Number(this.selected.direct_reste ?? this.selected.direct_total) || 0;
+            // Montant de la phase, pas plafonné au portefeuille pour l’affichage Récap.
+            let phaseReste = 0;
+            if (this.bonusPhase === 'il') {
+                phaseReste = Number(this.selected.il_reste ?? this.selected.il_total) || 0;
+            } else if (this.bonusPhase === 'cash_pos') {
+                phaseReste = Number(this.selected.cash_pos_reste ?? this.selected.cash_pos_total) || 0;
+            } else {
+                phaseReste = Number(this.selected.direct_reste ?? this.selected.direct_total) || 0;
+            }
             return Math.max(0, phaseReste);
         },
         applyPhaseAmount() {

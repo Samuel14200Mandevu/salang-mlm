@@ -26,14 +26,19 @@ class Sale extends Model
         'card' => 'Carte',
     ];
 
+    public const STATUS_COMPLETED = 'completed';
+
+    public const STATUS_CANCELLED = 'cancelled';
+
     protected $fillable = [
-        'order_id', 'sold_at', 'ticket_number', 'patient_id', 'customer_name', 'payment_method',
+        'order_id', 'sold_at', 'ticket_number', 'status', 'patient_id', 'customer_name', 'payment_method',
         'patient_tender', 'insurer_id', 'coverage_rate', 'total_amount', 'insurance_amount',
-        'patient_amount', 'cost_amount', 'profit_amount', 'notes', 'user_id',
+        'patient_amount', 'cost_amount', 'profit_amount', 'notes', 'cancelled_at', 'user_id',
     ];
 
     protected $casts = [
         'sold_at' => 'date',
+        'cancelled_at' => 'datetime',
         'coverage_rate' => 'decimal:4',
         'total_amount' => 'decimal:2',
         'insurance_amount' => 'decimal:2',
@@ -41,6 +46,19 @@ class Sale extends Model
         'cost_amount' => 'decimal:2',
         'profit_amount' => 'decimal:2',
     ];
+
+    public function scopeActive($query)
+    {
+        return $query->where(function ($q) {
+            $q->whereNull('status')
+                ->orWhere('status', '!=', self::STATUS_CANCELLED);
+        });
+    }
+
+    public function isCancelled(): bool
+    {
+        return ($this->status ?? self::STATUS_COMPLETED) === self::STATUS_CANCELLED;
+    }
 
     public function order(): BelongsTo
     {

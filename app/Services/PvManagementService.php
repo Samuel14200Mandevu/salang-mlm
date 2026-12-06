@@ -106,7 +106,12 @@ class PvManagementService
                 'user_id' => $user->id,
                 'order_id' => $order->id,
             ]);
-            return false;
+
+            throw new \RuntimeException(
+                'Échec du crédit PV pour la vente #'.($order->order_number ?? $order->id).' : '.$e->getMessage(),
+                0,
+                $e
+            );
         }
     }
 
@@ -197,7 +202,11 @@ class PvManagementService
                 'order_id' => $order->id,
             ]);
 
-            return false;
+            throw new \RuntimeException(
+                'Échec de la réversion PV pour la vente #'.($order->order_number ?? $order->id).' : '.$e->getMessage(),
+                0,
+                $e
+            );
         }
     }
 

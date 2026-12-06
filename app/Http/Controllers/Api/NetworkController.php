@@ -20,8 +20,8 @@ class NetworkController extends Controller
     public function stats()
     {
         $user = Auth::user();
-        $direct = User::where('parrain_id', $user->id)->count();
-        $activeDirect = User::where('parrain_id', $user->id)->where('is_active', true)->count();
+        $direct = User::where('parrain_id', $user->id)->where('user_type', 'member')->count();
+        $activeDirect = User::where('parrain_id', $user->id)->where('user_type', 'member')->where('is_active', true)->count();
 
         return $this->success([
             'total_direct' => $direct,
@@ -35,6 +35,7 @@ class NetworkController extends Controller
     {
         $user = Auth::user();
         $children = User::where('parrain_id', $user->id)
+            ->where('user_type', 'member')
             ->with(['rank', 'package'])
             ->limit(50)
             ->get();
@@ -49,6 +50,7 @@ class NetworkController extends Controller
     {
         $user = Auth::user();
         $downlines = User::where('parrain_id', $user->id)
+            ->where('user_type', 'member')
             ->orderByDesc('created_at')
             ->paginate(20);
 

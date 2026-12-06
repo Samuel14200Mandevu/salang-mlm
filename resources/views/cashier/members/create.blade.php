@@ -5,22 +5,30 @@
 @section('content')
 @php
     $guest = $activityEntry ?? null;
-    $prefillName = old('name', $guest?->displayName());
-    $prefillPhone = old('phone', $guest?->participant_phone);
-    $prefillEmail = old('email', $guest?->participant_email);
-    $prefillBirth = old('birth_date', $guest?->participant_birth_date?->toDateString());
-    $prefillGender = old('gender', $guest?->participant_gender);
-    $prefillAddress = old('address', $guest?->participant_address);
-    $prefillProfession = old('profession', $guest?->participant_profession);
-    $prefillIdentity = old('identity_number', $guest?->participant_identity_number);
-    $prefillSponsorCode = old('sponsor_code', $guest?->member_code ?? $guest?->member?->sponsor_id);
-    $prefillSponsorName = $guest?->member?->name;
+    $client = $posClient ?? null;
+    $prefillName = old('name', $guest?->displayName() ?? $client?->name);
+    $prefillPhone = old('phone', $guest?->participant_phone ?? $client?->phone);
+    $prefillEmail = old('email', $guest?->participant_email ?? $client?->email);
+    $prefillBirth = old('birth_date', $guest?->participant_birth_date?->toDateString() ?? $client?->birth_date?->toDateString());
+    $prefillGender = old('gender', $guest?->participant_gender ?? $client?->gender);
+    $prefillAddress = old('address', $guest?->participant_address ?? $client?->address);
+    $prefillProfession = old('profession', $guest?->participant_profession ?? $client?->profession);
+    $prefillIdentity = old('identity_number', $guest?->participant_identity_number ?? $client?->identity_number);
+    $prefillSponsorCode = old(
+        'sponsor_code',
+        $guest?->member_code
+            ?? $guest?->member?->sponsor_id
+            ?? $client?->parrain?->sponsor_id
+    );
+    $prefillSponsorName = $guest?->member?->name ?? $client?->parrain?->name;
     $prefillEntryId = old('activity_entry_id', $guest?->id);
+    $prefillClientId = old('pos_client_id', $client?->id);
     $guestSearchOpen = (bool) $guest || filled($prefillEntryId);
+    $clientSearchOpen = (bool) $client || filled($prefillClientId);
 @endphp
 <div class="space-y-4 sm:space-y-6">
 
-    {{-- EN-TÊTE : titre | Invité du registre (+ recherche) · Administrator · Retour --}}
+    {{-- EN-TÊTE : titre | Invité registre / Client POS · Retour --}}
     <div class="flex flex-wrap items-center justify-between gap-3">
         <div class="min-w-0">
             <h1 class="text-xl sm:text-2xl font-bold text-[var(--text-primary)]">Formulaire d'adhésion</h1>
@@ -56,6 +64,35 @@
                 </div>
             </div>
 
+            <div class="guest-registre-toolbar">
+                <button type="button"
+                        id="clientSearchToggle"
+                        class="btn btn-outline btn-sm guest-registre-toggle{{ $clientSearchOpen ? ' is-active' : '' }}"
+                        aria-expanded="{{ $clientSearchOpen ? 'true' : 'false' }}"
+                        aria-controls="clientSearchPanel"
+                        title="Rechercher un client POS">
+                    <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2" aria-hidden="true">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/>
+                    </svg>
+                    <span>Client POS</span>
+                </button>
+
+                <div id="clientSearchPanel"
+                     class="guest-registre-search{{ $clientSearchOpen ? ' is-open' : '' }}"
+                     aria-hidden="{{ $clientSearchOpen ? 'false' : 'true' }}">
+                    <div class="sponsor-select-wrapper guest-registre-search__field">
+                        <input type="text"
+                               id="client_search"
+                               class="form-control"
+                               autocomplete="off"
+                               placeholder="Téléphone, nom ou code client…"
+                               aria-label="Rechercher un client POS (téléphone, nom ou code)"
+                               value="{{ $client?->name }}">
+                        <div id="clientResults" class="sponsor-results"></div>
+                    </div>
+                </div>
+            </div>
+
             <a href="{{ route('cashier.members') }}" class="btn btn-secondary btn-sm">
                 <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2">
                     <path stroke-linecap="round" stroke-linejoin="round" d="M10 19l-7-7m0 0l7-7m-7 7h18"/>
@@ -69,6 +106,7 @@
     <form action="{{ route('cashier.members.store') }}" method="POST" id="memberForm">
         @csrf
         <input type="hidden" name="activity_entry_id" id="activity_entry_id" value="{{ $prefillEntryId }}">
+        <input type="hidden" name="pos_client_id" id="pos_client_id" value="{{ $prefillClientId }}">
 
         <div id="guestSelected" class="sponsor-selected guest-registre-selected {{ $guest ? 'active' : '' }}">
             <div class="sponsor-avatar" id="selectedGuestAvatar">{{ $guest ? strtoupper(substr($guest->displayName(), 0, 1)) : 'I' }}</div>
@@ -87,6 +125,29 @@
                 </div>
             </div>
             <button type="button" class="btn-remove-sponsor" onclick="clearGuest()" title="Retirer">
+                <svg fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/>
+                </svg>
+            </button>
+        </div>
+
+        <div id="clientSelected" class="sponsor-selected guest-registre-selected {{ $client ? 'active' : '' }}">
+            <div class="sponsor-avatar" id="selectedClientAvatar">{{ $client ? strtoupper(substr($client->name, 0, 1)) : 'C' }}</div>
+            <div class="sponsor-info-text">
+                <div class="sponsor-name-text" id="selectedClientName">{{ $client?->name ?? '-' }}</div>
+                <div class="sponsor-detail-text" id="selectedClientDetail">
+                    @if ($client)
+                        {{ $client->phone }}
+                        · Client {{ $client->sponsor_id }}
+                        @if ($client->parrain)
+                            · Parrain {{ $client->parrain->name }} ({{ $client->parrain->sponsor_id }})
+                        @endif
+                    @else
+                        -
+                    @endif
+                </div>
+            </div>
+            <button type="button" class="btn-remove-sponsor" onclick="clearClient()" title="Retirer">
                 <svg fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2">
                     <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/>
                 </svg>
@@ -442,8 +503,16 @@ const guestSelected = document.getElementById('guestSelected');
 const activityEntryInput = document.getElementById('activity_entry_id');
 const guestSearchToggle = document.getElementById('guestSearchToggle');
 const guestSearchPanel = document.getElementById('guestSearchPanel');
+const clientSearchInput = document.getElementById('client_search');
+const clientResults = document.getElementById('clientResults');
+const clientSelected = document.getElementById('clientSelected');
+const posClientInput = document.getElementById('pos_client_id');
+const clientSearchToggle = document.getElementById('clientSearchToggle');
+const clientSearchPanel = document.getElementById('clientSearchPanel');
 let guestSearchTimeout = null;
+let clientSearchTimeout = null;
 const guestLookup = {};
+const clientLookup = {};
 
 function escapeGuestHtml(value) {
     return String(value || '')
@@ -453,8 +522,27 @@ function escapeGuestHtml(value) {
         .replace(/"/g, '&quot;');
 }
 
+function closeGuestSearchUi() {
+    if (!guestSearchToggle || !guestSearchPanel) return;
+    guestSearchPanel.classList.remove('is-open');
+    guestSearchToggle.classList.remove('is-active');
+    guestSearchToggle.setAttribute('aria-expanded', 'false');
+    guestSearchPanel.setAttribute('aria-hidden', 'true');
+    if (guestResults) guestResults.classList.remove('show');
+}
+
+function closeClientSearchUi() {
+    if (!clientSearchToggle || !clientSearchPanel) return;
+    clientSearchPanel.classList.remove('is-open');
+    clientSearchToggle.classList.remove('is-active');
+    clientSearchToggle.setAttribute('aria-expanded', 'false');
+    clientSearchPanel.setAttribute('aria-hidden', 'true');
+    if (clientResults) clientResults.classList.remove('show');
+}
+
 function setGuestSearchOpen(open) {
     if (!guestSearchToggle || !guestSearchPanel) return;
+    if (open) closeClientSearchUi();
     guestSearchPanel.classList.toggle('is-open', open);
     guestSearchToggle.classList.toggle('is-active', open);
     guestSearchToggle.setAttribute('aria-expanded', open ? 'true' : 'false');
@@ -466,9 +554,24 @@ function setGuestSearchOpen(open) {
     }
 }
 
+function setClientSearchOpen(open) {
+    if (!clientSearchToggle || !clientSearchPanel) return;
+    if (open) closeGuestSearchUi();
+    clientSearchPanel.classList.toggle('is-open', open);
+    clientSearchToggle.classList.toggle('is-active', open);
+    clientSearchToggle.setAttribute('aria-expanded', open ? 'true' : 'false');
+    clientSearchPanel.setAttribute('aria-hidden', open ? 'false' : 'true');
+    if (open && clientSearchInput) {
+        requestAnimationFrame(() => clientSearchInput.focus());
+    } else if (clientResults) {
+        clientResults.classList.remove('show');
+    }
+}
+
 function applyGuest(guest) {
     if (!guest) return;
 
+    clearClient(false);
     activityEntryInput.value = guest.id || '';
     document.getElementById('name').value = guest.name || '';
     document.getElementById('phone').value = guest.phone || '';
@@ -503,17 +606,69 @@ function applyGuest(guest) {
     if (typeof validateForm === 'function') validateForm();
 }
 
-function clearGuest() {
+function applyClient(client) {
+    if (!client) return;
+
+    clearGuest(false);
+    posClientInput.value = client.id || '';
+    document.getElementById('name').value = client.name || '';
+    document.getElementById('phone').value = client.phone || '';
+    document.getElementById('email').value = client.email || '';
+    document.getElementById('birth_date').value = client.birth_date || '';
+    document.getElementById('gender').value = client.gender || '';
+    document.getElementById('address').value = client.address || '';
+    document.getElementById('profession').value = client.profession || '';
+    document.getElementById('identity_number').value = client.identity_number || '';
+
+    document.getElementById('selectedClientAvatar').textContent = (client.name || 'C').charAt(0).toUpperCase();
+    document.getElementById('selectedClientName').textContent = client.name || '-';
+    const clientDetails = [];
+    if (client.phone) clientDetails.push(client.phone);
+    if (client.client_code) clientDetails.push('Client ' + client.client_code);
+    if (client.member_name) clientDetails.push('Parrain ' + client.member_name + (client.member_code ? ' (' + client.member_code + ')' : ''));
+    document.getElementById('selectedClientDetail').textContent = clientDetails.join(' · ') || '-';
+    clientSelected.classList.add('active');
+
+    if (client.member_code) {
+        selectSponsor(
+            client.member_code,
+            client.member_name || client.member_code,
+            '',
+            ''
+        );
+    }
+
+    clientResults.classList.remove('show');
+    if (clientSearchInput) clientSearchInput.value = client.name || '';
+    setClientSearchOpen(false);
+    if (typeof validateForm === 'function') validateForm();
+}
+
+function clearGuest(resetSearch = true) {
     activityEntryInput.value = '';
     guestSelected.classList.remove('active');
-    if (guestSearchInput) guestSearchInput.value = '';
-    guestResults.classList.remove('show');
+    if (resetSearch && guestSearchInput) guestSearchInput.value = '';
+    if (guestResults) guestResults.classList.remove('show');
+}
+
+function clearClient(resetSearch = true) {
+    posClientInput.value = '';
+    clientSelected.classList.remove('active');
+    if (resetSearch && clientSearchInput) clientSearchInput.value = '';
+    if (clientResults) clientResults.classList.remove('show');
 }
 
 if (guestSearchToggle && guestSearchPanel) {
     guestSearchToggle.addEventListener('click', function () {
         const open = !guestSearchPanel.classList.contains('is-open');
         setGuestSearchOpen(open);
+    });
+}
+
+if (clientSearchToggle && clientSearchPanel) {
+    clientSearchToggle.addEventListener('click', function () {
+        const open = !clientSearchPanel.classList.contains('is-open');
+        setClientSearchOpen(open);
     });
 }
 
@@ -559,6 +714,53 @@ if (guestSearchInput) {
                 .catch(() => {
                     guestResults.innerHTML = '<div class="result-item" style="justify-content:center; color: var(--danger);">Erreur de recherche</div>';
                     guestResults.classList.add('show');
+                });
+        }, 300);
+    });
+}
+
+if (clientSearchInput) {
+    clientSearchInput.addEventListener('input', function () {
+        const query = this.value.trim();
+        clearTimeout(clientSearchTimeout);
+        if (query.length < 2) {
+            clientResults.classList.remove('show');
+            return;
+        }
+        clientSearchTimeout = setTimeout(() => {
+            fetch('{{ route("cashier.members.pos-clients") }}?q=' + encodeURIComponent(query), {
+                headers: { 'Accept': 'application/json' }
+            })
+                .then(r => r.json())
+                .then(data => {
+                    if (!Array.isArray(data) || data.length === 0) {
+                        clientResults.innerHTML = '<div class="result-item" style="justify-content:center; color: var(--text-tertiary);">Aucun client trouvé</div>';
+                        clientResults.classList.add('show');
+                        return;
+                    }
+                    clientResults.innerHTML = data.map(client => {
+                        clientLookup[client.id] = client;
+                        const details = [client.phone, client.client_code ? ('Client ' + client.client_code) : null, client.member_name]
+                            .filter(Boolean).join(' · ');
+                        return `<div class="result-item" data-client-id="${client.id}">
+                            <div class="avatar-sm">${escapeGuestHtml((client.name || '?').charAt(0).toUpperCase())}</div>
+                            <div class="result-info">
+                                <div class="result-name">${escapeGuestHtml(client.name || '')}</div>
+                                <div class="result-detail">${escapeGuestHtml(details)}</div>
+                            </div>
+                            <span class="result-code">${escapeGuestHtml(client.client_code || '')}</span>
+                        </div>`;
+                    }).join('');
+                    clientResults.classList.add('show');
+                    clientResults.querySelectorAll('.result-item[data-client-id]').forEach(el => {
+                        el.addEventListener('click', () => {
+                            applyClient(clientLookup[el.getAttribute('data-client-id')]);
+                        });
+                    });
+                })
+                .catch(() => {
+                    clientResults.innerHTML = '<div class="result-item" style="justify-content:center; color: var(--danger);">Erreur de recherche</div>';
+                    clientResults.classList.add('show');
                 });
         }, 300);
     });

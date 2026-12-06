@@ -33,9 +33,9 @@ class StockMovement extends Model
     ];
 
     protected $casts = [
-        'quantity_delta' => 'integer',
-        'quantity_before' => 'integer',
-        'quantity_after' => 'integer',
+        'quantity_delta' => 'decimal:2',
+        'quantity_before' => 'decimal:2',
+        'quantity_after' => 'decimal:2',
     ];
 
     public static function typeLabels(): array

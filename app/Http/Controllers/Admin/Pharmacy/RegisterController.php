@@ -139,6 +139,14 @@ class RegisterController extends Controller
             'notes' => ['nullable', 'string', 'max:2000'],
         ]);
 
+        $normalized = Patient::normalizePhone($data['phone'] ?? null);
+        if ($normalized && Patient::query()->where('phone_normalized', $normalized)->exists()) {
+            return redirect()
+                ->back()
+                ->withInput()
+                ->with('error', 'Un patient existe déjà avec ce numéro de téléphone.');
+        }
+
         Patient::query()->create(array_merge($data, ['is_active' => true]));
 
         return redirect()
@@ -156,6 +164,20 @@ class RegisterController extends Controller
             'notes' => ['nullable', 'string', 'max:2000'],
             'is_active' => ['nullable', 'boolean'],
         ]);
+
+        $normalized = Patient::normalizePhone($data['phone'] ?? null);
+        if (
+            $normalized
+            && Patient::query()
+                ->where('phone_normalized', $normalized)
+                ->where('id', '!=', $patient->id)
+                ->exists()
+        ) {
+            return redirect()
+                ->back()
+                ->withInput()
+                ->with('error', 'Un autre patient utilise déjà ce numéro de téléphone.');
+        }
 
         $patient->update([
             'name' => $data['name'],

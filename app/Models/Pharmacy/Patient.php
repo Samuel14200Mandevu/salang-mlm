@@ -11,12 +11,27 @@ class Patient extends Model
     protected $table = 'pharmacy_patients';
 
     protected $fillable = [
-        'name', 'phone', 'insurer_id', 'member_number', 'notes', 'is_active',
+        'name', 'phone', 'phone_normalized', 'insurer_id', 'member_number', 'notes', 'is_active',
     ];
 
     protected $casts = [
         'is_active' => 'boolean',
     ];
+
+    protected static function booted(): void
+    {
+        static::saving(function (Patient $patient) {
+            $digits = preg_replace('/\D+/', '', (string) ($patient->phone ?? '')) ?: null;
+            $patient->phone_normalized = ($digits !== null && $digits !== '') ? $digits : null;
+        });
+    }
+
+    public static function normalizePhone(?string $phone): ?string
+    {
+        $digits = preg_replace('/\D+/', '', (string) $phone) ?: null;
+
+        return ($digits !== null && $digits !== '') ? $digits : null;
+    }
 
     public function insurer(): BelongsTo
     {
@@ -30,6 +45,6 @@ class Patient extends Model
 
     public function totalPurchases(): float
     {
-        return round((float) $this->sales()->sum('total_amount'), 2);
+        return round((float) $this->sales()->active()->sum('total_amount'), 2);
     }
 }

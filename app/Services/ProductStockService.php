@@ -13,39 +13,63 @@ use RuntimeException;
 class ProductStockService
 {
     /**
+     * Unités de stock à consommer : flacon = qty, ½ = qty × 0.5.
+     */
+    public static function unitsForPortion(int|float $quantity, ?string $portion): float
+    {
+        $qty = max(0.0, (float) $quantity);
+        $portion = ConsultationSaleService::resolvePortion($portion);
+
+        if ($portion === ConsultationSaleService::PORTION_HALF) {
+            return round($qty * 0.5, 2);
+        }
+
+        return round($qty, 2);
+    }
+
+    /**
      * Décrémente le stock pour une vente (atomique) et journalise.
      */
-    public function consumeForSale(int $productId, int $quantity, ?Order $order = null, ?string $productName = null): void
-    {
-        if ($quantity < 1) {
+    public function consumeForSale(
+        int $productId,
+        int|float $quantity,
+        ?Order $order = null,
+        ?string $productName = null,
+        ?string $portion = null
+    ): void {
+        $units = self::unitsForPortion($quantity, $portion);
+        if ($units <= 0) {
             return;
         }
 
-        DB::transaction(function () use ($productId, $quantity, $order, $productName) {
+        DB::transaction(function () use ($productId, $units, $order, $productName, $portion) {
             $product = Product::query()->whereKey($productId)->lockForUpdate()->first();
             if (! $product) {
                 throw new RuntimeException('Produit introuvable pour la décrémentation de stock.');
             }
 
-            $before = (int) $product->stock;
-            if ($before < $quantity) {
+            $before = round((float) $product->stock, 2);
+            if ($before + 0.00001 < $units) {
                 $label = $productName ?: $product->name;
+                $portionLabel = $portion === ConsultationSaleService::PORTION_HALF ? ' (½)' : '';
 
                 throw new RuntimeException(
-                    "Stock insuffisant pour {$label} (disponible: {$before}, demandé: {$quantity})."
+                    "Stock insuffisant pour {$label}{$portionLabel} (disponible: {$before}, demandé: {$units})."
                 );
             }
 
-            $after = $before - $quantity;
+            $after = round($before - $units, 2);
             $product->update(['stock' => $after]);
 
             $this->record(
                 product: $product,
                 type: StockMovement::TYPE_SALE,
-                delta: -$quantity,
+                delta: -$units,
                 before: $before,
                 after: $after,
-                reason: $order ? 'Vente #'.$order->order_number : 'Vente POS',
+                reason: $order
+                    ? 'Vente #'.$order->order_number.($portion === ConsultationSaleService::PORTION_HALF ? ' (½)' : '')
+                    : 'Vente POS',
                 userId: Auth::id(),
                 reference: $order
             );
@@ -61,7 +85,13 @@ class ProductStockService
 
         DB::transaction(function () use ($order) {
             foreach ($order->items as $item) {
-                if (! $item->product_id || (int) $item->quantity < 1) {
+                if (! $item->product_id) {
+                    continue;
+                }
+
+                $portion = is_array($item->options) ? ($item->options['portion'] ?? null) : null;
+                $units = self::unitsForPortion((float) ($item->quantity ?? 0), $portion);
+                if ($units <= 0) {
                     continue;
                 }
 
@@ -70,18 +100,18 @@ class ProductStockService
                     continue;
                 }
 
-                $qty = (int) $item->quantity;
-                $before = (int) $product->stock;
-                $after = $before + $qty;
+                $before = round((float) $product->stock, 2);
+                $after = round($before + $units, 2);
                 $product->update(['stock' => $after]);
 
                 $this->record(
                     product: $product,
                     type: StockMovement::TYPE_SALE_CANCEL,
-                    delta: $qty,
+                    delta: $units,
                     before: $before,
                     after: $after,
-                    reason: 'Annulation commande #'.$order->order_number,
+                    reason: 'Annulation commande #'.$order->order_number
+                        .($portion === ConsultationSaleService::PORTION_HALF ? ' (½)' : ''),
                     userId: Auth::id(),
                     reference: $order
                 );
@@ -92,10 +122,11 @@ class ProductStockService
     /**
      * Entrée manuelle (réception / réapprovisionnement).
      */
-    public function receive(Product $product, int $quantity, string $reason, ?User $actor = null): StockMovement
+    public function receive(Product $product, int|float $quantity, string $reason, ?User $actor = null): StockMovement
     {
-        if ($quantity < 1) {
-            throw new RuntimeException('La quantité d’entrée doit être au moins 1.');
+        $quantity = round((float) $quantity, 2);
+        if ($quantity <= 0) {
+            throw new RuntimeException('La quantité d’entrée doit être supérieure à 0.');
         }
 
         return $this->applyDelta(
@@ -110,10 +141,11 @@ class ProductStockService
     /**
      * Sortie manuelle (perte, casse, don…).
      */
-    public function remove(Product $product, int $quantity, string $reason, ?User $actor = null): StockMovement
+    public function remove(Product $product, int|float $quantity, string $reason, ?User $actor = null): StockMovement
     {
-        if ($quantity < 1) {
-            throw new RuntimeException('La quantité de sortie doit être au moins 1.');
+        $quantity = round((float) $quantity, 2);
+        if ($quantity <= 0) {
+            throw new RuntimeException('La quantité de sortie doit être supérieure à 0.');
         }
 
         return $this->applyDelta(
@@ -128,18 +160,19 @@ class ProductStockService
     /**
      * Ajuste le stock à une valeur absolue (inventaire).
      */
-    public function adjustTo(Product $product, int $newStock, string $reason, ?User $actor = null): StockMovement
+    public function adjustTo(Product $product, int|float $newStock, string $reason, ?User $actor = null): StockMovement
     {
+        $newStock = round((float) $newStock, 2);
         if ($newStock < 0) {
             throw new RuntimeException('Le stock ne peut pas être négatif.');
         }
 
         return DB::transaction(function () use ($product, $newStock, $reason, $actor) {
             $locked = Product::query()->whereKey($product->id)->lockForUpdate()->firstOrFail();
-            $before = (int) $locked->stock;
-            $delta = $newStock - $before;
+            $before = round((float) $locked->stock, 2);
+            $delta = round($newStock - $before, 2);
 
-            if ($delta === 0) {
+            if (abs($delta) < 0.00001) {
                 throw new RuntimeException('Le stock est déjà à cette valeur.');
             }
 
@@ -160,9 +193,10 @@ class ProductStockService
     /**
      * Enregistre le stock initial à la création produit (si > 0).
      */
-    public function recordInitial(Product $product, int $quantity, ?User $actor = null): ?StockMovement
+    public function recordInitial(Product $product, int|float $quantity, ?User $actor = null): ?StockMovement
     {
-        if ($quantity < 1) {
+        $quantity = round((float) $quantity, 2);
+        if ($quantity <= 0) {
             return null;
         }
 
@@ -179,22 +213,25 @@ class ProductStockService
 
     protected function applyDelta(
         Product $product,
-        int $delta,
+        int|float $delta,
         string $type,
         string $reason,
         ?User $actor = null
     ): StockMovement {
+        $delta = round((float) $delta, 2);
+
         return DB::transaction(function () use ($product, $delta, $type, $reason, $actor) {
             $locked = Product::query()->whereKey($product->id)->lockForUpdate()->firstOrFail();
-            $before = (int) $locked->stock;
-            $after = $before + $delta;
+            $before = round((float) $locked->stock, 2);
+            $after = round($before + $delta, 2);
 
-            if ($after < 0) {
+            if ($after < -0.00001) {
                 throw new RuntimeException(
                     "Stock insuffisant (disponible: {$before}, demandé: ".abs($delta).').'
                 );
             }
 
+            $after = max(0, $after);
             $locked->update(['stock' => $after]);
 
             return $this->record(
@@ -212,9 +249,9 @@ class ProductStockService
     protected function record(
         Product $product,
         string $type,
-        int $delta,
-        int $before,
-        int $after,
+        int|float $delta,
+        int|float $before,
+        int|float $after,
         ?string $reason = null,
         ?int $userId = null,
         ?Order $reference = null
@@ -223,9 +260,9 @@ class ProductStockService
             'product_id' => $product->id,
             'user_id' => $userId,
             'type' => $type,
-            'quantity_delta' => $delta,
-            'quantity_before' => $before,
-            'quantity_after' => $after,
+            'quantity_delta' => round((float) $delta, 2),
+            'quantity_before' => round((float) $before, 2),
+            'quantity_after' => round((float) $after, 2),
             'reason' => $reason,
             'reference_type' => $reference ? $reference->getMorphClass() : null,
             'reference_id' => $reference?->id,

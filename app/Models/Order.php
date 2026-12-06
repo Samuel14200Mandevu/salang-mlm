@@ -29,6 +29,8 @@ class Order extends Model
         'billing_address',
         'metadata',
         'paid_at',
+        'cancelled_at',
+        'cancelled_by',
     ];
 
     protected $casts = [
@@ -38,6 +40,7 @@ class Order extends Model
         'discount' => 'decimal:2',
         'total' => 'decimal:2',
         'paid_at' => 'datetime',
+        'cancelled_at' => 'datetime',
         'metadata' => 'array',
     ];
 

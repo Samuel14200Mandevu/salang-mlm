@@ -347,6 +347,111 @@ class ConsultationSaleService
      * @param  array<int, string>  $lineKeys
      * @param  array<string, array{portion?: string, prix?: float|int|string}>  $purchaseDetails
      */
+    /**
+     * Remet à « À payer » les lignes produit liées à une commande annulée.
+     */
+    public static function reopenLinesForCancelledOrder(Consultation $consultation, int $orderId): void
+    {
+        $rows = $consultation->recommended_products ?? [];
+        if (is_array($rows) && $rows !== []) {
+            $changed = false;
+            $updated = [];
+            foreach ($rows as $row) {
+                if (
+                    (int) ($row['order_id'] ?? 0) === $orderId
+                    && ($row['status'] ?? null) === self::STATUS_PURCHASED
+                ) {
+                    $row['status'] = self::STATUS_PENDING;
+                    unset($row['order_id'], $row['purchased_at']);
+                    $changed = true;
+                }
+                $updated[] = $row;
+            }
+
+            if ($changed) {
+                $consultation->update(['recommended_products' => $updated]);
+            }
+        }
+
+        self::reopenServicesForCancelledOrder($consultation, $orderId);
+    }
+
+    /**
+     * Annule les paiements de séances liés à une commande (services consultation).
+     */
+    public static function reopenServicesForCancelledOrder(Consultation $consultation, int $orderId): void
+    {
+        $payment = is_array($consultation->services_payment) ? $consultation->services_payment : [];
+        if ($payment === []) {
+            return;
+        }
+
+        $changed = false;
+        foreach ($payment as $key => $stored) {
+            if (! is_array($stored)) {
+                continue;
+            }
+
+            $payments = is_array($stored['payments'] ?? null) ? $stored['payments'] : [];
+            $kept = [];
+            $removedSeances = 0;
+            $removedAmount = 0.0;
+
+            foreach ($payments as $entry) {
+                if ((int) ($entry['order_id'] ?? 0) === $orderId) {
+                    $removedSeances += (int) ($entry['seances'] ?? 0);
+                    $removedAmount += (float) ($entry['amount'] ?? 0);
+                    $changed = true;
+                    continue;
+                }
+                $kept[] = $entry;
+            }
+
+            if ($removedSeances <= 0 && (int) ($stored['order_id'] ?? 0) !== $orderId) {
+                continue;
+            }
+
+            if ((int) ($stored['order_id'] ?? 0) === $orderId && $kept === []) {
+                $removedSeances = max($removedSeances, (int) ($stored['seances_paid'] ?? 0));
+                $removedAmount = max($removedAmount, (float) ($stored['amount_paid'] ?? 0));
+                $changed = true;
+            }
+
+            $seancesPaid = max(0, (int) ($stored['seances_paid'] ?? 0) - $removedSeances);
+            $amountPaid = max(0, round((float) ($stored['amount_paid'] ?? 0) - $removedAmount, 2));
+            $prescribed = (int) ($stored['seances'] ?? 0);
+
+            if ($seancesPaid <= 0) {
+                $status = self::STATUS_PENDING;
+                $stored = [
+                    'status' => $status,
+                    'seances_paid' => 0,
+                    'amount_paid' => 0,
+                    'prix' => $stored['prix'] ?? null,
+                    'seances' => $prescribed,
+                    'payments' => [],
+                ];
+            } else {
+                $status = ($prescribed > 0 && $seancesPaid >= $prescribed)
+                    ? self::STATUS_PURCHASED
+                    : self::STATUS_PARTIAL;
+                $stored['status'] = $status;
+                $stored['seances_paid'] = $seancesPaid;
+                $stored['amount_paid'] = $amountPaid;
+                $stored['payments'] = $kept;
+                if ($status !== self::STATUS_PURCHASED) {
+                    unset($stored['order_id'], $stored['purchased_at']);
+                }
+            }
+
+            $payment[$key] = $stored;
+        }
+
+        if ($changed) {
+            $consultation->update(['services_payment' => $payment]);
+        }
+    }
+
     public static function markLinesPurchased(
         Consultation $consultation,
         array $lineKeys,

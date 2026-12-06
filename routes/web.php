@@ -34,7 +34,7 @@ use App\Http\Controllers\Admin\DashboardController as AdminDashboardController;
 use App\Http\Controllers\Admin\UserController as AdminUserController;
 use App\Http\Controllers\Admin\PackageController as AdminPackageController;
 use App\Http\Controllers\Admin\ProductController as AdminProductController;
-use App\Http\Controllers\Admin\OrderController as AdminOrderController;
+use App\Http\Controllers\Admin\AdminOrderController;
 use App\Http\Controllers\Admin\CommissionController as AdminCommissionController;
 use App\Http\Controllers\Admin\CommissionPeriodController as AdminCommissionPeriodController;
 use App\Http\Controllers\Admin\WalletController as AdminWalletController;
@@ -433,6 +433,7 @@ Route::middleware(['auth', 'active'])->prefix('cashier')->name('cashier.')->grou
     // Panier multi-produits
     Route::post('/cart/add', [CashierController::class, 'addToCart'])->name('cart.add');
     Route::post('/cart/portion', [CashierController::class, 'updateCartPortion'])->name('cart.portion');
+    Route::post('/cart/price-tier', [CashierController::class, 'updateCartPriceTier'])->name('cart.price-tier');
     Route::post('/cart/clear', [CashierController::class, 'clearCart'])->name('cart.clear');
     Route::get('/checkout', [CashierController::class, 'checkout'])->name('checkout');
     Route::post('/checkout/order', [CashierController::class, 'createCheckoutOrder'])->name('checkout.order');
@@ -468,6 +469,7 @@ Route::middleware(['auth', 'active'])->prefix('cashier')->name('cashier.')->grou
     Route::get('/members', [CashierController::class, 'members'])->name('members');
     Route::get('/members/create', [CashierController::class, 'memberCreate'])->name('members.create');
     Route::get('/members/activity-guests', [CashierController::class, 'searchActivityGuests'])->name('members.activity-guests');
+    Route::get('/members/pos-clients', [CashierController::class, 'searchPosClients'])->name('members.pos-clients');
     Route::post('/members', [CashierController::class, 'memberStore'])->name('members.store');
     Route::get('/check-member-code', [CashierController::class, 'checkMemberCode'])->name('check-member-code');         
     Route::get('/search-sponsors', [CashierController::class, 'searchSponsors'])->name('search-sponsors');

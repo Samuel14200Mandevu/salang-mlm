@@ -295,6 +295,9 @@
     padding-top: 0.7rem;
     border-top: 1px solid var(--border-light);
 }
+.products-mobile-grid--4 {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+}
 .products-mobile-grid .metric {
     min-width: 0;
 }
@@ -516,6 +519,7 @@
                             <th>Catégorie</th>
                             <th class="is-center">PV</th>
                             <th class="is-num">Prix flacon</th>
+                            <th class="is-num">Prix membre</th>
                             <th class="is-num">Prix ½</th>
                             <th class="is-num">Stock</th>
                         </tr>

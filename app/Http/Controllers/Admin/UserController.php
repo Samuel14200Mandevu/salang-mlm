@@ -36,19 +36,23 @@ class UserController extends Controller
     {
         $staffRoles = AdminCashierController::STAFF_ROLES;
 
-        // Membres = comptes hors staff (admin / it_manager / cashier)
-        $membersBase = fn () => User::query()->whereDoesntHave('roles', function ($q) use ($staffRoles) {
-            $q->whereIn('name', $staffRoles);
-        });
+        // Membres MLM = hors staff et hors clients POS (pas encore adhérents)
+        $membersBase = fn () => User::query()
+            ->where('user_type', 'member')
+            ->whereDoesntHave('roles', function ($q) use ($staffRoles) {
+                $q->whereIn('name', $staffRoles);
+            });
 
         $query = User::with([
             'rank',
             'package',
             'parrain:id,sponsor_id',
             'genealogy.sponsor:id,sponsor_id',
-        ])->whereDoesntHave('roles', function ($q) use ($staffRoles) {
-            $q->whereIn('name', $staffRoles);
-        });
+        ])
+            ->where('user_type', 'member')
+            ->whereDoesntHave('roles', function ($q) use ($staffRoles) {
+                $q->whereIn('name', $staffRoles);
+            });
 
         if ($request->filled('search')) {
             $search = $request->search;
@@ -157,7 +161,9 @@ class UserController extends Controller
 
         $parrain = $user->parrain ?? $user->genealogy?->sponsor;
 
-        $filleuls = User::where('parrain_id', $user->id)->get();
+        $filleuls = User::where('parrain_id', $user->id)
+            ->where('user_type', 'member')
+            ->get();
         $filleulsCount = $filleuls->count();
         $filleulsActifs = $filleuls->where('is_active', true)->count();
 
@@ -229,7 +235,9 @@ class UserController extends Controller
             return null;
         }
 
-        $children = User::where('parrain_id', $user->id)->get();
+        $children = User::where('parrain_id', $user->id)
+            ->where('user_type', 'member')
+            ->get();
 
         return [
             'user' => $user,

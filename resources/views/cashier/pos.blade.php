@@ -518,6 +518,18 @@
                 <input type="text" id="qrScanner" class="scanner-input" autofocus>            </div>
             <div id="qrResult" class="qr-result"></div>
 
+            <a href="{{ route('cashier.checkout') }}"
+               id="posReturnCheckoutBtn"
+               class="btn btn-primary btn-sm inline-flex items-center gap-1.5 {{ ($sessionCartCount ?? 0) > 0 ? '' : 'hidden' }}"
+               @if(($sessionCartCount ?? 0) === 0) aria-hidden="true" @endif>
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7"/>
+                </svg>
+                Passer la commande
+                <span id="posReturnCheckoutCount"
+                      class="inline-flex items-center justify-center min-w-[1.25rem] h-5 px-1 rounded-full bg-white/20 text-[10px] font-bold">{{ ($sessionCartCount ?? 0) > 99 ? '99+' : ($sessionCartCount ?? 0) }}</span>
+            </a>
+
             <a href="{{ route('cashier.orders') }}" class="btn btn-outline btn-sm">
                 <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2">
                     <path stroke-linecap="round" stroke-linejoin="round" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2"/>
@@ -778,6 +790,9 @@
         @endif
     </div>
 </div>
+
+{{-- Panier session pour resync localStorage (retour depuis checkout « Modifier ») --}}
+<script type="application/json" id="posSessionCartData">@json($sessionCart ?? [])</script>
 
 @push('scripts')
 <script>

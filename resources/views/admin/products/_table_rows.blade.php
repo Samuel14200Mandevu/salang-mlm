@@ -12,6 +12,7 @@
         };
         $hasImage = $product->image && file_exists(storage_path('app/public/products/'.$product->image));
         $flaconPrice = (float) ($product->display_price ?? $product->full_price ?? $product->price);
+        $memberPrice = $product->hasMemberPrice() ? (float) $product->member_price : null;
         $halfPrice = $product->hasHalfOption() ? (float) $product->half_price : null;
         $pv = (int) ($product->display_pv ?? $product->pv_value ?? 0);
     @endphp
@@ -60,6 +61,15 @@
         </td>
         <td class="is-num">
             <div class="price-cell">
+                @if($memberPrice !== null)
+                    <span class="price-main">{{ number_format($memberPrice, 2) }} $</span>
+                @else
+                    <span class="price-empty">—</span>
+                @endif
+            </div>
+        </td>
+        <td class="is-num">
+            <div class="price-cell">
                 @if($halfPrice !== null)
                     <span class="price-half">{{ number_format($halfPrice, 2) }} $</span>
                 @else
@@ -78,7 +88,7 @@
     </tr>
 @empty
     <tr>
-        <td colspan="6" class="text-center py-10 text-[var(--text-secondary)]">
+        <td colspan="7" class="text-center py-10 text-[var(--text-secondary)]">
             <svg class="w-12 h-12 mx-auto text-[var(--text-tertiary)] mb-3" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="1.5" aria-hidden="true">
                 <path stroke-linecap="round" stroke-linejoin="round" d="M16 11V7a4 4 0 00-8 0v4M5 9h14l1 12H4L5 9z"/>
             </svg>

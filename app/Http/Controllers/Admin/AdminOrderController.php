@@ -11,6 +11,7 @@ use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Schema;
 
 class AdminOrderController extends Controller
 {
@@ -82,8 +83,24 @@ class AdminOrderController extends Controller
     public function updateStatus(Request $request, Order $order)
     {
         $request->validate([
-            'status' => 'required|in:pending,processing,completed,cancelled'
+            'status' => 'required|in:pending,processing,completed,cancelled',
         ]);
+
+        // Annulation directe interdite : passer par handleCancellation (effets métier complets).
+        if ($request->status === 'cancelled') {
+            $hasPendingRequest = ($order->metadata['cancellation_request']['status'] ?? null) === 'pending';
+
+            if ($hasPendingRequest) {
+                $request->merge(['action' => 'approve']);
+
+                return $this->handleCancellation($request, $order);
+            }
+
+            return back()->with(
+                'error',
+                'Impossible d’annuler via le statut seul. Utilisez une demande d’annulation caissier, puis « Approuver ».'
+            );
+        }
 
         $oldStatus = $order->status;
         $order->status = $request->status;
@@ -122,81 +139,132 @@ class AdminOrderController extends Controller
     }
 
     /**
- * Traiter une demande d'annulation
- */
-public function handleCancellation(Request $request, Order $order)
-{
-    $request->validate([
-        'action' => 'required|in:approve,reject',
-        'admin_notes' => 'nullable|string|max:500',
-    ]);
-    
-    // Vérifier qu'il y a une demande en attente
-    if (!isset($order->metadata['cancellation_request']) || 
-        $order->metadata['cancellation_request']['status'] != 'pending') {
-        return redirect()->back()->with('error', 'Aucune demande d\'annulation en attente.');
-    }
-    
-    $metadata = $order->metadata;
-    
-    if ($request->action == 'approve') {
-        // Approuver l'annulation
-        $metadata['cancellation_request']['status'] = 'approved';
-        $metadata['cancellation_request']['processed_at'] = now()->toISOString();
-        $metadata['cancellation_request']['processed_by'] = auth()->id();
+     * Traiter une demande d'annulation (idempotent + lockForUpdate).
+     */
+    public function handleCancellation(Request $request, Order $order)
+    {
+        $request->validate([
+            'action' => 'required|in:approve,reject',
+            'admin_notes' => 'nullable|string|max:500',
+        ]);
+
+        if ($request->action === 'approve') {
+            try {
+                DB::beginTransaction();
+
+                $locked = Order::query()
+                    ->where('id', $order->id)
+                    ->lockForUpdate()
+                    ->firstOrFail();
+
+                // Idempotence : double-clic / requête concurrente déjà traitée.
+                if ($locked->status === 'cancelled') {
+                    DB::commit();
+
+                    return redirect()->route('admin.orders.show', $locked)
+                        ->with('success', 'Cette commande est déjà annulée.');
+                }
+
+                if (
+                    ! isset($locked->metadata['cancellation_request'])
+                    || ($locked->metadata['cancellation_request']['status'] ?? null) !== 'pending'
+                ) {
+                    DB::rollBack();
+
+                    return redirect()->back()->with('error', 'Aucune demande d\'annulation en attente.');
+                }
+
+                $metadata = $locked->metadata;
+                $metadata['cancellation_request']['status'] = 'approved';
+                $metadata['cancellation_request']['processed_at'] = now()->toISOString();
+                $metadata['cancellation_request']['processed_by'] = auth()->id();
+
+                app(CashierController::class)->applyPosOrderCancellationEffects($locked);
+
+                $locked->metadata = $metadata;
+                $locked->status = 'cancelled';
+                $locked->payment_status = 'cancelled';
+                if (Schema::hasColumn('orders', 'cancelled_at')) {
+                    $locked->cancelled_at = now();
+                }
+                if (Schema::hasColumn('orders', 'cancelled_by')) {
+                    $locked->cancelled_by = auth()->id();
+                }
+                $locked->save();
+
+                DB::commit();
+
+                Log::info('Demande d\'annulation approuvée', [
+                    'order_id' => $locked->id,
+                    'order_number' => $locked->order_number,
+                    'admin_id' => auth()->id(),
+                ]);
+
+                return redirect()->route('admin.orders.show', $locked)
+                    ->with('success', 'La commande a été annulée avec succès (stock / PV / commissions traités).');
+            } catch (\Throwable $e) {
+                DB::rollBack();
+                Log::error('Erreur approbation annulation: '.$e->getMessage(), [
+                    'order_id' => $order->id,
+                ]);
+
+                return redirect()->back()->with('error', 'Erreur lors de l\'annulation: '.$e->getMessage());
+            }
+        }
 
         try {
             DB::beginTransaction();
 
-            app(CashierController::class)->applyPosOrderCancellationEffects($order);
+            $locked = Order::query()
+                ->where('id', $order->id)
+                ->lockForUpdate()
+                ->firstOrFail();
 
-            $order->metadata = $metadata;
-            $order->status = 'cancelled';
-            $order->payment_status = 'cancelled';
-            $order->cancelled_at = now();
-            $order->cancelled_by = auth()->id();
-            $order->save();
+            if ($locked->status === 'cancelled') {
+                DB::commit();
+
+                return redirect()->route('admin.orders.show', $locked)
+                    ->with('success', 'Cette commande est déjà annulée.');
+            }
+
+            if (
+                ! isset($locked->metadata['cancellation_request'])
+                || ($locked->metadata['cancellation_request']['status'] ?? null) !== 'pending'
+            ) {
+                DB::rollBack();
+
+                return redirect()->back()->with('error', 'Aucune demande d\'annulation en attente.');
+            }
+
+            $metadata = $locked->metadata;
+            $metadata['cancellation_request']['status'] = 'rejected';
+            $metadata['cancellation_request']['processed_at'] = now()->toISOString();
+            $metadata['cancellation_request']['processed_by'] = auth()->id();
+            $metadata['cancellation_request']['admin_notes'] = $request->admin_notes;
+
+            $locked->metadata = $metadata;
+            $locked->save();
 
             DB::commit();
         } catch (\Throwable $e) {
             DB::rollBack();
-            Log::error('Erreur approbation annulation: '.$e->getMessage(), [
+            Log::error('Erreur rejet annulation: '.$e->getMessage(), [
                 'order_id' => $order->id,
             ]);
 
-            return redirect()->back()->with('error', 'Erreur lors de l\'annulation: '.$e->getMessage());
+            return redirect()->back()->with('error', 'Erreur lors du rejet: '.$e->getMessage());
         }
-        
-        Log::info('Demande d\'annulation approuvée', [
-            'order_id' => $order->id,
-            'order_number' => $order->order_number,
-            'admin_id' => auth()->id()
-        ]);
-        
-        return redirect()->route('admin.orders.show', $order)
-            ->with('success', 'La commande a été annulée avec succès (stock / PV / commissions traités).');
-        
-    } else {
-        // Rejeter l'annulation
-        $metadata['cancellation_request']['status'] = 'rejected';
-        $metadata['cancellation_request']['processed_at'] = now()->toISOString();
-        $metadata['cancellation_request']['processed_by'] = auth()->id();
-        $metadata['cancellation_request']['admin_notes'] = $request->admin_notes;
-        
-        $order->metadata = $metadata;
-        $order->save();
-        
+
         Log::info('Demande d\'annulation rejetée', [
             'order_id' => $order->id,
             'order_number' => $order->order_number,
             'admin_id' => auth()->id(),
-            'reason' => $request->admin_notes
+            'reason' => $request->admin_notes,
         ]);
-        
+
         return redirect()->route('admin.orders.show', $order)
             ->with('warning', 'La demande d\'annulation a été rejetée.');
     }
-}
 
     public function export(Request $request)
     {

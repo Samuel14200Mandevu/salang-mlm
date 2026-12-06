@@ -59,6 +59,27 @@ class AdminUserTest extends TestCase
         $response->assertSee('user@test.com');
     }
 
+    public function test_admin_members_list_excludes_pos_clients(): void
+    {
+        $this->createRanks();
+
+        User::factory()->create([
+            'name' => 'Client POS Visible?',
+            'email' => 'client-pos@test.com',
+            'user_type' => 'client',
+            'sponsor_id' => 'CLTTEST01',
+            'is_active' => true,
+            'phone' => '+243900000111',
+        ]);
+
+        $response = $this->actingAs($this->admin)->get('/admin/users');
+
+        $response->assertStatus(200);
+        $response->assertSee('Test User');
+        $response->assertDontSee('Client POS Visible?');
+        $response->assertDontSee('CLTTEST01');
+    }
+
     public function test_admin_can_view_user_details(): void
     {
         $this->createRanks();

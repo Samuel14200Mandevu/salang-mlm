@@ -67,7 +67,7 @@ class GuichetWithdrawalController extends Controller
             });
         }
 
-        $phaseFilter = in_array($request->input('phase'), ['direct', 'il'], true)
+        $phaseFilter = in_array($request->input('phase'), ['direct', 'il', 'cash_pos'], true)
             ? (string) $request->input('phase')
             : null;
         if ($phaseFilter) {
@@ -187,8 +187,10 @@ class GuichetWithdrawalController extends Controller
                     'pending_balance' => $wallet ? (float) $wallet->pending_balance : 0.0,
                     'direct_reste' => $phases['direct_reste'],
                     'il_reste' => $phases['il_reste'],
+                    'cash_pos_reste' => $phases['cash_pos_reste'],
                     'direct_total' => $phases['direct_total'],
                     'il_total' => $phases['il_total'],
+                    'cash_pos_total' => $phases['cash_pos_total'],
                     'period' => $phases['period'],
                     'eligible' => $eligible && (bool) $wallet,
                     'message' => ! $eligible
@@ -200,10 +202,17 @@ class GuichetWithdrawalController extends Controller
     }
 
     /**
-     * Montants Direct / I&L (période la plus récente) et reste après retraits.
-     * Inclut pending/approved/paid pour afficher le montant dès le calcul caisse.
+     * Montants Direct / I&L (période récente) + Cash POS (toutes commissions paid non encore remises).
      *
-     * @return array{period:?string,direct_total:float,il_total:float,direct_reste:float,il_reste:float}
+     * @return array{
+     *     period:?string,
+     *     direct_total:float,
+     *     il_total:float,
+     *     cash_pos_total:float,
+     *     direct_reste:float,
+     *     il_reste:float,
+     *     cash_pos_reste:float
+     * }
      */
     protected function memberPhaseAmounts(int $userId): array
     {
@@ -216,47 +225,63 @@ class GuichetWithdrawalController extends Controller
             ->orderByDesc('period')
             ->value('period');
 
-        if (! is_string($period) || $period === '') {
-            return [
-                'period' => null,
-                'direct_total' => 0.0,
-                'il_total' => 0.0,
-                'direct_reste' => 0.0,
-                'il_reste' => 0.0,
-            ];
+        $direct = 0.0;
+        $il = 0.0;
+
+        if (is_string($period) && $period !== '') {
+            $byType = Commission::query()
+                ->where('user_id', $userId)
+                ->where('period', $period)
+                ->whereIn('type', ['direct', 'indirect', 'leadership'])
+                ->whereIn('status', ['pending', 'approved', 'paid'])
+                ->where('amount', '>', 0)
+                ->selectRaw('type, SUM(amount) as total')
+                ->groupBy('type')
+                ->pluck('total', 'type');
+
+            $direct = round((float) ($byType['direct'] ?? 0), 2);
+            $il = round(
+                (float) ($byType['indirect'] ?? 0) + (float) ($byType['leadership'] ?? 0),
+                2
+            );
         }
 
-        $byType = Commission::query()
-            ->where('user_id', $userId)
-            ->where('period', $period)
-            ->whereIn('type', ['direct', 'indirect', 'leadership'])
-            ->whereIn('status', ['pending', 'approved', 'paid'])
-            ->where('amount', '>', 0)
-            ->selectRaw('type, SUM(amount) as total')
-            ->groupBy('type')
-            ->pluck('total', 'type');
-
-        $direct = round((float) ($byType['direct'] ?? 0), 2);
-        $il = round(
-            (float) ($byType['indirect'] ?? 0) + (float) ($byType['leadership'] ?? 0),
-            2
-        );
-
-        $withdrawn = round((float) Withdrawal::query()
+        // Retraits Direct/I&L (hors cash_pos) — FIFO comme avant
+        $withdrawnNonCashPos = round((float) Withdrawal::query()
             ->where('user_id', $userId)
             ->where('method', 'guichet')
             ->whereIn('status', ['pending', 'completed'])
+            ->where(function ($q) {
+                $q->whereNull('notes')
+                    ->orWhere('notes', 'not like', '%[bonus_phase=cash_pos]%');
+            })
             ->sum('amount'), 2);
 
-        $retireDirect = round(min($withdrawn, $direct), 2);
-        $retireIl = round(min(max(0, $withdrawn - $direct), $il), 2);
+        $retireDirect = round(min($withdrawnNonCashPos, $direct), 2);
+        $retireIl = round(min(max(0, $withdrawnNonCashPos - $direct), $il), 2);
+
+        $cashPosTotal = round((float) Commission::query()
+            ->where('user_id', $userId)
+            ->where('type', 'cash_pos')
+            ->where('status', 'paid')
+            ->where('amount', '>', 0)
+            ->sum('amount'), 2);
+
+        $cashPosWithdrawn = round((float) Withdrawal::query()
+            ->where('user_id', $userId)
+            ->where('method', 'guichet')
+            ->whereIn('status', ['pending', 'completed'])
+            ->where('notes', 'like', '%[bonus_phase=cash_pos]%')
+            ->sum('amount'), 2);
 
         return [
-            'period' => $period,
+            'period' => is_string($period) && $period !== '' ? $period : null,
             'direct_total' => $direct,
             'il_total' => $il,
+            'cash_pos_total' => $cashPosTotal,
             'direct_reste' => round(max(0, $direct - $retireDirect), 2),
             'il_reste' => round(max(0, $il - $retireIl), 2),
+            'cash_pos_reste' => round(max(0, $cashPosTotal - $cashPosWithdrawn), 2),
         ];
     }
 
@@ -269,13 +294,21 @@ class GuichetWithdrawalController extends Controller
         $data = $request->validate([
             'user_id' => ['required', 'integer', 'exists:users,id'],
             'amount' => ['required', 'numeric', 'min:2', 'max:10000'],
-            'bonus_phase' => ['required', 'in:direct,il'],
+            'bonus_phase' => ['required', 'in:direct,il,cash_pos'],
             'paid_on' => ['required', 'date', 'before_or_equal:today', 'after_or_equal:'.now()->subDays(90)->toDateString()],
         ]);
 
         $amount = round((float) $data['amount'], 2);
-        $bonusPhase = $data['bonus_phase'] === 'il' ? 'il' : 'direct';
-        $bonusPhaseLabel = $bonusPhase === 'il' ? 'Indirect & Leadership' : 'Direct';
+        $bonusPhase = match ($data['bonus_phase']) {
+            'il' => 'il',
+            'cash_pos' => 'cash_pos',
+            default => 'direct',
+        };
+        $bonusPhaseLabel = match ($bonusPhase) {
+            'il' => 'Indirect & Leadership',
+            'cash_pos' => 'Cash POS',
+            default => 'Direct',
+        };
         $paidOn = Carbon::createFromFormat('Y-m-d', (string) $data['paid_on'])->startOfDay();
         $member = User::query()
             ->whereKey($data['user_id'])
@@ -304,6 +337,18 @@ class GuichetWithdrawalController extends Controller
         if ((float) $wallet->balance < $amount) {
             throw ValidationException::withMessages([
                 'amount' => 'Solde insuffisant. Disponible : $'.number_format((float) $wallet->balance, 2),
+            ]);
+        }
+
+        $phases = $this->memberPhaseAmounts((int) $member->id);
+        $phaseReste = match ($bonusPhase) {
+            'il' => (float) $phases['il_reste'],
+            'cash_pos' => (float) $phases['cash_pos_reste'],
+            default => (float) $phases['direct_reste'],
+        };
+        if ($amount - $phaseReste > 0.009) {
+            throw ValidationException::withMessages([
+                'amount' => 'Montant supérieur au reste '.$bonusPhaseLabel.' ($'.number_format($phaseReste, 2).').',
             ]);
         }
 
@@ -423,7 +468,7 @@ class GuichetWithdrawalController extends Controller
             ->each->markAsRead();
 
         $bonusPhase = 'direct';
-        if (is_string($withdrawal->notes) && preg_match('/\[bonus_phase=(direct|il)\]/', $withdrawal->notes, $phaseMatch)) {
+        if (is_string($withdrawal->notes) && preg_match('/\[bonus_phase=(direct|il|cash_pos)\]/', $withdrawal->notes, $phaseMatch)) {
             $bonusPhase = $phaseMatch[1];
         }
 
