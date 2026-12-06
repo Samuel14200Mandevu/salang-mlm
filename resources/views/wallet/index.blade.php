@@ -73,6 +73,7 @@
                             <th class="text-xs sm:text-sm hidden md:table-cell">Description</th>
                             <th class="text-xs sm:text-sm text-right">Montant</th>
                             <th class="text-xs sm:text-sm">Statut</th>
+                            <th class="text-xs sm:text-sm text-right w-12"><span class="sr-only">Actions</span></th>
                         </tr>
                     </thead>
                     <tbody>
@@ -112,10 +113,16 @@
                                         {{ $statusUi[1] }}
                                     </span>
                                 </td>
+                                <td class="text-right">
+                                    @include('wallet.partials.cancel-deposit-form', [
+                                        'deposit' => $transaction,
+                                        'iconOnly' => true,
+                                    ])
+                                </td>
                             </tr>
                         @empty
                             <tr>
-                                <td colspan="5" class="text-center py-6 sm:py-8 text-[var(--text-secondary)] text-sm sm:text-base">
+                                <td colspan="6" class="text-center py-6 sm:py-8 text-[var(--text-secondary)] text-sm sm:text-base">
                                     Aucune transaction
                                 </td>
                             </tr>

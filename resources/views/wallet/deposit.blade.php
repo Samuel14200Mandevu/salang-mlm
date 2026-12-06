@@ -91,7 +91,7 @@
                                 <span class="badge {{ $depositBadge }} text-xs">
                                     {{ $statusLabels[$deposit->status] ?? ucfirst($deposit->status) }}
                                 </span>
-                                @include('wallet.partials.cancel-deposit-form', ['deposit' => $deposit, 'compact' => true])
+                                @include('wallet.partials.cancel-deposit-form', ['deposit' => $deposit, 'iconOnly' => true])
                             </div>
                         </div>
                     @empty

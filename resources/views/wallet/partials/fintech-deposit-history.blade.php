@@ -33,7 +33,7 @@
                             +${{ number_format($deposit->amount, 2) }}
                         </span>
                     </a>
-                    @include('wallet.partials.cancel-deposit-form', ['deposit' => $deposit, 'compact' => true])
+                    @include('wallet.partials.cancel-deposit-form', ['deposit' => $deposit, 'iconOnly' => true])
                 </li>
             @endforeach
         </ul>

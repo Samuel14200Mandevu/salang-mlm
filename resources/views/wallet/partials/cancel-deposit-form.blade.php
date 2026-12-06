@@ -1,22 +1,39 @@
 @php
     /** @var \App\Models\Transaction $deposit */
     $compact = $compact ?? false;
+    $iconOnly = $iconOnly ?? false;
 @endphp
 @if($deposit->type === 'deposit' && $deposit->status === 'pending')
     <form
         method="POST"
         action="{{ route('wallet.deposits.cancel', $deposit) }}"
-        class="{{ $compact ? 'inline' : 'mt-3 w-full' }}"
+        class="{{ $iconOnly ? 'member-wallet-cancel-form' : ($compact ? 'inline' : 'mt-3 w-full') }}"
         onsubmit="return confirm('Annuler ce dépôt en attente ? Aucun montant ne sera débité ni crédité.');"
     >
         @csrf
-        <button
-            type="submit"
-            class="{{ $compact
-                ? 'btn btn-outline btn-sm text-amber-800 border-amber-300 hover:bg-amber-100'
-                : 'btn btn-outline w-full text-amber-800 border-amber-300 hover:bg-amber-50 dark:text-amber-200 dark:border-amber-700' }}"
-        >
-            Annuler le dépôt
-        </button>
+        @if($iconOnly)
+            <button
+                type="submit"
+                class="member-wallet-cancel-icon"
+                title="Annuler le dépôt"
+                aria-label="Annuler le dépôt"
+            >
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M3 6h18"/>
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M8 6V4.5A1.5 1.5 0 019.5 3h5A1.5 1.5 0 0116 4.5V6"/>
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M19 6l-1 14.5A2 2 0 0116 22.5H8a2 2 0 01-2-2L5 6"/>
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M10 11v6M14 11v6"/>
+                </svg>
+            </button>
+        @else
+            <button
+                type="submit"
+                class="{{ $compact
+                    ? 'btn btn-outline btn-sm text-amber-800 border-amber-300 hover:bg-amber-100'
+                    : 'btn btn-outline w-full text-amber-800 border-amber-300 hover:bg-amber-50 dark:text-amber-200 dark:border-amber-700' }}"
+            >
+                Annuler le dépôt
+            </button>
+        @endif
     </form>
 @endif

@@ -36,7 +36,7 @@
                         default => null,
                     };
                 @endphp
-                <li>
+                <li class="member-wallet-history-row">
                     <a href="{{ route('wallet.transactions.show', $transaction->id) }}" class="member-fintech-tx">
                         <span class="member-fintech-tx__icon" style="background: {{ $meta['bg'] }};">{{ $meta['letter'] }}</span>
                         <div class="member-fintech-tx__body">
@@ -57,6 +57,10 @@
                             {{ $isCredit ? '+' : '' }}${{ number_format($transaction->amount, 2) }}
                         </span>
                     </a>
+                    @include('wallet.partials.cancel-deposit-form', [
+                        'deposit' => $transaction,
+                        'iconOnly' => true,
+                    ])
                 </li>
             @endforeach
         </ul>
