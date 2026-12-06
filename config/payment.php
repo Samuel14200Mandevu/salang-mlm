@@ -22,7 +22,16 @@ return [
             'enabled' => env('MOBILE_MONEY_ENABLED', true),
             // Passerelle active : OPTGateway (mobile_money, illicocash, card, pepele).
             'gateway' => 'optgateway',
-            'providers' => ['Airtel Money', 'Orange Money', 'M-Pesa', 'Afrimoney', 'illicocash', 'card'],
+            // Libellés admin ; canaux techniques = config/optgateway.php
+            'providers' => [
+                'Orange Money',
+                'Airtel Money',
+                'M-Pesa',
+                'Afrimoney',
+                'Illicocash',
+                'Carte Visa/Mastercard',
+                'Pepele Mobile',
+            ],
             'default' => env('MOBILE_MONEY_DEFAULT_PROVIDER', 'mobile_money'),
             'api_key' => env('MOBILE_MONEY_API_KEY', ''),
             'api_secret' => env('MOBILE_MONEY_API_SECRET', ''),

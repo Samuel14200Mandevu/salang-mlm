@@ -76,12 +76,15 @@ class OptGatewayService
         }
 
         $orderId = $context['order_id'] ?? null;
-        $phone = isset($context['phone']) ? $this->normalizePhone((string) $context['phone']) : null;
+        $phone = null;
+        if (! empty($context['phone'])) {
+            $phone = $this->normalizePhone((string) $context['phone']);
+        }
         $reference = 'OG-'.strtoupper(Str::random(12));
         $description = $context['description']
             ?? ($orderId ? 'Paiement commande Salang' : 'Dépôt Mobile Money Salang');
         $methods = $context['methods']
-            ?? ['mobile_money', 'illicocash', 'card'];
+            ?? ['mobile_money', 'illicocash', 'card', 'pepele'];
 
         $transaction = DB::transaction(function () use (
             $user,

@@ -2,6 +2,11 @@
     $formId = $formId ?? 'depositForm';
     $isFintech = ($variant ?? 'classic') === 'fintech';
     $maxAmount = 10000;
+    $optChannels = \App\Support\OptGatewayChannels::all();
+    $phoneRequiredProviders = collect($optChannels)
+        ->filter(fn ($ch) => ! empty($ch['requires_phone']))
+        ->keys()
+        ->implode(',');
 @endphp
 <form
     id="{{ $formId }}"
@@ -11,6 +16,7 @@
     data-withdraw-form
     data-require-dest="0"
     data-require-phone-for="mobile_money"
+    data-require-phone-providers="{{ $phoneRequiredProviders }}"
     data-min="1"
     data-max="{{ $maxAmount }}"
     data-fee-rate="0"
@@ -36,8 +42,8 @@
                     <svg fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="1.75"><path stroke-linecap="round" stroke-linejoin="round" d="M12 18h.01M7 21h10a2 2 0 002-2V5a2 2 0 00-2-2H7a2 2 0 00-2 2v14a2 2 0 002 2z"/></svg>
                 </span>
                 <span class="member-withdraw-method__body">
-                    <span class="member-withdraw-method__label">Mobile Money</span>
-                    <span class="member-withdraw-method__hint">Orange · Airtel · M-Pesa</span>
+                    <span class="member-withdraw-method__label">OPTGateway</span>
+                    <span class="member-withdraw-method__hint">Mobile money · Illicocash · Carte · Pepele</span>
                 </span>
                 <svg class="member-withdraw-method__chev" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7"/></svg>
             </button>
@@ -86,7 +92,7 @@
                 <p class="member-withdraw-form__error">{{ $message }}</p>
             @enderror
             <p class="member-withdraw-amount__avail">
-                Min.&nbsp;1&nbsp;USD · Max.&nbsp;10&nbsp;000&nbsp;USD · Frais&nbsp;0&nbsp;%
+                Min.&nbsp;1&nbsp;USD (carte&nbsp;:&nbsp;2&nbsp;USD) · Max.&nbsp;5&nbsp;000&nbsp;USD côté OPTGateway · Frais&nbsp;0&nbsp;%
             </p>
         </div>
 
@@ -121,27 +127,61 @@
         </div>
 
         <div class="member-withdraw-dest hidden" data-withdraw-fields="mobile_money" hidden>
-            <label class="member-withdraw-field__label" for="{{ $formId }}_provider">Opérateur</label>
-            <select name="provider" id="{{ $formId }}_provider" class="member-withdraw-field__input">
-                <option value="orange">Orange Money</option>
-                <option value="airtel">Airtel Money</option>
-                <option value="mpesa">M-Pesa</option>
+            <label class="member-withdraw-field__label" for="{{ $formId }}_provider">Canal OPTGateway</label>
+            <select name="provider" id="{{ $formId }}_provider" class="member-withdraw-field__input" data-optgateway-provider required>
+                <optgroup label="Mobile money">
+                    @foreach (['orange', 'airtel', 'mpesa', 'afrimoney', 'mobile_money'] as $key)
+                        @php $ch = $optChannels[$key] ?? null; @endphp
+                        @continue(! $ch)
+                        <option
+                            value="{{ $key }}"
+                            data-requires-phone="{{ ! empty($ch['requires_phone']) ? '1' : '0' }}"
+                            data-min-usd="{{ $ch['min']['USD'] ?? 1 }}"
+                            @selected(old('provider', 'mpesa') === $key)
+                        >{{ $ch['label'] }}</option>
+                    @endforeach
+                </optgroup>
+                <optgroup label="Autres moyens">
+                    @foreach (['illicocash', 'card', 'pepele'] as $key)
+                        @php $ch = $optChannels[$key] ?? null; @endphp
+                        @continue(! $ch)
+                        <option
+                            value="{{ $key }}"
+                            data-requires-phone="{{ ! empty($ch['requires_phone']) ? '1' : '0' }}"
+                            data-min-usd="{{ $ch['min']['USD'] ?? 1 }}"
+                            @selected(old('provider') === $key)
+                        >{{ $ch['label'] }}</option>
+                    @endforeach
+                </optgroup>
             </select>
-            <label class="member-withdraw-field__label mt-3" for="{{ $formId }}_phone">Numéro Mobile Money</label>
-            <input
-                type="tel"
-                name="phone_number"
-                id="{{ $formId }}_phone"
-                class="member-withdraw-field__input @error('phone_number') input-error @enderror"
-                placeholder="2438XXXXXXXX"
-                autocomplete="tel"
-                inputmode="tel"
-                data-deposit-phone
-            >
-            @error('phone_number')
+            @error('provider')
                 <p class="member-withdraw-form__error">{{ $message }}</p>
             @enderror
-            <p class="member-withdraw-amount__avail mt-1">Format RDC : 243XXXXXXXXX (12 chiffres) — obligatoire</p>
+
+            <div data-optgateway-phone-wrap>
+                <label class="member-withdraw-field__label mt-3" for="{{ $formId }}_phone">Numéro Mobile Money</label>
+                <input
+                    type="tel"
+                    name="phone_number"
+                    id="{{ $formId }}_phone"
+                    class="member-withdraw-field__input @error('phone_number') input-error @enderror"
+                    placeholder="2438XXXXXXXX"
+                    autocomplete="tel"
+                    inputmode="tel"
+                    data-deposit-phone
+                    value="{{ old('phone_number') }}"
+                >
+                @error('phone_number')
+                    <p class="member-withdraw-form__error">{{ $message }}</p>
+                @enderror
+                <p class="member-withdraw-amount__avail mt-1" data-optgateway-phone-hint>
+                    Format RDC : 243XXXXXXXXX (12 chiffres) — obligatoire pour Mobile money / Illicocash
+                </p>
+            </div>
+
+            <p class="member-withdraw-amount__avail mt-2" data-optgateway-card-hint hidden>
+                Pour la carte et Pepele, la saisie se fait sur le checkout sécurisé OPTGateway (pas de numéro requis ici).
+            </p>
         </div>
 
         <div class="member-withdraw-dest hidden" data-withdraw-fields="bank" hidden>

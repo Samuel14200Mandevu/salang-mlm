@@ -370,7 +370,18 @@ class SettingController extends Controller
             mkdir(dirname($path), 0755, true);
         }
 
-        $content = "<?php\n\nreturn " . var_export($data, true) . ";\n";
+        // Fusionne pour ne pas écraser les clés absentes du formulaire admin
+        // (ex. gateways.mobile_money.gateway, optgateway_channels legacy, etc.).
+        $existing = [];
+        if (file_exists($path)) {
+            $loaded = include $path;
+            if (is_array($loaded)) {
+                $existing = $loaded;
+            }
+        }
+
+        $merged = array_replace_recursive($existing, $data);
+        $content = "<?php\n\nreturn " . var_export($merged, true) . ";\n";
 
         file_put_contents($path, $content);
     }

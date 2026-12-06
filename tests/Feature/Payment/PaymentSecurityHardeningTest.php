@@ -360,8 +360,89 @@ class PaymentSecurityHardeningTest extends TestCase
 
         Http::assertSent(function ($request) {
             return str_contains($request->url(), '/v1/checkout/sessions')
-                && ($request['methods'] ?? null) !== null;
+                && ($request['methods'] ?? null) === ['mobile_money'];
         });
+    }
+
+    public function test_optgateway_channels_map_methods_and_phone_rules(): void
+    {
+        $owner = $this->createMember();
+        Wallet::create([
+            'user_id' => $owner->id,
+            'balance' => 0,
+            'pending_balance' => 0,
+            'total_withdrawn' => 0,
+            'total_deposited' => 0,
+            'currency' => 'USD',
+            'is_active' => true,
+        ]);
+
+        Http::fake(function ($request) {
+            $methods = $request['methods'] ?? [];
+            $method = is_array($methods) ? ($methods[0] ?? 'unknown') : 'unknown';
+            $id = 'cs_test_'.$method.'_'.uniqid();
+
+            return Http::response([
+                'id' => $id,
+                'url' => 'https://pay.optgateway.com/pay/'.$id,
+                'status' => 'open',
+                'amount' => '10.00',
+                'currency' => 'USD',
+            ], 200);
+        });
+
+        $payment = app(PaymentService::class);
+
+        $card = $payment->processMobileMoneyPayment($owner->id, 2, 'card', null);
+        $this->assertTrue($card['success'] ?? false);
+
+        $illico = $payment->processMobileMoneyPayment($owner->id, 5, 'illicocash', '243850000222');
+        $this->assertTrue($illico['success'] ?? false);
+
+        $pepele = $payment->processMobileMoneyPayment($owner->id, 3, 'pepele', '');
+        $this->assertTrue($pepele['success'] ?? false);
+
+        $afrimoney = $payment->processMobileMoneyPayment($owner->id, 4, 'afrimoney', '243970000333');
+        $this->assertTrue($afrimoney['success'] ?? false);
+
+        Http::assertSent(function ($request) {
+            $payload = $request->data();
+
+            return str_contains($request->url(), '/v1/checkout/sessions')
+                && ($payload['methods'] ?? null) === ['card']
+                && ! isset($payload['customer']);
+        });
+
+        Http::assertSent(function ($request) {
+            $payload = $request->data();
+
+            return str_contains($request->url(), '/v1/checkout/sessions')
+                && ($payload['methods'] ?? null) === ['illicocash']
+                && ($payload['customer']['phone'] ?? null) === '+243850000222';
+        });
+
+        Http::assertSent(function ($request) {
+            $payload = $request->data();
+
+            return str_contains($request->url(), '/v1/checkout/sessions')
+                && ($payload['methods'] ?? null) === ['pepele']
+                && ! isset($payload['customer']);
+        });
+
+        Http::assertSent(function ($request) {
+            $payload = $request->data();
+
+            return str_contains($request->url(), '/v1/checkout/sessions')
+                && ($payload['methods'] ?? null) === ['mobile_money']
+                && ($payload['customer']['phone'] ?? null) === '+243970000333';
+        });
+
+        $unknown = $payment->processMobileMoneyPayment($owner->id, 5, 'western_union', '243850000222');
+        $this->assertFalse($unknown['success'] ?? true);
+        $this->assertStringContainsString('non supporté', (string) ($unknown['error'] ?? ''));
+
+        $cardTooLow = $payment->processMobileMoneyPayment($owner->id, 1, 'card', null);
+        $this->assertFalse($cardTooLow['success'] ?? true);
     }
 
     public function test_flexpay_webhook_is_gone(): void

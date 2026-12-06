@@ -10,11 +10,13 @@ use App\Models\Commission;
 use App\Services\BinancePayService;
 use App\Services\PaymentService;
 use App\Services\WalletCommissionBreakdown;
+use App\Support\OptGatewayChannels;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Validation\Rule;
 
 class WalletController extends Controller
 {
@@ -106,7 +108,10 @@ class WalletController extends Controller
             ->where('type', 'deposit')
             ->where('status', 'pending')
             ->where(function ($q) {
-                $q->whereIn('provider', ['orange', 'airtel', 'mpesa', 'afrimoney', 'optgateway', 'mobile_money', 'binance'])
+                $q->whereIn('provider', array_merge(
+                    OptGatewayChannels::keys(),
+                    ['optgateway', 'binance']
+                ))
                     ->orWhere('reference', 'like', 'FP-%')
                     ->orWhere('reference', 'like', 'BP%');
             })
@@ -261,14 +266,20 @@ class WalletController extends Controller
 
     public function storeDeposit(Request $request)
     {
+        $channelKeys = OptGatewayChannels::keys();
         $rules = [
             'amount' => 'required|numeric|min:1|max:10000',
             'payment_method' => 'required|in:crypto,mobile_money,bank,card',
         ];
 
         if ($request->payment_method === 'mobile_money') {
-            $rules['phone_number'] = 'required|string|min:9|max:15';
-            $rules['provider'] = 'nullable|in:orange,airtel,mpesa';
+            $rules['provider'] = ['required', Rule::in($channelKeys)];
+            $provider = OptGatewayChannels::normalize((string) $request->input('provider', 'mobile_money'));
+            if (OptGatewayChannels::requiresPhone($provider)) {
+                $rules['phone_number'] = 'required|string|min:9|max:15';
+            } else {
+                $rules['phone_number'] = 'nullable|string|min:9|max:15';
+            }
         }
 
         $request->validate($rules);
@@ -278,13 +289,13 @@ class WalletController extends Controller
         $paymentMethod = $request->payment_method;
 
         if ($paymentMethod === 'mobile_money') {
-            $provider = $request->input('provider', 'mobile_money');
+            $provider = OptGatewayChannels::normalize((string) $request->input('provider', 'mobile_money'));
 
             $result = $this->paymentService->processMobileMoneyPayment(
                 $user->id,
                 $amount,
                 $provider,
-                $request->phone_number
+                $request->input('phone_number')
             );
 
             if (! ($result['success'] ?? false)) {

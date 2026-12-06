@@ -75,30 +75,62 @@ class PaymentService
      */
     public function processMobileMoneyPayment($userId, $amount, $provider, $phoneNumber, $orderId = null)
     {
-        $provider = strtolower((string) $provider);
-        // Alias historiques FlexPay → opérateurs OPTGateway.
-        if (in_array($provider, ['flexpay', 'optgateway', ''], true)) {
-            $provider = 'mobile_money';
-        }
+        $provider = \App\Support\OptGatewayChannels::normalize((string) $provider);
+        $currency = \App\Support\OptGatewayChannels::depositCurrency();
+        $channel = \App\Support\OptGatewayChannels::get($provider);
+
+        $phoneDigits = preg_replace('/\D+/', '', (string) $phoneNumber) ?? '';
 
         Log::info('OPTGateway payment initiated', [
             'user_id' => $userId,
             'amount' => $amount,
             'provider' => $provider,
-            'phone_tail' => substr(preg_replace('/\D+/', '', (string) $phoneNumber) ?? '', -4),
+            'phone_tail' => $phoneDigits !== '' ? substr($phoneDigits, -4) : null,
             'order_id' => $orderId,
         ]);
 
-        $validOperators = ['orange', 'airtel', 'mpesa', 'afrimoney', 'mobile_money', 'illicocash', 'card'];
-        if (! in_array($provider, $validOperators, true)) {
+        if ($channel === null) {
             return [
                 'success' => false,
-                'error' => 'Moyen non supporté. Utilisez Orange, Airtel, M-Pesa, Afrimoney, illicocash ou carte.',
-                'message' => 'Moyen non supporté. Utilisez Orange, Airtel, M-Pesa, Afrimoney, illicocash ou carte.',
+                'error' => 'Moyen non supporté. Choisissez un canal OPTGateway valide.',
+                'message' => 'Moyen non supporté. Choisissez un canal OPTGateway valide.',
             ];
         }
 
-        if (in_array($provider, ['orange', 'airtel', 'mpesa'], true)
+        $amount = (float) $amount;
+        $min = \App\Support\OptGatewayChannels::minAmount($provider, $currency);
+        $max = \App\Support\OptGatewayChannels::maxAmount($provider, $currency);
+        if ($amount < $min || $amount > $max) {
+            return [
+                'success' => false,
+                'error' => sprintf(
+                    'Montant hors limites pour %s (%s) : min %s, max %s.',
+                    \App\Support\OptGatewayChannels::label($provider),
+                    $currency,
+                    $min,
+                    $max
+                ),
+                'message' => sprintf(
+                    'Montant hors limites pour %s (%s) : min %s, max %s.',
+                    \App\Support\OptGatewayChannels::label($provider),
+                    $currency,
+                    $min,
+                    $max
+                ),
+            ];
+        }
+
+        $requiresPhone = \App\Support\OptGatewayChannels::requiresPhone($provider);
+        if ($requiresPhone && $phoneDigits === '') {
+            return [
+                'success' => false,
+                'error' => 'Le numéro de téléphone est obligatoire pour ce moyen de paiement.',
+                'message' => 'Le numéro de téléphone est obligatoire pour ce moyen de paiement.',
+            ];
+        }
+
+        if ($requiresPhone
+            && \App\Support\OptGatewayChannels::validatesOperatorPrefix($provider)
             && ! $this->mobileMoneyService->validateNumberForOperator($phoneNumber, $provider)
         ) {
             return [
@@ -117,23 +149,26 @@ class PaymentService
             ];
         }
 
-        $methods = match ($provider) {
-            'illicocash' => ['illicocash'],
-            'card' => ['card'],
-            default => ['mobile_money', 'illicocash', 'card'],
-        };
+        $methods = \App\Support\OptGatewayChannels::apiMethods($provider);
+        $label = \App\Support\OptGatewayChannels::label($provider);
+
+        $context = [
+            'provider' => $provider,
+            'order_id' => $orderId,
+            'currency' => $currency,
+            'methods' => $methods,
+            'description' => $orderId
+                ? 'Paiement commande via '.$label
+                : 'Dépôt via '.$label,
+        ];
+
+        // Carte / Pepele : saisie téléphone gérée sur le checkout OPTGateway.
+        if ($requiresPhone && $phoneDigits !== '') {
+            $context['phone'] = (string) $phoneNumber;
+        }
 
         try {
-            $result = $this->optGatewayService->initiatePayment($user, (float) $amount, [
-                'provider' => $provider,
-                'phone' => (string) $phoneNumber,
-                'order_id' => $orderId,
-                'currency' => 'USD',
-                'methods' => $methods,
-                'description' => $orderId
-                    ? 'Paiement commande via '.ucfirst($provider)
-                    : 'Dépôt via '.ucfirst($provider),
-            ]);
+            $result = $this->optGatewayService->initiatePayment($user, $amount, $context);
         } catch (\InvalidArgumentException $e) {
             return [
                 'success' => false,
