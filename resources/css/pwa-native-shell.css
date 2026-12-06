@@ -88,6 +88,13 @@ select,
   /*
    * Bottom nav : le dock est déjà positionné avec
    * bottom: inset + env(safe-area-inset-bottom) dans member/admin/cashier-mobile.css.
-   * Ne pas doubler le padding ici.
+   * En standalone, ajouter un peu d’air : le logo Services dépasse au-dessus du dock.
    */
+  @media (display-mode: standalone), (display-mode: fullscreen) {
+    body.member-app .main-content,
+    body.member-app.cashier-app .main-content {
+      padding-bottom: calc(var(--mobile-nav-height, 7.5rem) + 1.75rem) !important;
+      scroll-padding-bottom: calc(var(--mobile-nav-height, 7.5rem) + 1.75rem);
+    }
+  }
 }

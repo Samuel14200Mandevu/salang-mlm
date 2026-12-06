@@ -36,8 +36,13 @@
     --member-nav-salang-compact-height: calc(
       var(--member-nav-salang-bar-pad-y) * 2 + var(--member-nav-icon-size) + 0.2rem + var(--member-nav-label-size)
     );
+    /* Hauteur réservée au-dessus du dock : barre + demi-logo Services + insets + air */
     --mobile-nav-height: calc(
-      var(--member-nav-salang-compact-height) + var(--member-nav-salang-logo-overhang) + var(--member-nav-bar-inset-bottom) + env(safe-area-inset-bottom, 0px)
+      var(--member-nav-salang-compact-height)
+      + var(--member-nav-salang-logo-overhang)
+      + var(--member-nav-bar-inset-bottom)
+      + env(safe-area-inset-bottom, 0px)
+      + 0.85rem
     );
     /* Même dégradé que shop-catalog-banner / titre Packages (bleu → jaune à droite) */
     --member-mobile-head-gradient: linear-gradient(
@@ -116,9 +121,20 @@
     height: auto;
   }
 
-  .member-app .main-content {
+  /*
+   * Spécificité > .cashier-app .main-content (body a les 2 classes).
+   * Sans ça, en mode PWA/native le bas du scroll passe sous le menu.
+   */
+  body.member-app .main-content,
+  body.member-app.cashier-app .main-content,
+  .member-app main.main-content {
     padding: 0.75rem !important;
-    padding-bottom: calc(var(--mobile-nav-height) + 0.75rem) !important;
+    padding-bottom: calc(var(--mobile-nav-height) + 1.25rem) !important;
+    scroll-padding-bottom: calc(var(--mobile-nav-height) + 1.25rem);
+  }
+
+  body.member-app {
+    scroll-padding-bottom: calc(var(--mobile-nav-height) + 1.25rem);
   }
 
   .member-app .main-content:has(.member-dashboard--fintech) {

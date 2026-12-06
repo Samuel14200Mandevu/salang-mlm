@@ -428,12 +428,10 @@ html.shell-is-desktop.shell-sidebar-rail .member-app #sidebar .sidebar-logo-full
     display: flex;
   }
 
-  .member-app main {
-    padding-bottom: 5rem !important;
-  }
-
+  /* Aligné sur member-mobile.css — ne pas figer 5rem (trop bas sous le dock PWA) */
+  .member-app main.main-content,
   .member-app footer {
-    padding-bottom: 5rem !important;
+    padding-bottom: calc(var(--mobile-nav-height, 7.5rem) + 1.25rem) !important;
   }
 }
 
