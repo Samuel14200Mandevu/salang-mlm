@@ -5,6 +5,7 @@ namespace Tests\Feature\Cashier;
 use App\Models\Commission;
 use App\Models\Order;
 use App\Models\OrderItem;
+use App\Models\Pharmacy\Sale;
 use App\Models\Product;
 use App\Models\User;
 use Database\Seeders\PermissionSeeder;
@@ -66,6 +67,7 @@ class CheckoutRegressionTest extends TestCase
             'name' => 'Produit test caisse',
             'slug' => $slug,
             'price' => $price,
+            'cost' => round($price * 0.4, 2),
             'stock' => $stock,
             'sku' => 'SKU-' . Str::upper(Str::random(6)),
             'is_active' => true,
@@ -133,6 +135,12 @@ class CheckoutRegressionTest extends TestCase
             'type' => 'cash_pos',
             'user_id' => $sponsor->id,
         ]);
+
+        $pharmacySale = Sale::query()->where('order_id', $order->id)->first();
+        $this->assertNotNull($pharmacySale, 'Vente pharmacie créée en miroir de la commande POS');
+        $this->assertSame('cash', $pharmacySale->payment_method);
+        $this->assertEqualsWithDelta((float) $order->total, (float) $pharmacySale->total_amount, 0.01);
+        $this->assertEqualsWithDelta((float) $order->total, (float) $pharmacySale->patient_amount, 0.01);
     }
 
     /**

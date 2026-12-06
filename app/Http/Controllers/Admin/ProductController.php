@@ -334,9 +334,9 @@ class ProductController extends Controller
         $activeBase = Product::query()->where('is_active', true);
         $outOfStock = (clone $activeBase)->outOfStock()->count();
         $reorder = (clone $activeBase)->belowMinStock()->count();
-        $expiring = (clone $activeBase)->where(function ($q) {
-            $q->expired()->orWhere(fn ($q2) => $q2->expiringSoon());
-        })->count();
+        $expiredCount = (clone $activeBase)->expired()->count();
+        $expiringSoonCount = (clone $activeBase)->expiringSoon()->count();
+        $expiring = $expiredCount + $expiringSoonCount;
         $stockValue = (float) (clone $activeBase)
             ->selectRaw('COALESCE(SUM(stock * COALESCE(cost, 0)), 0) as value')
             ->value('value');
@@ -349,6 +349,8 @@ class ProductController extends Controller
             'low_stock' => $reorder,
             'out_of_stock' => $outOfStock,
             'reorder' => $reorder,
+            'expired' => $expiredCount,
+            'expiring_soon' => $expiringSoonCount,
             'expiring' => $expiring,
             'low' => $reorder,
             'out' => $outOfStock,

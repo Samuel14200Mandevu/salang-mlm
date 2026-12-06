@@ -6,10 +6,11 @@
 @include('admin.layouts.partials.desktop-page-header', [
     'title' => 'Achat '.($purchase->invoice_number ?: '#'.$purchase->id),
     'subtitle' => $purchase->supplier?->name.' · '.$purchase->purchased_at->format('d/m/Y'),
-    'actions' => '<a href="'.route('admin.pharmacy.purchases.index').'" class="btn btn-outline btn-sm">Liste</a>',
+    'actions' => view('admin.pharmacy.partials.nav', [
+        'pharmacyBackUrl' => route('admin.pharmacy.purchases.index'),
+        'pharmacyBackLabel' => 'Retour',
+    ])->render(),
 ])
-
-@include('admin.pharmacy.partials.nav')
 
 <div class="grid md:grid-cols-3 gap-4 mb-4">
     <div class="rounded-xl border border-[var(--border-color)] bg-[var(--bg-card)] p-4">

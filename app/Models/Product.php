@@ -190,8 +190,8 @@ class Product extends Model
     public function pharmacyStatusLabel(): string
     {
         return match ($this->pharmacyStatus()) {
-            'expired' => 'Périmé',
-            'expiring' => 'Périme bientôt',
+            'expired' => 'PÉRIMÉ',
+            'expiring' => 'PÉRIME BIENTÔT',
             'out' => 'Rupture',
             'reorder' => 'À commander',
             default => 'OK',

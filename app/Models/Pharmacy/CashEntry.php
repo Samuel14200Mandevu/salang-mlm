@@ -18,7 +18,7 @@ class CashEntry extends Model
     ];
 
     protected $fillable = [
-        'entry_date', 'label', 'category', 'amount_in', 'amount_out', 'notes', 'user_id',
+        'entry_date', 'label', 'category', 'amount_in', 'amount_out', 'notes', 'user_id', 'sale_id',
     ];
 
     protected $casts = [
@@ -30,6 +30,23 @@ class CashEntry extends Model
     public function user(): BelongsTo
     {
         return $this->belongsTo(User::class);
+    }
+
+    public function sale(): BelongsTo
+    {
+        return $this->belongsTo(Sale::class, 'sale_id');
+    }
+
+    /**
+     * Solde caisse instantané (fond + toutes entrées − toutes sorties).
+     */
+    public static function currentBalance(?float $cashFloat = null): float
+    {
+        $float = $cashFloat ?? (float) Setting::current()->cash_float;
+        $in = (float) static::query()->sum('amount_in');
+        $out = (float) static::query()->sum('amount_out');
+
+        return round($float + $in - $out, 2);
     }
 
     public function categoryLabel(): string

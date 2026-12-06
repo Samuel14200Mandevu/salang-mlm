@@ -6,6 +6,17 @@
 <style>
 [x-cloak] { display: none !important; }
 
+.badge {
+    display: inline-block;
+    padding: 0.2rem 0.55rem;
+    border-radius: 6px;
+    font-size: 0.625rem;
+    font-weight: 600;
+}
+.badge-danger { background: #FDE8E8; color: #B32A2A; }
+.badge-warning { background: #FEF1E6; color: #A65A0E; }
+.badge-success { background: #E6F4EC; color: #1F7B4D; }
+
 .users-filter-menu {
     position: absolute;
     right: 0;
@@ -250,8 +261,6 @@
         ])->render(),
     ])
 
-    @include('admin.pharmacy.partials.nav')
-
     <div class="admin-page-header page-header md:hidden animate-fadeInUp">
         <div class="admin-mobile-page-head is-mobile-banner">
             <div class="admin-title-banner__text">
@@ -293,7 +302,14 @@
         <x-ui.stat title="Valeur stock ($)" :value="number_format((float) ($stats['stock_value'] ?? 0), 2)" id="kpi-stock-value" padding="p-3" />
         <x-ui.stat title="Rupture" :value="$stats['out_of_stock'] ?? 0" id="kpi-stock-out" padding="p-3" />
         <x-ui.stat title="À commander" :value="$stats['reorder'] ?? 0" id="kpi-stock-reorder" padding="p-3" />
-        <x-ui.stat title="Péremption" :value="$stats['expiring'] ?? 0" id="kpi-stock-expiring" padding="p-3" />
+        <x-ui.stat
+            title="Péremption"
+            :value="$stats['expiring'] ?? 0"
+            :trend="(($stats['expired'] ?? 0).' périmé · '.($stats['expiring_soon'] ?? 0).' <90j')"
+            :trend-positive="false"
+            id="kpi-stock-expiring"
+            padding="p-3"
+        />
     </x-ui.stat-grid>
 
     <form method="POST" action="{{ route('admin.products.stock-bulk') }}" class="space-y-4" id="bulkStockForm">
@@ -426,11 +442,18 @@
                                 <td class="hidden md:table-cell text-xs tabular-nums text-[var(--text-secondary)]">
                                     {{ $product->minStockThreshold() }}
                                 </td>
-                                <td class="hidden lg:table-cell text-xs text-[var(--text-secondary)]">
-                                    {{ $product->expires_at?->format('d/m/Y') ?? '—' }}
+                                <td class="hidden lg:table-cell text-xs">
+                                    @if($product->isExpired())
+                                        <span class="badge badge-danger" title="Périmé">{{ $product->expires_at->format('d/m/Y') }} · PÉRIMÉ</span>
+                                    @elseif($product->isExpiringSoon())
+                                        <span class="badge badge-warning" title="Péremption &lt; 90 j">{{ $product->expires_at->format('d/m/Y') }} · PÉRIME BIENTÔT</span>
+                                    @else
+                                        <span class="text-[var(--text-secondary)]">{{ $product->expires_at?->format('d/m/Y') ?? '—' }}</span>
+                                    @endif
                                 </td>
                                 <td>
                                     <span class="badge {{ $product->pharmacyStatusBadgeClass() }}">{{ $product->pharmacyStatusLabel() }}</span>
+                                    <div class="text-[10px] text-[var(--text-tertiary)] mt-0.5">Stock {{ $product->stock }}</div>
                                 </td>
                                 <td>
                                     <input type="hidden" name="items[{{ $index }}][product_id]" value="{{ $product->id }}">

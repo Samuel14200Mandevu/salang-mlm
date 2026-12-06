@@ -40,6 +40,10 @@ use App\Models\ActivityEntry;
 use App\Services\ActivityRegisterService;
 use App\Services\ConsultationSaleService;
 use App\Services\MLM\MemberCommissionDetailedPdfService;
+use App\Models\Pharmacy\Insurer;
+use App\Models\Pharmacy\Patient;
+use App\Models\Pharmacy\Sale;
+use App\Services\Pharmacy\PharmacyOpsService;
 use App\Services\ProductStockService;
 use App\Services\PvManagementService;
 
@@ -53,11 +57,17 @@ class CashierController extends Controller
 
     protected ProductStockService $stockService;
 
-    public function __construct(PvManagementService $pvService, ProductStockService $stockService)
-    {
+    protected PharmacyOpsService $pharmacyOps;
+
+    public function __construct(
+        PvManagementService $pvService,
+        ProductStockService $stockService,
+        PharmacyOpsService $pharmacyOps
+    ) {
         // INITIALISER LE SERVICE
         $this->pvService = $pvService;
         $this->stockService = $stockService;
+        $this->pharmacyOps = $pharmacyOps;
         
         $this->middleware(['auth', 'active']);
         
@@ -207,10 +217,20 @@ public function createOrder(Request $request)
             'address' => 'nullable|string|max:255',
             'city' => 'nullable|string|max:255',
             'country' => 'nullable|string|max:255',
+            'pharmacy_patient_id' => 'nullable|exists:pharmacy_patients,id',
+            'pharmacy_customer_name' => 'nullable|string|max:255',
+            'payment_method' => 'nullable|in:'.implode(',', array_keys(Sale::PAYMENT_METHODS)),
+            'patient_tender' => 'nullable|in:'.implode(',', array_keys(Sale::PATIENT_TENDERS)),
+            'pharmacy_insurer_id' => 'nullable|exists:pharmacy_insurers,id',
         ]);
 
+        $paymentMethod = (string) $request->input('payment_method', 'cash');
+        if (! array_key_exists($paymentMethod, Sale::PAYMENT_METHODS)) {
+            $paymentMethod = 'cash';
+        }
+
         $commissionAmount = $this->validatedCashPosAmount($request);
-        
+
         $sponsor = $this->resolvePosSponsor($request->sponsor_code);
             
         if (!$sponsor) {
@@ -311,7 +331,7 @@ public function createOrder(Request $request)
                 'total_pv' => $totalPv,
                 'status' => 'completed',
                 'payment_status' => 'completed',
-                'payment_method' => 'cash',
+                'payment_method' => $paymentMethod,
                 'source' => 'pos',
                 'shipping_address' => $client->address,
                 'billing_address' => $client->address,
@@ -321,10 +341,13 @@ public function createOrder(Request $request)
                     'cashier_name' => auth()->user()->name,
                     'pos_sale' => true,
                     'commission_amount' => $commissionAmount,
+                    'pharmacy_payment_method' => $paymentMethod,
+                    'pharmacy_patient_id' => $request->input('pharmacy_patient_id'),
+                    'pharmacy_insurer_id' => $request->input('pharmacy_insurer_id'),
                 ],
                 'paid_at' => now(),
             ]);
-            
+
             OrderItem::create([
                 'order_id' => $order->id,
                 'product_id' => $product->id,
@@ -338,6 +361,19 @@ public function createOrder(Request $request)
             ]);
 
             $this->decrementProductStock((int) $product->id, (int) $quantity, $product->name, $order);
+
+            $this->recordPharmacySaleForPosOrder(
+                $order,
+                [[
+                    'product_id' => (int) $product->id,
+                    'quantity' => (int) $quantity,
+                    'unit_price' => (float) $product->price,
+                    'unit_cost' => (float) ($product->cost ?? 0),
+                ]],
+                $paymentMethod,
+                $request,
+                $client->name
+            );
             
             // ============================================================
             // GESTION DES PV - VENTE POS
@@ -1128,13 +1164,26 @@ public function createMultiOrder(Request $request)
             }
         }
 
+        $pharmacyPatients = Patient::query()
+            ->where('is_active', true)
+            ->with('insurer:id,name,coverage_rate')
+            ->orderBy('name')
+            ->get(['id', 'name', 'phone', 'insurer_id', 'member_number']);
+
+        $pharmacyInsurers = Insurer::query()
+            ->where('is_active', true)
+            ->orderBy('name')
+            ->get(['id', 'name', 'coverage_rate']);
+
         return view('cashier.checkout', compact(
             'cartItems',
             'total',
             'totalPv',
             'totalBv',
             'consultationCheckout',
-            'linkedConsultation'
+            'linkedConsultation',
+            'pharmacyPatients',
+            'pharmacyInsurers'
         ));
     }
 
@@ -1148,17 +1197,40 @@ public function createCheckoutOrder(Request $request)
     
     try {
         $request->validate([
-            'customer_id' => 'nullable|exists:users,id',  
+            'customer_id' => 'nullable|exists:users,id',
             'name' => 'nullable|string|max:255',
             'phone' => 'nullable|string|max:20',
-            'customer_phone' => 'nullable|string|max:20',  
+            'customer_phone' => 'nullable|string|max:20',
             'email' => 'nullable|email|max:255',
             'sponsor_code' => 'required|string|exists:users,sponsor_id',
             'commission_amount' => 'nullable|numeric|min:0|max:15',
             'address' => 'nullable|string|max:255',
             'city' => 'nullable|string|max:255',
             'country' => 'nullable|string|max:255',
+            'pharmacy_patient_id' => 'nullable|exists:pharmacy_patients,id',
+            'pharmacy_customer_name' => 'nullable|string|max:255',
+            'payment_method' => 'nullable|in:'.implode(',', array_keys(Sale::PAYMENT_METHODS)),
+            'patient_tender' => 'nullable|in:'.implode(',', array_keys(Sale::PATIENT_TENDERS)),
+            'pharmacy_insurer_id' => 'nullable|exists:pharmacy_insurers,id',
         ]);
+
+        $paymentMethod = (string) $request->input('payment_method', 'cash');
+        if (! array_key_exists($paymentMethod, Sale::PAYMENT_METHODS)) {
+            $paymentMethod = 'cash';
+        }
+        if ($paymentMethod === 'insurance' && ! $request->filled('pharmacy_insurer_id') && ! $request->filled('pharmacy_patient_id')) {
+            return redirect()->back()
+                ->with('error', 'Pour le tiers payant, sélectionnez un patient assuré ou un assureur.')
+                ->withInput();
+        }
+        if ($paymentMethod === 'insurance' && $request->filled('pharmacy_patient_id') && ! $request->filled('pharmacy_insurer_id')) {
+            $patientInsurerId = Patient::query()->whereKey($request->pharmacy_patient_id)->value('insurer_id');
+            if (! $patientInsurerId) {
+                return redirect()->back()
+                    ->with('error', 'Ce patient n’a pas d’assureur lié. Sélectionnez un assureur.')
+                    ->withInput();
+            }
+        }
 
         $commissionAmount = $this->validatedCashPosAmount($request);
 
@@ -1479,7 +1551,7 @@ public function createCheckoutOrder(Request $request)
                 'total_pv' => $totalPv,
                 'status' => 'completed',
                 'payment_status' => 'completed',
-                'payment_method' => 'cash',
+                'payment_method' => $paymentMethod,
                 'source' => 'pos',
                 'shipping_address' => $client->address,
                 'billing_address' => $client->address,
@@ -1494,6 +1566,9 @@ public function createCheckoutOrder(Request $request)
                     'consultation_id' => $consultationId,
                     'cart_fingerprint' => $cartFingerprint,
                     'has_package' => collect($cart)->contains(fn ($i) => ($i['type'] ?? '') === 'package'),
+                    'pharmacy_payment_method' => $paymentMethod,
+                    'pharmacy_patient_id' => $request->input('pharmacy_patient_id'),
+                    'pharmacy_insurer_id' => $request->input('pharmacy_insurer_id'),
                 ],
                 'paid_at' => now(),
             ]);
@@ -1514,7 +1589,9 @@ public function createCheckoutOrder(Request $request)
                     $order->id
                 );
             }
-            
+
+            $pharmacyProductLines = [];
+
             foreach ($cart as $item) {
                 $type = $item['type'] ?? null;
                 $product = null;
@@ -1557,7 +1634,7 @@ public function createCheckoutOrder(Request $request)
                 if (! $product && ! $package) {
                     throw new \RuntimeException('Article introuvable dans le panier (id='.$item['id'].').');
                 }
-                
+
                 OrderItem::create([
                     'order_id' => $order->id,
                     'product_id' => $product?->id,
@@ -1570,7 +1647,7 @@ public function createCheckoutOrder(Request $request)
                     'pv_value' => $item['pv_value'] ?? 0,
                     'bv_value' => $item['bv_value'] ?? 0,
                 ]);
-                
+
                 if ($product) {
                     $this->decrementProductStock(
                         (int) $product->id,
@@ -1578,8 +1655,22 @@ public function createCheckoutOrder(Request $request)
                         $item['name'] ?? $product->name,
                         $order
                     );
+                    $pharmacyProductLines[] = [
+                        'product_id' => (int) $product->id,
+                        'quantity' => (int) $item['quantity'],
+                        'unit_price' => (float) $item['price'],
+                        'unit_cost' => (float) ($product->cost ?? 0),
+                    ];
                 }
             }
+
+            $this->recordPharmacySaleForPosOrder(
+                $order,
+                $pharmacyProductLines,
+                $paymentMethod,
+                $request,
+                $client->name
+            );
             
             // ============================================================
             // GESTION DES PV - CHECKOUT
@@ -2731,6 +2822,47 @@ public function destroyProfile(Request $request)
             ->all();
 
         return hash('sha256', json_encode($normalized));
+    }
+
+    /**
+     * Miroir pharmacie d'une vente POS (Order conservé pour MLM/PV/commissions).
+     *
+     * @param  list<array{product_id:int,quantity:int,unit_price:float|int|string,unit_cost?:float|int|string|null}>  $productLines
+     */
+    protected function recordPharmacySaleForPosOrder(
+        Order $order,
+        array $productLines,
+        string $paymentMethod,
+        Request $request,
+        ?string $fallbackCustomerName = null
+    ): void {
+        if ($productLines === []) {
+            return;
+        }
+
+        $customerName = trim((string) $request->input(
+            'pharmacy_customer_name',
+            $fallbackCustomerName ?: 'Client comptoir'
+        ));
+        if ($customerName === '') {
+            $customerName = 'Client comptoir';
+        }
+
+        $sale = $this->pharmacyOps->recordPosSale($order, $productLines, [
+            'payment_method' => $paymentMethod,
+            'patient_tender' => $request->input('patient_tender'),
+            'patient_id' => $request->input('pharmacy_patient_id'),
+            'insurer_id' => $request->input('pharmacy_insurer_id'),
+            'customer_name' => $customerName,
+            'notes' => 'POS '.$order->order_number,
+        ], auth()->user());
+
+        if ($sale) {
+            $metadata = is_array($order->metadata) ? $order->metadata : [];
+            $metadata['pharmacy_sale_id'] = $sale->id;
+            $metadata['pharmacy_ticket'] = $sale->ticket_number;
+            $order->update(['metadata' => $metadata]);
+        }
     }
 
     /**

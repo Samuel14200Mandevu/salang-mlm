@@ -66,6 +66,11 @@ class Order extends Model
         return $this->hasMany(OrderItem::class);
     }
 
+    public function pharmacySale()
+    {
+        return $this->hasOne(\App\Models\Pharmacy\Sale::class);
+    }
+
     public function commissions()
     {
         return $this->hasMany(Commission::class);

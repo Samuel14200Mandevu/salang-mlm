@@ -49,6 +49,14 @@
     .product-show-desk .dest-grid.is-3 {
         grid-template-columns: repeat(3, minmax(0, 1fr));
     }
+    .product-show-desk .dest-grid.is-4 {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+@media (min-width: 1024px) {
+    .product-show-desk .dest-grid.is-4 {
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+    }
 }
 @media (min-width: 1024px) {
     .product-show-desk .layout-split {
@@ -313,14 +321,27 @@
         .($product->sku ? ' · SKU '.$product->sku : '')
         .' · Flacon '.$money($fullPrice);
 
+    $expiresLabel = $product->expires_at
+        ? $product->expires_at->format('d/m/Y')
+            .($product->expires_at->isPast()
+                ? ' · périmé'
+                : ($product->expires_at->lte(now()->addDays(\App\Models\Product::EXPIRY_ALERT_DAYS))
+                    ? ' · alerte'
+                    : ''))
+        : '—';
+
     $ficheFields = array_filter([
         ['label' => 'Prix catalogue', 'value' => $money($salePrice)],
         ['label' => 'PV catalogue', 'value' => ((int) ($product->pv_value ?? 0)).' PV'],
         ['label' => 'SKU', 'value' => $product->sku ?: null, 'mono' => true],
+        ['label' => 'EAN fabricant', 'value' => $product->ean ?: '—', 'mono' => true],
         ['label' => 'Catégorie', 'value' => $product->category ?: null],
         ['label' => 'Unité', 'value' => $product->unit ?: null],
         ['label' => 'Conditionnement', 'value' => $product->packaging ?: null],
         ['label' => 'Dosage', 'value' => $product->dosage ?: null],
+        ['label' => 'Stock', 'value' => (string) $product->stock],
+        ['label' => 'Seuil min.', 'value' => $product->min_stock !== null ? (string) $product->min_stock : '—'],
+        ['label' => 'Péremption', 'value' => $expiresLabel],
         ['label' => 'Slug', 'value' => $product->slug ?: null, 'mono' => true],
         ['label' => 'ID', 'value' => '#'.$product->id, 'mono' => true],
         ['label' => 'Créé le', 'value' => optional($product->created_at)->format('d/m/Y')],
@@ -337,8 +358,6 @@
         'hasBarcode' => $hasBarcode,
     ])->render(),
 ])
-
-@include('admin.pharmacy.partials.nav')
 
 <div class="admin-page-header page-header md:hidden animate-fadeInUp">
     <div class="admin-mobile-page-head is-mobile-banner">
@@ -367,7 +386,7 @@
         </div>
     @endif
 
-    <div class="dest-grid is-3 animate-fadeInUp delay-1">
+    <div class="dest-grid {{ $hasHalf ? 'is-4' : 'is-3' }} animate-fadeInUp delay-1">
         <div class="dest-card">
             <span class="dest-icon" aria-hidden="true">
                 <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2">
@@ -402,19 +421,23 @@
                     <p class="text-xs text-[var(--text-secondary)] mt-0.5">Prix 1/2 · {{ $halfPv }} PV</p>
                 </div>
             </div>
-        @else
-            <div class="dest-card">
-                <span class="dest-icon is-{{ $stockTone }}" aria-hidden="true">
-                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2">
-                        <path stroke-linecap="round" stroke-linejoin="round" d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4"/>
-                    </svg>
-                </span>
-                <div class="min-w-0">
-                    <p class="text-sm font-semibold text-[var(--text-primary)]">{{ $product->stock }}</p>
-                    <p class="text-xs text-[var(--text-secondary)] mt-0.5">{{ $stockLabel }}</p>
-                </div>
-            </div>
         @endif
+        <div class="dest-card">
+            <span class="dest-icon is-{{ $stockTone }}" aria-hidden="true">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4"/>
+                </svg>
+            </span>
+            <div class="min-w-0">
+                <p class="text-sm font-semibold text-[var(--text-primary)]">{{ $product->stock }}</p>
+                <p class="text-xs text-[var(--text-secondary)] mt-0.5">
+                    {{ $stockLabel }}
+                    @if($product->min_stock !== null)
+                        · min. {{ $product->min_stock }}
+                    @endif
+                </p>
+            </div>
+        </div>
     </div>
 
     <div class="layout-split">

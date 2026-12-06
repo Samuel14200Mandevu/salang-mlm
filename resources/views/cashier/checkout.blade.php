@@ -726,7 +726,7 @@
                     Passer la commande
                 </h1>
                 <p class="text-xs sm:text-sm text-[var(--text-secondary)] mt-1 max-w-xl">
-                    Vérifiez le panier, renseignez le client, puis validez le paiement en espèces.
+                    Vérifiez le panier, renseignez le client et le mode de paiement (espèces, carte, mobile money ou assurance).
                 </p>
             </div>
             @if(isset($cartItems) && $cartItems->isNotEmpty())
@@ -745,7 +745,7 @@
                 @if(($totalPv ?? 0) > 0)
                     <span><strong>{{ number_format($totalPv, 0) }}</strong> PV</span>
                 @endif
-                <span>Espèces</span>
+                <span id="checkoutPaymentStepLabel">Espèces</span>
             </div>
         @endif
     </div>
@@ -1145,6 +1145,97 @@
                                     <p class="error-text">{{ $message }}</p>
                                 @enderror
                             </div>
+
+                            @php
+                                $pharmacyPatients = $pharmacyPatients ?? collect();
+                                $pharmacyInsurers = $pharmacyInsurers ?? collect();
+                                $oldPaymentMethod = old('payment_method', 'cash');
+                            @endphp
+                            <div class="form-group md:col-span-2 pt-2 border-t border-[var(--border-color)]">
+                                <p class="text-[10px] font-semibold uppercase tracking-[0.08em] text-[var(--text-tertiary)] mb-3">Pharmacie · encaissement</p>
+                                <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                                    <div class="form-group">
+                                        <label for="pharmacy_patient_id">Patient pharmacie <span class="normal-case tracking-normal font-normal text-[var(--text-tertiary)]">(optionnel)</span></label>
+                                        <select id="pharmacy_patient_id"
+                                                name="pharmacy_patient_id"
+                                                class="input @error('pharmacy_patient_id') input-error @enderror">
+                                            <option value="">— Client comptoir —</option>
+                                            @foreach($pharmacyPatients as $patient)
+                                                <option value="{{ $patient->id }}"
+                                                        data-insurer-id="{{ $patient->insurer_id ?? '' }}"
+                                                        data-name="{{ $patient->name }}"
+                                                        @selected((string) old('pharmacy_patient_id') === (string) $patient->id)>
+                                                    {{ $patient->name }}
+                                                    @if($patient->phone) · {{ $patient->phone }}@endif
+                                                    @if($patient->insurer) · {{ $patient->insurer->name }}@endif
+                                                </option>
+                                            @endforeach
+                                        </select>
+                                        @error('pharmacy_patient_id')
+                                            <p class="error-text">{{ $message }}</p>
+                                        @enderror
+                                    </div>
+                                    <div class="form-group">
+                                        <label for="pharmacy_customer_name">Nom libre / client comptoir</label>
+                                        <input type="text"
+                                               id="pharmacy_customer_name"
+                                               name="pharmacy_customer_name"
+                                               class="input @error('pharmacy_customer_name') input-error @enderror"
+                                               placeholder="Client comptoir"
+                                               value="{{ old('pharmacy_customer_name', 'Client comptoir') }}">
+                                        @error('pharmacy_customer_name')
+                                            <p class="error-text">{{ $message }}</p>
+                                        @enderror
+                                    </div>
+                                    <div class="form-group">
+                                        <label for="payment_method">Mode de paiement <span class="text-red-500">*</span></label>
+                                        <select id="payment_method"
+                                                name="payment_method"
+                                                class="input @error('payment_method') input-error @enderror"
+                                                required>
+                                            @foreach(\App\Models\Pharmacy\Sale::PAYMENT_METHODS as $value => $label)
+                                                <option value="{{ $value }}" @selected($oldPaymentMethod === $value)>{{ $label }}</option>
+                                            @endforeach
+                                        </select>
+                                        @error('payment_method')
+                                            <p class="error-text">{{ $message }}</p>
+                                        @enderror
+                                    </div>
+                                    <div class="form-group" id="pharmacyInsurerGroup" @if($oldPaymentMethod !== 'insurance') style="display:none" @endif>
+                                        <label for="pharmacy_insurer_id">Assureur <span class="text-red-500">*</span></label>
+                                        <select id="pharmacy_insurer_id"
+                                                name="pharmacy_insurer_id"
+                                                class="input @error('pharmacy_insurer_id') input-error @enderror"
+                                                data-required-when-insurance="1">
+                                            <option value="">Sélectionner un assureur</option>
+                                            @foreach($pharmacyInsurers as $insurer)
+                                                <option value="{{ $insurer->id }}"
+                                                        data-rate="{{ $insurer->coverage_rate }}"
+                                                        @selected((string) old('pharmacy_insurer_id') === (string) $insurer->id)>
+                                                    {{ $insurer->name }} ({{ number_format(((float) $insurer->coverage_rate) * 100, 0) }} %)
+                                                </option>
+                                            @endforeach
+                                        </select>
+                                        @error('pharmacy_insurer_id')
+                                            <p class="error-text">{{ $message }}</p>
+                                        @enderror
+                                    </div>
+                                    <div class="form-group" id="pharmacyPatientTenderGroup" @if($oldPaymentMethod !== 'insurance') style="display:none" @endif>
+                                        <label for="patient_tender">Ticket modérateur réglé en</label>
+                                        <select id="patient_tender"
+                                                name="patient_tender"
+                                                class="input @error('patient_tender') input-error @enderror">
+                                            @foreach(\App\Models\Pharmacy\Sale::PATIENT_TENDERS as $value => $label)
+                                                <option value="{{ $value }}" @selected(old('patient_tender', 'cash') === $value)>{{ $label }}</option>
+                                            @endforeach
+                                        </select>
+                                        <p class="text-[10px] text-[var(--text-tertiary)] mt-1">La caisse espèces n’est créditée que si le ticket est en espèces.</p>
+                                        @error('patient_tender')
+                                            <p class="error-text">{{ $message }}</p>
+                                        @enderror
+                                    </div>
+                                </div>
+                            </div>
                         </div>
                     </form>
                 </div>
@@ -1171,8 +1262,17 @@
                     </div>
                     
                     <div class="summary-row total">
-                        <span>Total à payer</span>
+                        <span>Total ticket</span>
                         <span class="amount">$<span id="checkoutGrandTotal">{{ number_format($total ?? 0, 2) }}</span></span>
+                    </div>
+
+                    <div class="summary-row" id="checkoutInsuranceRow" style="display:none">
+                        <span>Part assurance</span>
+                        <span>$<span id="checkoutInsuranceAmount">0.00</span></span>
+                    </div>
+                    <div class="summary-row" id="checkoutPatientShareRow">
+                        <span id="checkoutPatientShareLabel">Part patient</span>
+                        <span class="font-semibold">$<span id="checkoutPatientAmount">{{ number_format($total ?? 0, 2) }}</span></span>
                     </div>
 
                     <div class="checkout-summary__actions">
@@ -1188,7 +1288,7 @@
                     </div>
                     
                     <div class="checkout-summary__note">
-                        Paiement en espèces.
+                        <span id="checkoutPaymentNote">Paiement en espèces.</span>
                         @if(!empty($consultationCheckout['consultation_id']))
                             Commission CASH POS versée au membre Code ID de la consultation.
                         @else
@@ -1513,6 +1613,9 @@ document.addEventListener('DOMContentLoaded', function() {
             pvRow.classList.toggle('hidden', !showPv);
             pvRow.style.display = showPv ? '' : 'none';
         }
+        if (typeof window.updatePharmacyPaymentSplit === 'function') {
+            window.updatePharmacyPaymentSplit();
+        }
     }
 
     function applyItemUi(row, item) {
@@ -1624,6 +1727,14 @@ document.addEventListener('DOMContentLoaded', function() {
                 errorMessage = 'Veuillez entrer un code parrain';
                 document.getElementById('sponsor_code')?.focus();
             }
+
+            const paymentMethodEl = document.getElementById('payment_method');
+            const insurerEl = document.getElementById('pharmacy_insurer_id');
+            if (isValid && paymentMethodEl?.value === 'insurance' && !insurerEl?.value) {
+                isValid = false;
+                errorMessage = 'Sélectionnez un assureur pour le tiers payant';
+                insurerEl?.focus();
+            }
             
             // ✅ Si une erreur, empêcher la soumission
             if (!isValid) {
@@ -1649,6 +1760,82 @@ document.addEventListener('DOMContentLoaded', function() {
             return true;
         });
     }
+
+    // ============================================================
+    // Pharmacie : patient / mode paiement / split assurance
+    // ============================================================
+    const paymentMethodSelect = document.getElementById('payment_method');
+    const pharmacyPatientSelect = document.getElementById('pharmacy_patient_id');
+    const pharmacyInsurerSelect = document.getElementById('pharmacy_insurer_id');
+    const pharmacyInsurerGroup = document.getElementById('pharmacyInsurerGroup');
+    const pharmacyCustomerName = document.getElementById('pharmacy_customer_name');
+    const paymentLabels = {
+        cash: 'Espèces',
+        card: 'Carte',
+        mobile_money: 'Mobile Money',
+        insurance: 'Assurance',
+    };
+
+    window.updatePharmacyPaymentSplit = function updatePharmacyPaymentSplit() {
+        const totalText = document.getElementById('checkoutGrandTotal')?.textContent || '0';
+        const total = Number(String(totalText).replace(/,/g, '')) || 0;
+        const method = paymentMethodSelect?.value || 'cash';
+        const insurerOpt = pharmacyInsurerSelect?.selectedOptions?.[0];
+        const rate = method === 'insurance'
+            ? Math.max(0, Math.min(1, Number(insurerOpt?.dataset?.rate || 0)))
+            : 0;
+        const insurance = Math.round(total * rate * 100) / 100;
+        const patient = Math.round((total - insurance) * 100) / 100;
+
+        const insuranceRow = document.getElementById('checkoutInsuranceRow');
+        const insuranceAmount = document.getElementById('checkoutInsuranceAmount');
+        const patientAmount = document.getElementById('checkoutPatientAmount');
+        const patientLabel = document.getElementById('checkoutPatientShareLabel');
+        const stepLabel = document.getElementById('checkoutPaymentStepLabel');
+        const note = document.getElementById('checkoutPaymentNote');
+
+        if (insuranceRow) insuranceRow.style.display = method === 'insurance' ? '' : 'none';
+        if (insuranceAmount) insuranceAmount.textContent = money(insurance);
+        if (patientAmount) patientAmount.textContent = money(patient);
+        if (patientLabel) {
+            patientLabel.textContent = method === 'insurance' ? 'Part patient (ticket)' : 'À encaisser';
+        }
+        if (stepLabel) stepLabel.textContent = paymentLabels[method] || 'Espèces';
+        if (note) {
+            if (method === 'insurance') {
+                note.textContent = 'Tiers payant : part assurance + ticket modérateur patient.';
+            } else {
+                note.textContent = 'Paiement ' + (paymentLabels[method] || 'espèces').toLowerCase() + ' · 100 % part patient.';
+            }
+        }
+        if (pharmacyInsurerGroup) {
+            pharmacyInsurerGroup.style.display = method === 'insurance' ? '' : 'none';
+        }
+        const tenderGroup = document.getElementById('pharmacyPatientTenderGroup');
+        if (tenderGroup) {
+            tenderGroup.style.display = method === 'insurance' ? '' : 'none';
+        }
+    };
+
+    function syncPatientToPharmacyFields() {
+        const opt = pharmacyPatientSelect?.selectedOptions?.[0];
+        if (!opt || !opt.value) {
+            return;
+        }
+        if (pharmacyCustomerName && opt.dataset.name) {
+            pharmacyCustomerName.value = opt.dataset.name;
+        }
+        const insurerId = opt.dataset.insurerId || '';
+        if (insurerId && pharmacyInsurerSelect) {
+            pharmacyInsurerSelect.value = insurerId;
+        }
+        window.updatePharmacyPaymentSplit();
+    }
+
+    paymentMethodSelect?.addEventListener('change', window.updatePharmacyPaymentSplit);
+    pharmacyInsurerSelect?.addEventListener('change', window.updatePharmacyPaymentSplit);
+    pharmacyPatientSelect?.addEventListener('change', syncPatientToPharmacyFields);
+    window.updatePharmacyPaymentSplit();
 
 });
 </script>

@@ -3,11 +3,11 @@
 namespace App\Http\Controllers\Admin\Pharmacy;
 
 use App\Http\Controllers\Controller;
+use App\Models\Pharmacy\Insurer;
 use App\Models\Pharmacy\Patient;
 use App\Models\Pharmacy\Purchase;
 use App\Models\Pharmacy\Sale;
 use App\Models\Pharmacy\Supplier;
-use App\Models\Pharmacy\Insurer;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
@@ -21,35 +21,70 @@ class RegisterController extends Controller
             $tab = 'suppliers';
         }
 
-        $suppliers = Supplier::query()
-            ->orderBy('name')
-            ->get()
-            ->map(function (Supplier $s) {
-                $s->debt = $s->debtAmount();
+        $search = $request->string('search')->toString();
 
-                return $s;
+        $suppliersQuery = Supplier::query()->orderBy('name');
+        $patientsQuery = Patient::query()->with('insurer')->orderBy('name');
+
+        if ($search !== '') {
+            $suppliersQuery->where(function ($q) use ($search) {
+                $q->where('name', 'like', "%{$search}%")
+                    ->orWhere('phone', 'like', "%{$search}%")
+                    ->orWhere('contact', 'like', "%{$search}%");
             });
-
-        $patients = Patient::query()
-            ->with('insurer')
-            ->orderBy('name')
-            ->get()
-            ->map(function (Patient $p) {
-                $p->spent = $p->totalPurchases();
-
-                return $p;
+            $patientsQuery->where(function ($q) use ($search) {
+                $q->where('name', 'like', "%{$search}%")
+                    ->orWhere('phone', 'like', "%{$search}%")
+                    ->orWhere('member_number', 'like', "%{$search}%");
             });
+        }
+
+        if ($request->filled('status')) {
+            $active = $request->string('status')->toString() === 'active';
+            $suppliersQuery->where('is_active', $active);
+            $patientsQuery->where('is_active', $active);
+        }
+
+        $suppliers = $suppliersQuery->paginate(20, ['*'], 'suppliers_page')->withQueryString();
+        $suppliers->getCollection()->transform(function (Supplier $s) {
+            $s->debt = $s->debtAmount();
+
+            return $s;
+        });
+
+        $patients = $patientsQuery->paginate(20, ['*'], 'patients_page')->withQueryString();
+        $patients->getCollection()->transform(function (Patient $p) {
+            $p->spent = $p->totalPurchases();
+
+            return $p;
+        });
 
         $insurers = Insurer::query()->where('is_active', true)->orderBy('name')->get(['id', 'name', 'coverage_rate']);
 
-        $supplierDebts = (float) Purchase::query()
-            ->selectRaw('COALESCE(SUM(total_amount - paid_amount), 0) as d')
-            ->value('d');
-        $patientSales = (float) Sale::query()->sum('total_amount');
+        $stats = [
+            'suppliers' => Supplier::query()->count(),
+            'patients' => Patient::query()->count(),
+            'debts' => (float) Purchase::query()
+                ->selectRaw('COALESCE(SUM(total_amount - paid_amount), 0) as d')
+                ->value('d'),
+            'patient_sales' => (float) Sale::query()->sum('total_amount'),
+        ];
 
         return view('admin.pharmacy.registers.index', compact(
-            'tab', 'suppliers', 'patients', 'insurers', 'supplierDebts', 'patientSales'
+            'tab', 'suppliers', 'patients', 'insurers', 'stats'
         ));
+    }
+
+    public function create(Request $request): View
+    {
+        $type = $request->string('type', 'suppliers')->toString();
+        if (! in_array($type, ['suppliers', 'patients'], true)) {
+            $type = 'suppliers';
+        }
+
+        $insurers = Insurer::query()->where('is_active', true)->orderBy('name')->get(['id', 'name', 'coverage_rate']);
+
+        return view('admin.pharmacy.registers.create', compact('type', 'insurers'));
     }
 
     public function storeSupplier(Request $request): RedirectResponse

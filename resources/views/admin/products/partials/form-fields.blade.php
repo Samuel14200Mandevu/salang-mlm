@@ -222,6 +222,65 @@
                 </div>
             </div>
         </section>
+
+        <section class="product-form-section">
+            <div class="product-form-section__head">
+                <h3>Stock &amp; péremption</h3>
+                <p>Quantité, seuil de réappro et date de péremption.</p>
+            </div>
+            <div class="product-form-grid product-form-grid--3">
+                <div class="form-group">
+                    <label for="stock">Stock actuel <span class="required">*</span></label>
+                    <input type="number"
+                           id="stock"
+                           name="stock"
+                           min="0"
+                           value="{{ $val('stock', 0) }}"
+                           class="form-control @error('stock') form-control-error @enderror"
+                           required>
+                    @if($isEdit)
+                        <span class="help-text">
+                            Mouvements :
+                            <a href="{{ route('admin.products.stock', $product->id) }}" class="text-[var(--primary)] hover:underline">Gestion du stock</a>
+                        </span>
+                    @endif
+                    @error('stock')
+                        <p class="field-error">{{ $message }}</p>
+                    @enderror
+                </div>
+                <div class="form-group">
+                    <label for="min_stock">Seuil min. (à commander)</label>
+                    <input type="number"
+                           id="min_stock"
+                           name="min_stock"
+                           min="0"
+                           value="{{ $val('min_stock', 10) }}"
+                           class="form-control @error('min_stock') form-control-error @enderror">
+                    <span class="help-text">Alerte quand stock ≤ ce seuil</span>
+                    @error('min_stock')
+                        <p class="field-error">{{ $message }}</p>
+                    @enderror
+                </div>
+                <div class="form-group">
+                    <label for="expires_at">Péremption</label>
+                    @php
+                        $expiresRaw = $val('expires_at');
+                        $expiresInput = $expiresRaw
+                            ? \Illuminate\Support\Carbon::parse($expiresRaw)->format('Y-m-d')
+                            : '';
+                    @endphp
+                    <input type="date"
+                           id="expires_at"
+                           name="expires_at"
+                           value="{{ $expiresInput }}"
+                           class="form-control @error('expires_at') form-control-error @enderror">
+                    <span class="help-text">Alerte &lt; 90 jours · optionnel</span>
+                    @error('expires_at')
+                        <p class="field-error">{{ $message }}</p>
+                    @enderror
+                </div>
+            </div>
+        </section>
     </div>
 
     {{-- Colonne latérale --}}
@@ -247,63 +306,6 @@
             @if($isEdit && $product->image)
                 <p class="help-text truncate mt-2">{{ $product->image }}</p>
             @endif
-        </section>
-
-        <section class="product-form-section">
-            <div class="product-form-section__head">
-                <h3>Stock &amp; péremption</h3>
-                <p>Quantité, seuil de réappro et date de péremption.</p>
-            </div>
-            <div class="form-group">
-                <label for="stock">Stock actuel <span class="required">*</span></label>
-                <input type="number"
-                       id="stock"
-                       name="stock"
-                       min="0"
-                       value="{{ $val('stock', 0) }}"
-                       class="form-control @error('stock') form-control-error @enderror"
-                       required>
-                @if($isEdit)
-                    <span class="help-text">
-                        Mouvements :
-                        <a href="{{ route('admin.products.stock', $product->id) }}" class="text-[var(--primary)] hover:underline">Gestion du stock</a>
-                    </span>
-                @endif
-                @error('stock')
-                    <p class="field-error">{{ $message }}</p>
-                @enderror
-            </div>
-            <div class="form-group">
-                <label for="min_stock">Seuil min. (à commander)</label>
-                <input type="number"
-                       id="min_stock"
-                       name="min_stock"
-                       min="0"
-                       value="{{ $val('min_stock', 10) }}"
-                       class="form-control @error('min_stock') form-control-error @enderror">
-                <span class="help-text">Alerte quand stock ≤ ce seuil</span>
-                @error('min_stock')
-                    <p class="field-error">{{ $message }}</p>
-                @enderror
-            </div>
-            <div class="form-group mb-0">
-                <label for="expires_at">Péremption</label>
-                @php
-                    $expiresRaw = $val('expires_at');
-                    $expiresInput = $expiresRaw
-                        ? \Illuminate\Support\Carbon::parse($expiresRaw)->format('Y-m-d')
-                        : '';
-                @endphp
-                <input type="date"
-                       id="expires_at"
-                       name="expires_at"
-                       value="{{ $expiresInput }}"
-                       class="form-control @error('expires_at') form-control-error @enderror">
-                <span class="help-text">Alerte &lt; 90 jours</span>
-                @error('expires_at')
-                    <p class="field-error">{{ $message }}</p>
-                @enderror
-            </div>
         </section>
 
         <section class="product-form-section">

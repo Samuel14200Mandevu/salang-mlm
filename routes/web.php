@@ -800,20 +800,19 @@ Route::prefix('pv')->name('pv.')->group(function () {
             Route::get('/purchases/{purchase}', [\App\Http\Controllers\Admin\Pharmacy\PurchaseController::class, 'show'])->name('purchases.show');
             Route::put('/purchases/{purchase}/payment', [\App\Http\Controllers\Admin\Pharmacy\PurchaseController::class, 'updatePayment'])->name('purchases.payment');
 
-            Route::get('/sales', [\App\Http\Controllers\Admin\Pharmacy\SaleController::class, 'index'])->name('sales.index');
-            Route::get('/sales/create', [\App\Http\Controllers\Admin\Pharmacy\SaleController::class, 'create'])->name('sales.create');
-            Route::post('/sales', [\App\Http\Controllers\Admin\Pharmacy\SaleController::class, 'store'])->name('sales.store');
-            Route::get('/sales/{sale}', [\App\Http\Controllers\Admin\Pharmacy\SaleController::class, 'show'])->name('sales.show');
-
             Route::get('/cash', [\App\Http\Controllers\Admin\Pharmacy\CashController::class, 'index'])->name('cash.index');
+            Route::get('/cash/create', [\App\Http\Controllers\Admin\Pharmacy\CashController::class, 'create'])->name('cash.create');
             Route::post('/cash', [\App\Http\Controllers\Admin\Pharmacy\CashController::class, 'store'])->name('cash.store');
             Route::put('/cash/float', [\App\Http\Controllers\Admin\Pharmacy\CashController::class, 'updateFloat'])->name('cash.float');
 
             Route::get('/insurers', [\App\Http\Controllers\Admin\Pharmacy\InsurerController::class, 'index'])->name('insurers.index');
+            Route::get('/insurers/create', [\App\Http\Controllers\Admin\Pharmacy\InsurerController::class, 'create'])->name('insurers.create');
             Route::post('/insurers', [\App\Http\Controllers\Admin\Pharmacy\InsurerController::class, 'store'])->name('insurers.store');
             Route::put('/insurers/{insurer}', [\App\Http\Controllers\Admin\Pharmacy\InsurerController::class, 'update'])->name('insurers.update');
+            Route::post('/insurers/{insurer}/payments', [\App\Http\Controllers\Admin\Pharmacy\InsurerController::class, 'storePayment'])->name('insurers.payments.store');
 
             Route::get('/registers', [\App\Http\Controllers\Admin\Pharmacy\RegisterController::class, 'index'])->name('registers.index');
+            Route::get('/registers/create', [\App\Http\Controllers\Admin\Pharmacy\RegisterController::class, 'create'])->name('registers.create');
             Route::post('/registers/suppliers', [\App\Http\Controllers\Admin\Pharmacy\RegisterController::class, 'storeSupplier'])->name('registers.suppliers.store');
             Route::put('/registers/suppliers/{supplier}', [\App\Http\Controllers\Admin\Pharmacy\RegisterController::class, 'updateSupplier'])->name('registers.suppliers.update');
             Route::post('/registers/patients', [\App\Http\Controllers\Admin\Pharmacy\RegisterController::class, 'storePatient'])->name('registers.patients.store');

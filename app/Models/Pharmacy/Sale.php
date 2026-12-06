@@ -2,6 +2,7 @@
 
 namespace App\Models\Pharmacy;
 
+use App\Models\Order;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -18,9 +19,16 @@ class Sale extends Model
         'insurance' => 'Assurance',
     ];
 
+    /** Modes d'encaissement du ticket modérateur (hors assurance). */
+    public const PATIENT_TENDERS = [
+        'cash' => 'Espèces',
+        'mobile_money' => 'Mobile Money',
+        'card' => 'Carte',
+    ];
+
     protected $fillable = [
-        'sold_at', 'ticket_number', 'patient_id', 'customer_name', 'payment_method',
-        'insurer_id', 'coverage_rate', 'total_amount', 'insurance_amount',
+        'order_id', 'sold_at', 'ticket_number', 'patient_id', 'customer_name', 'payment_method',
+        'patient_tender', 'insurer_id', 'coverage_rate', 'total_amount', 'insurance_amount',
         'patient_amount', 'cost_amount', 'profit_amount', 'notes', 'user_id',
     ];
 
@@ -33,6 +41,11 @@ class Sale extends Model
         'cost_amount' => 'decimal:2',
         'profit_amount' => 'decimal:2',
     ];
+
+    public function order(): BelongsTo
+    {
+        return $this->belongsTo(Order::class);
+    }
 
     public function patient(): BelongsTo
     {

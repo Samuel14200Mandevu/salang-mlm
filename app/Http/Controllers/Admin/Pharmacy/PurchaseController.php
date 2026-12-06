@@ -17,26 +17,37 @@ class PurchaseController extends Controller
     {
         $query = Purchase::query()->with(['supplier', 'items']);
 
+        if ($request->filled('search')) {
+            $search = $request->string('search')->toString();
+            $query->where(function ($builder) use ($search) {
+                $builder->where('invoice_number', 'like', "%{$search}%")
+                    ->orWhere('notes', 'like', "%{$search}%")
+                    ->orWhereHas('supplier', fn ($s) => $s->where('name', 'like', "%{$search}%"));
+            });
+        }
+
         if ($request->filled('status')) {
             $query->where('status', $request->string('status'));
         }
-        if ($request->filled('supplier_id')) {
-            $query->where('supplier_id', $request->integer('supplier_id'));
-        }
-        if ($request->filled('from')) {
-            $query->whereDate('purchased_at', '>=', $request->date('from'));
-        }
-        if ($request->filled('to')) {
-            $query->whereDate('purchased_at', '<=', $request->date('to'));
-        }
 
         $purchases = $query->orderByDesc('purchased_at')->orderByDesc('id')->paginate(20)->withQueryString();
-        $suppliers = Supplier::query()->orderBy('name')->get(['id', 'name']);
+
+        $totalPurchases = Purchase::query()->count();
+        $unpaidCount = Purchase::query()->where('status', 'unpaid')->count();
+        $partialCount = Purchase::query()->where('status', 'partial')->count();
+        $paidCount = Purchase::query()->where('status', 'paid')->count();
         $debtTotal = (float) Purchase::query()
             ->selectRaw('COALESCE(SUM(total_amount - paid_amount), 0) as d')
             ->value('d');
 
-        return view('admin.pharmacy.purchases.index', compact('purchases', 'suppliers', 'debtTotal'));
+        return view('admin.pharmacy.purchases.index', compact(
+            'purchases',
+            'totalPurchases',
+            'unpaidCount',
+            'partialCount',
+            'paidCount',
+            'debtTotal'
+        ));
     }
 
     public function create(): View
@@ -82,11 +93,16 @@ class PurchaseController extends Controller
         ]);
 
         $paid = round((float) $data['paid_amount'], 2);
+        $paid = min($paid, (float) $purchase->total_amount);
         $purchase->update([
             'paid_amount' => $paid,
             'status' => Purchase::resolveStatus((float) $purchase->total_amount, $paid),
         ]);
 
-        return back()->with('success', 'Paiement fournisseur mis à jour.');
+        return back()->with(
+            'success',
+            'Paiement fournisseur mis à jour. Reste à payer : '
+            .number_format($purchase->fresh()->remainingAmount(), 2).' $'
+        );
     }
 }

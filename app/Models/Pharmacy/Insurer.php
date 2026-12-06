@@ -28,8 +28,23 @@ class Insurer extends Model
         return $this->hasMany(Sale::class, 'insurer_id');
     }
 
+    public function payments(): HasMany
+    {
+        return $this->hasMany(InsurerPayment::class, 'insurer_id');
+    }
+
     public function billedAmount(): float
     {
         return round((float) $this->sales()->sum('insurance_amount'), 2);
+    }
+
+    public function paidAmount(): float
+    {
+        return round((float) $this->payments()->sum('amount'), 2);
+    }
+
+    public function outstandingReceivable(): float
+    {
+        return round($this->billedAmount() - $this->paidAmount(), 2);
     }
 }

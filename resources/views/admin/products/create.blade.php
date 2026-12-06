@@ -12,10 +12,11 @@
     @include('admin.layouts.partials.desktop-page-header', [
         'title' => 'Ajouter un produit',
         'subtitle' => 'Créer une fiche catalogue complète',
-        'actions' => '<a href="'.route('admin.products').'" class="btn btn-outline btn-sm">Catalogue</a>',
+        'actions' => view('admin.pharmacy.partials.nav', [
+            'pharmacyBackUrl' => route('admin.products'),
+            'pharmacyBackLabel' => 'Retour',
+        ])->render(),
     ])
-
-    @include('admin.pharmacy.partials.nav')
 
     <div class="admin-page-header page-header md:hidden animate-fadeInUp">
         <div class="admin-mobile-page-head is-mobile-banner">

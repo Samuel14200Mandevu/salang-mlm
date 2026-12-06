@@ -14,33 +14,76 @@ class CashController extends Controller
 {
     public function index(Request $request): View
     {
-        $from = $request->date('from')?->toDateString()
-            ?? now()->startOfMonth()->toDateString();
-        $to = $request->date('to')?->toDateString()
-            ?? now()->toDateString();
+        $query = CashEntry::query()->with('user');
 
-        $entries = CashEntry::query()
-            ->with('user')
-            ->whereBetween('entry_date', [$from, $to])
-            ->orderByDesc('entry_date')
-            ->orderByDesc('id')
-            ->paginate(30)
-            ->withQueryString();
+        if ($request->filled('search')) {
+            $search = $request->string('search')->toString();
+            $query->where(function ($q) use ($search) {
+                $q->where('label', 'like', "%{$search}%")
+                    ->orWhere('notes', 'like', "%{$search}%");
+            });
+        }
+
+        if ($request->filled('category')) {
+            $query->where('category', $request->string('category'));
+        }
+
+        if ($request->filled('date_from')) {
+            $query->whereDate('entry_date', '>=', $request->date('date_from'));
+        }
+
+        if ($request->filled('date_to')) {
+            $query->whereDate('entry_date', '<=', $request->date('date_to'));
+        }
+
+        $entries = $query->orderByDesc('entry_date')->orderByDesc('id')->paginate(20)->withQueryString();
 
         $settings = Setting::current();
-        $in = (float) CashEntry::query()->whereBetween('entry_date', [$from, $to])->sum('amount_in');
-        $out = (float) CashEntry::query()->whereBetween('entry_date', [$from, $to])->sum('amount_out');
-        $balance = round((float) $settings->cash_float + $in - $out, 2);
+        $cashFloat = (float) $settings->cash_float;
+
+        // Mouvements de la période filtrée (info)
+        $basePeriod = CashEntry::query();
+        if ($request->filled('date_from')) {
+            $basePeriod->whereDate('entry_date', '>=', $request->date('date_from'));
+        }
+        if ($request->filled('date_to')) {
+            $basePeriod->whereDate('entry_date', '<=', $request->date('date_to'));
+        }
+        $periodIn = (float) (clone $basePeriod)->sum('amount_in');
+        $periodOut = (float) (clone $basePeriod)->sum('amount_out');
+
+        // Solde global temps réel (sans restriction de période)
+        $balance = CashEntry::currentBalance($cashFloat);
+
+        $stats = [
+            'float' => $cashFloat,
+            'in' => $periodIn,
+            'out' => $periodOut,
+            'period_net' => round($periodIn - $periodOut, 2),
+            'balance' => $balance,
+            'count' => CashEntry::query()->count(),
+        ];
+
+        $categoryCounts = CashEntry::query()
+            ->selectRaw('category, COUNT(*) as aggregate')
+            ->groupBy('category')
+            ->pluck('aggregate', 'category')
+            ->map(fn ($n) => (int) $n)
+            ->all();
 
         return view('admin.pharmacy.cash.index', [
             'entries' => $entries,
-            'from' => $from,
-            'to' => $to,
-            'cashFloat' => (float) $settings->cash_float,
-            'periodIn' => $in,
-            'periodOut' => $out,
-            'balance' => $balance,
+            'stats' => $stats,
             'categories' => CashEntry::CATEGORIES,
+            'categoryCounts' => $categoryCounts,
+        ]);
+    }
+
+    public function create(): View
+    {
+        return view('admin.pharmacy.cash.create', [
+            'categories' => CashEntry::CATEGORIES,
+            'cashFloat' => (float) Setting::current()->cash_float,
         ]);
     }
 
@@ -71,7 +114,9 @@ class CashController extends Controller
             'user_id' => $request->user()?->id,
         ]);
 
-        return back()->with('success', 'Mouvement de caisse enregistré.');
+        return redirect()
+            ->route('admin.pharmacy.cash.index')
+            ->with('success', 'Mouvement de caisse enregistré.');
     }
 
     public function updateFloat(Request $request): RedirectResponse

@@ -17,6 +17,7 @@
     };
 @endphp
 <div class="admin-title-banner__tools admin-title-banner__tools--products-index">
+    @include('admin.pharmacy.partials.nav', ['pharmacyBackClass' => 'admin-banner-icon-btn'])
     <button type="button"
             class="admin-banner-icon-btn{{ $searchOpen ? ' is-active' : '' }}"
             data-admin-search-toggle="1"
