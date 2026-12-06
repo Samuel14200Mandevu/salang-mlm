@@ -103,7 +103,7 @@ class WalletController extends Controller
         // Direct / Indirect / Leadership / Profit POS (y compris cash payé au guichet)
         $bonusByType = $this->commissionBreakdown->paidByType($user->id, $bonusMonth ?: null);
 
-        $pendingDepositCount = Transaction::query()
+        $pendingDeposits = Transaction::query()
             ->where('user_id', $user->id)
             ->where('type', 'deposit')
             ->where('status', 'pending')
@@ -115,8 +115,11 @@ class WalletController extends Controller
                     ->orWhere('reference', 'like', 'FP-%')
                     ->orWhere('reference', 'like', 'BP%');
             })
-            ->count();
+            ->orderByDesc('id')
+            ->limit(10)
+            ->get();
 
+        $pendingDepositCount = $pendingDeposits->count();
         $autoRefreshPending = $pendingDepositCount > 0;
 
         return view('wallet.index', compact(
@@ -135,6 +138,7 @@ class WalletController extends Controller
             'activityPeriod',
             'activityPeriodLabel',
             'pendingDepositCount',
+            'pendingDeposits',
             'autoRefreshPending'
         ));
     }

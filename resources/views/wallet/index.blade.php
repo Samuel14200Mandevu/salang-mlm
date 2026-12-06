@@ -17,11 +17,25 @@
                 {{ (int) ($pendingDepositCount ?? 0) }} dépôt(s) en attente de confirmation réseau.
                 Cette page se rafraîchit automatiquement toutes les 10&nbsp;secondes.
             </p>
-            <p class="text-xs opacity-90">
-                Si le paiement a échoué ou a été abandonné, vous pouvez
-                <a href="{{ route('wallet.deposit') }}" class="underline font-medium">annuler les dépôts en attente</a>
-                depuis l’historique des dépôts.
-            </p>
+            @if(($pendingDeposits ?? collect())->isNotEmpty())
+                <ul class="space-y-1.5">
+                    @foreach($pendingDeposits as $pendingDeposit)
+                        <li class="flex items-center justify-between gap-2 rounded-lg bg-white/70 dark:bg-black/20 px-2.5 py-1.5">
+                            <div class="min-w-0">
+                                <p class="text-xs font-semibold truncate">
+                                    +${{ number_format((float) $pendingDeposit->amount, 2) }}
+                                    <span class="font-normal opacity-80">· {{ $pendingDeposit->reference ?: ('#'.$pendingDeposit->id) }}</span>
+                                </p>
+                                <p class="text-[10px] opacity-75">{{ $pendingDeposit->created_at?->format('d/m/Y H:i') }}</p>
+                            </div>
+                            @include('wallet.partials.cancel-deposit-form', [
+                                'deposit' => $pendingDeposit,
+                                'iconOnly' => true,
+                            ])
+                        </li>
+                    @endforeach
+                </ul>
+            @endif
         </div>
     @endif
 

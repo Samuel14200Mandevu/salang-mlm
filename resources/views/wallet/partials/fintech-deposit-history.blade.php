@@ -19,8 +19,8 @@
     @if($count > 0)
         <ul class="member-fintech-feed__list">
             @foreach($deposits as $deposit)
-                <li class="space-y-1.5">
-                    <a href="{{ route('wallet.transactions.show', $deposit->id) }}" class="member-fintech-tx">
+                <li class="member-wallet-history-row flex items-center gap-1.5">
+                    <a href="{{ route('wallet.transactions.show', $deposit->id) }}" class="member-fintech-tx min-w-0 flex-1">
                         <span class="member-fintech-tx__icon member-deposit-tx__icon">D</span>
                         <div class="member-fintech-tx__body">
                             <p class="member-fintech-tx__title">Dépôt</p>

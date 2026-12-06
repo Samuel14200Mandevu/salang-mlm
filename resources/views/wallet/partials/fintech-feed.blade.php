@@ -36,8 +36,8 @@
                         default => null,
                     };
                 @endphp
-                <li class="member-wallet-history-row">
-                    <a href="{{ route('wallet.transactions.show', $transaction->id) }}" class="member-fintech-tx">
+                <li class="member-wallet-history-row flex items-center gap-1.5">
+                    <a href="{{ route('wallet.transactions.show', $transaction->id) }}" class="member-fintech-tx min-w-0 flex-1">
                         <span class="member-fintech-tx__icon" style="background: {{ $meta['bg'] }};">{{ $meta['letter'] }}</span>
                         <div class="member-fintech-tx__body">
                             <p class="member-fintech-tx__title">
