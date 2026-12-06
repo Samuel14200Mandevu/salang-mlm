@@ -74,11 +74,25 @@
                                 <p class="font-semibold text-green-600 text-sm">+${{ number_format($deposit->amount, 2) }}</p>
                                 <p class="text-xs text-[var(--text-secondary)]">
                                     {{ $deposit->created_at->format('d/m/Y H:i') }}
+                                    @if($deposit->reference)
+                                        · {{ $deposit->reference }}
+                                    @endif
                                 </p>
                             </div>
-                            <span class="badge {{ $deposit->status == 'completed' ? 'badge-success' : 'badge-warning' }} text-xs">
-                                {{ $statusLabels[$deposit->status] ?? ucfirst($deposit->status) }}
-                            </span>
+                            <div class="flex items-center gap-2">
+                                @php
+                                    $depositBadge = match ($deposit->status) {
+                                        'completed' => 'badge-success',
+                                        'failed' => 'badge-danger',
+                                        'cancelled' => 'badge-secondary',
+                                        default => 'badge-warning',
+                                    };
+                                @endphp
+                                <span class="badge {{ $depositBadge }} text-xs">
+                                    {{ $statusLabels[$deposit->status] ?? ucfirst($deposit->status) }}
+                                </span>
+                                @include('wallet.partials.cancel-deposit-form', ['deposit' => $deposit, 'compact' => true])
+                            </div>
                         </div>
                     @empty
                         <p class="text-center text-[var(--text-secondary)] py-8 text-sm">Aucun dépôt effectué</p>

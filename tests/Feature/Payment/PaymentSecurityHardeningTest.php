@@ -451,6 +451,48 @@ class PaymentSecurityHardeningTest extends TestCase
             ->assertStatus(410);
     }
 
+    public function test_member_can_cancel_own_pending_deposit(): void
+    {
+        $owner = $this->createMember();
+        [, $wallet, $tx] = $this->createPendingDeposit($owner, 12, 'OG-CANCEL-1');
+        $balanceBefore = (float) $wallet->balance;
+
+        $this->actingAs($owner)
+            ->post(route('wallet.deposits.cancel', $tx))
+            ->assertRedirect(route('wallet.index'));
+
+        $this->assertSame('cancelled', $tx->fresh()->status);
+        $this->assertEqualsWithDelta($balanceBefore, (float) $wallet->fresh()->balance, 0.01);
+    }
+
+    public function test_member_cannot_cancel_another_users_pending_deposit(): void
+    {
+        $owner = $this->createMember();
+        $intruder = $this->createMember();
+        [, , $tx] = $this->createPendingDeposit($owner, 12, 'OG-CANCEL-2');
+
+        $this->actingAs($intruder)
+            ->from(route('wallet.index'))
+            ->post(route('wallet.deposits.cancel', $tx))
+            ->assertRedirect(route('wallet.index'));
+
+        $this->assertSame('pending', $tx->fresh()->status);
+    }
+
+    public function test_member_cannot_cancel_completed_deposit(): void
+    {
+        $owner = $this->createMember();
+        [, , $tx] = $this->createPendingDeposit($owner, 12, 'OG-CANCEL-3');
+        $tx->update(['status' => 'completed']);
+
+        $this->actingAs($owner)
+            ->from(route('wallet.deposit'))
+            ->post(route('wallet.deposits.cancel', $tx))
+            ->assertRedirect(route('wallet.deposit'));
+
+        $this->assertSame('completed', $tx->fresh()->status);
+    }
+
     public function test_confirm_mobile_payment_blocked_without_gateway_proof(): void
     {
         $owner = $this->createMember();

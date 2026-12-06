@@ -252,6 +252,8 @@ Route::middleware(['auth', 'active'])->group(function () {
         Route::get('/export', [WalletController::class, 'export'])->name('export');
         Route::get('/deposit', [WalletController::class, 'deposit'])->name('deposit');
         Route::post('/deposit', [WalletController::class, 'storeDeposit'])->name('deposit.store');
+        Route::post('/deposits/{transaction}/cancel', [WalletController::class, 'cancelDeposit'])
+            ->name('deposits.cancel');
         Route::get('/balance', [WalletController::class, 'apiBalance'])->name('balance');
     });
 

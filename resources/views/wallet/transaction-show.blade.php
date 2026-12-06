@@ -140,6 +140,8 @@
                 </dl>
             </div>
 
+            @include('wallet.partials.cancel-deposit-form', ['deposit' => $transaction])
+
             <a href="{{ route('wallet.index') }}" class="member-pay-result__btn">
                 {{ $screen['button'] }}
             </a>

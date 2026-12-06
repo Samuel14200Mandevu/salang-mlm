@@ -12,9 +12,16 @@
      @endif
 >
     @if(!empty($autoRefreshPending))
-        <div class="rounded-xl border border-amber-200 bg-amber-50 dark:bg-amber-950/30 dark:border-amber-800 px-3 py-2 text-sm text-amber-800 dark:text-amber-200">
-            {{ (int) ($pendingDepositCount ?? 0) }} dépôt(s) en attente de confirmation réseau.
-            Cette page se rafraîchit automatiquement toutes les 10&nbsp;secondes.
+        <div class="rounded-xl border border-amber-200 bg-amber-50 dark:bg-amber-950/30 dark:border-amber-800 px-3 py-2 text-sm text-amber-800 dark:text-amber-200 space-y-2">
+            <p>
+                {{ (int) ($pendingDepositCount ?? 0) }} dépôt(s) en attente de confirmation réseau.
+                Cette page se rafraîchit automatiquement toutes les 10&nbsp;secondes.
+            </p>
+            <p class="text-xs opacity-90">
+                Si le paiement a échoué ou a été abandonné, vous pouvez
+                <a href="{{ route('wallet.deposit') }}" class="underline font-medium">annuler les dépôts en attente</a>
+                depuis l’historique des dépôts.
+            </p>
         </div>
     @endif
 

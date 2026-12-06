@@ -19,7 +19,7 @@
     @if($count > 0)
         <ul class="member-fintech-feed__list">
             @foreach($deposits as $deposit)
-                <li>
+                <li class="space-y-1.5">
                     <a href="{{ route('wallet.transactions.show', $deposit->id) }}" class="member-fintech-tx">
                         <span class="member-fintech-tx__icon member-deposit-tx__icon">D</span>
                         <div class="member-fintech-tx__body">
@@ -33,6 +33,7 @@
                             +${{ number_format($deposit->amount, 2) }}
                         </span>
                     </a>
+                    @include('wallet.partials.cancel-deposit-form', ['deposit' => $deposit, 'compact' => true])
                 </li>
             @endforeach
         </ul>

@@ -417,6 +417,62 @@ class WalletController extends Controller
         }
     }
 
+    /**
+     * Annule un dépôt encore pending (ex. essai OPTGateway non abouti).
+     * N'altère jamais le solde wallet.
+     */
+    public function cancelDeposit(Request $request, Transaction $transaction)
+    {
+        $user = Auth::user();
+
+        $result = DB::transaction(function () use ($user, $transaction) {
+            $locked = Transaction::query()
+                ->whereKey($transaction->id)
+                ->lockForUpdate()
+                ->first();
+
+            if (! $locked || (int) $locked->user_id !== (int) $user->id) {
+                return ['ok' => false, 'message' => 'Dépôt introuvable.', 'status' => 404];
+            }
+
+            if ($locked->type !== 'deposit') {
+                return ['ok' => false, 'message' => 'Seuls les dépôts peuvent être annulés ici.', 'status' => 422];
+            }
+
+            if ($locked->status !== 'pending') {
+                return [
+                    'ok' => false,
+                    'message' => 'Ce dépôt n’est plus en attente (déjà '.$locked->status.').',
+                    'status' => 422,
+                ];
+            }
+
+            $meta = is_array($locked->metadata) ? $locked->metadata : [];
+            $meta['cancelled_by'] = 'member';
+            $meta['cancelled_at'] = now()->toIso8601String();
+
+            $locked->status = 'cancelled';
+            $locked->metadata = $meta;
+            $locked->save();
+
+            Log::info('Wallet deposit cancelled by member', [
+                'user_id' => $user->id,
+                'transaction_id' => $locked->id,
+                'reference' => $locked->reference,
+            ]);
+
+            return ['ok' => true, 'message' => 'Dépôt annulé.', 'status' => 200];
+        });
+
+        if (! ($result['ok'] ?? false)) {
+            return back()->with('error', $result['message'] ?? 'Annulation impossible.');
+        }
+
+        return redirect()
+            ->route('wallet.index')
+            ->with('success', 'Dépôt annulé. Il n’attend plus de confirmation réseau.');
+    }
+
     public function showTransaction(int $id)
     {
         $user = Auth::user();
