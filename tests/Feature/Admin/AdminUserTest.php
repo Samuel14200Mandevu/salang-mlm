@@ -80,6 +80,42 @@ class AdminUserTest extends TestCase
         $response->assertDontSee('CLTTEST01');
     }
 
+    public function test_admin_can_filter_members_without_sponsor(): void
+    {
+        $this->createRanks();
+
+        $sponsor = User::factory()->create([
+            'name' => 'Avec Parrain Sponsor',
+            'email' => 'avec-parrain-sponsor@test.com',
+            'is_active' => true,
+            'parrain_id' => null,
+        ]);
+
+        $withSponsor = User::factory()->create([
+            'name' => 'Membre Avec Parrain',
+            'email' => 'avec-parrain@test.com',
+            'is_active' => true,
+            'parrain_id' => $sponsor->id,
+        ]);
+
+        $withoutSponsor = User::factory()->create([
+            'name' => 'Membre Sans Parrain',
+            'email' => 'sans-parrain@test.com',
+            'is_active' => true,
+            'parrain_id' => null,
+        ]);
+
+        $response = $this->actingAs($this->admin)->get('/admin/users?filter=no_sponsor');
+
+        $response->assertStatus(200);
+        $response->assertSee('Sans parrain');
+        $response->assertSee('Membre Sans Parrain');
+        $response->assertSee('Avec Parrain Sponsor');
+        $response->assertDontSee('Membre Avec Parrain');
+        $this->assertSame($withoutSponsor->id, $withoutSponsor->fresh()->id);
+        $this->assertNotNull($withSponsor->fresh()->parrain_id);
+    }
+
     public function test_admin_can_view_user_details(): void
     {
         $this->createRanks();

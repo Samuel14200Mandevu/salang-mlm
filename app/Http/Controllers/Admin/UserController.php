@@ -64,11 +64,14 @@ class UserController extends Controller
             });
         }
 
-        // Filtre unifié (bouton Filtrer) : actifs / inactifs
+        // Filtre unifié (bouton Filtrer) : actifs / inactifs / sans parrain
         if ($request->filled('filter')) {
             match ($request->filter) {
                 'active' => $query->where('is_active', true),
                 'inactive' => $query->where('is_active', false),
+                'no_sponsor' => $query->where(function ($q) {
+                    $q->whereNull('parrain_id')->orWhere('parrain_id', 0);
+                }),
                 default => null,
             };
         } else {
@@ -110,6 +113,11 @@ class UserController extends Controller
             'total' => $membersBase()->count(),
             'active' => $membersBase()->where('is_active', true)->count(),
             'inactive' => $membersBase()->where('is_active', false)->count(),
+            'no_sponsor' => $membersBase()
+                ->where(function ($q) {
+                    $q->whereNull('parrain_id')->orWhere('parrain_id', 0);
+                })
+                ->count(),
             'admins' => $countByRoleNames(['admin']),
             'cashiers' => $countByRoleNames(['cashier']),
             'with_package' => $membersBase()->whereNotNull('package_id')->count(),

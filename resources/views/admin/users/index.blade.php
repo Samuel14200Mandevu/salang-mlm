@@ -56,6 +56,7 @@
     $filterLabels = [
         'active' => 'Actifs',
         'inactive' => 'Inactifs',
+        'no_sponsor' => 'Sans parrain',
     ];
     $filterButtonLabel = $filterLabels[$currentFilter] ?? 'Filtrer';
     $filterQueryBase = array_filter([
@@ -115,6 +116,11 @@
                            class="{{ $currentFilter === 'inactive' ? 'is-active' : '' }}">
                             <span>Inactifs</span>
                             <span class="filter-count">{{ $stats['inactive'] ?? 0 }}</span>
+                        </a>
+                        <a href="{{ route('admin.users', array_merge($filterQueryBase, ['filter' => 'no_sponsor'])) }}"
+                           class="{{ $currentFilter === 'no_sponsor' ? 'is-active' : '' }}">
+                            <span>Sans parrain</span>
+                            <span class="filter-count">{{ $stats['no_sponsor'] ?? 0 }}</span>
                         </a>
                     </div>
                 </div>
@@ -199,6 +205,11 @@
                        class="{{ $currentFilter === 'inactive' ? 'is-active' : '' }}">
                         <span>Inactifs</span>
                         <span class="filter-count">{{ $stats['inactive'] ?? 0 }}</span>
+                    </a>
+                    <a href="{{ route('admin.users', array_merge($filterQueryBase, ['filter' => 'no_sponsor'])) }}"
+                       class="{{ $currentFilter === 'no_sponsor' ? 'is-active' : '' }}">
+                        <span>Sans parrain</span>
+                        <span class="filter-count">{{ $stats['no_sponsor'] ?? 0 }}</span>
                     </a>
                 </div>
             </div>
