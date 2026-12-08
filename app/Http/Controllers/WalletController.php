@@ -272,7 +272,7 @@ class WalletController extends Controller
 
     public function storeDeposit(Request $request)
     {
-        $channelKeys = OptGatewayChannels::keys();
+        $channelKeys = OptGatewayChannels::selectableKeys();
         $rules = [
             'amount' => 'required|numeric|min:1|max:10000',
             'payment_method' => 'required|in:crypto,mobile_money,bank,card',
@@ -280,7 +280,7 @@ class WalletController extends Controller
 
         if ($request->payment_method === 'mobile_money') {
             $rules['provider'] = ['required', Rule::in($channelKeys)];
-            $provider = OptGatewayChannels::normalize((string) $request->input('provider', 'mobile_money'));
+            $provider = OptGatewayChannels::normalize((string) $request->input('provider', 'mpesa'));
             if (OptGatewayChannels::requiresPhone($provider)) {
                 $rules['phone_number'] = 'required|string|min:9|max:15';
             } else {
@@ -295,7 +295,7 @@ class WalletController extends Controller
         $paymentMethod = $request->payment_method;
 
         if ($paymentMethod === 'mobile_money') {
-            $provider = OptGatewayChannels::normalize((string) $request->input('provider', 'mobile_money'));
+            $provider = OptGatewayChannels::normalize((string) $request->input('provider', 'mpesa'));
 
             $result = $this->paymentService->processMobileMoneyPayment(
                 $user->id,

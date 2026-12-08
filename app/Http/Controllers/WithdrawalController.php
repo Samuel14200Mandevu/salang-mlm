@@ -86,10 +86,7 @@ class WithdrawalController extends Controller
         $user = Auth::user();
         $wallet = $user->wallet;
 
-        $payoutChannelKeys = collect(OptGatewayChannels::all())
-            ->filter(fn (array $ch) => ! empty($ch['requires_phone']))
-            ->keys()
-            ->all();
+        $payoutChannelKeys = OptGatewayChannels::payoutOperatorKeys();
 
         $rules = [
             'amount' => 'required|numeric|min:2|max:10000',

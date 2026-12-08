@@ -25,6 +25,39 @@ final class OptGatewayChannels
         return array_keys(self::all());
     }
 
+    /**
+     * Canaux exposés à l’UI (sans le générique « Tous opérateurs »).
+     *
+     * @return list<string>
+     */
+    public static function selectableKeys(): array
+    {
+        return array_values(array_filter(
+            self::keys(),
+            static fn (string $key): bool => $key !== 'mobile_money'
+        ));
+    }
+
+    /**
+     * Opérateurs Mobile Money à téléphone (hors générique).
+     *
+     * @return list<string>
+     */
+    public static function payoutOperatorKeys(): array
+    {
+        $keys = [];
+        foreach (self::all() as $key => $channel) {
+            if ($key === 'mobile_money') {
+                continue;
+            }
+            if (! empty($channel['requires_phone'])) {
+                $keys[] = $key;
+            }
+        }
+
+        return $keys;
+    }
+
     public static function exists(string $channel): bool
     {
         return array_key_exists(strtolower($channel), self::all());

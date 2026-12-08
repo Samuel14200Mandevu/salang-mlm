@@ -158,7 +158,7 @@
                 @include('partials.optgateway-channel-picker', [
                     'formId' => $formId,
                     'optChannels' => $optChannels,
-                    'channelKeys' => ['illicocash', 'mpesa', 'orange', 'airtel', 'afrimoney', 'mobile_money', 'card', 'pepele'],
+                    'channelKeys' => ['illicocash', 'mpesa', 'orange', 'airtel', 'afrimoney', 'card', 'pepele'],
                     'selected' => old('provider'),
                     'minFloor' => 1,
                 ])

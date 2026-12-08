@@ -3,8 +3,9 @@
     $isFintech = ($variant ?? 'classic') === 'fintech';
     $maxBalance = (float) ($balance ?? 0);
     $optChannels = \App\Support\OptGatewayChannels::all();
-    $payoutChannels = collect($optChannels)->filter(fn ($ch) => ! empty($ch['requires_phone']));
-    $phoneRequiredProviders = $payoutChannels->keys()->implode(',');
+    $payoutChannelKeys = \App\Support\OptGatewayChannels::payoutOperatorKeys();
+    $payoutChannels = collect($optChannels)->only($payoutChannelKeys);
+    $phoneRequiredProviders = implode(',', $payoutChannelKeys);
 @endphp
 <form
     id="{{ $formId }}"
@@ -170,7 +171,7 @@
                 @include('partials.optgateway-channel-picker', [
                     'formId' => $formId,
                     'optChannels' => $optChannels,
-                    'channelKeys' => $payoutChannels->keys()->all(),
+                    'channelKeys' => $payoutChannelKeys,
                     'selected' => old('provider'),
                     'minFloor' => 2,
                 ])
