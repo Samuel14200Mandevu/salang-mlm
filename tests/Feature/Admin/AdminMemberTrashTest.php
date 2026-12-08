@@ -209,6 +209,51 @@ class AdminMemberTrashTest extends TestCase
         ]);
     }
 
+    public function test_wallet_history_shows_trash_for_orphan_pending_withdrawal(): void
+    {
+        $this->wallet->update([
+            'balance' => 50,
+            'pending_balance' => 2,
+        ]);
+
+        $orphanTx = Transaction::create([
+            'user_id' => $this->member->id,
+            'wallet_id' => $this->wallet->id,
+            'type' => 'withdrawal',
+            'amount' => -2,
+            'fee' => 0,
+            'net_amount' => -2,
+            'balance_before' => 52,
+            'balance_after' => 50,
+            'status' => 'pending',
+            'provider' => 'optgateway',
+            'description' => 'Demande retrait Mobile Money OPTGateway (M-Pesa)',
+            'metadata' => [
+                'provider' => 'mpesa',
+                'withdrawal_id' => 999999,
+            ],
+        ]);
+
+        $this->assertNull($orphanTx->relatedWithdrawal());
+        $this->assertTrue($orphanTx->canBeDismissedByMember());
+
+        $this->actingAs($this->member)
+            ->post(route('wallet.withdrawals.cancel', $orphanTx))
+            ->assertRedirect(route('wallet.index'));
+
+        $orphanTx->refresh();
+        $this->wallet->refresh();
+        $this->assertSame('cancelled', $orphanTx->status);
+        $this->assertEquals(52.0, (float) $this->wallet->balance);
+        $this->assertEquals(0.0, (float) $this->wallet->pending_balance);
+        $this->assertDatabaseHas('member_trash_items', [
+            'user_id' => $this->member->id,
+            'item_type' => 'withdrawal',
+            'action' => 'cancelled',
+            'source_id' => $orphanTx->id,
+        ]);
+    }
+
     public function test_admin_can_purge_trash_item(): void
     {
         $item = MemberTrashItem::create([

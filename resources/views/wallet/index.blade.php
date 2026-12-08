@@ -140,6 +140,11 @@
                                                 'withdrawal' => $relatedWithdrawal,
                                                 'iconOnly' => true,
                                             ])
+                                        @else
+                                            @include('wallet.partials.cancel-withdrawal-tx-form', [
+                                                'transaction' => $transaction,
+                                                'iconOnly' => true,
+                                            ])
                                         @endif
                                     @endif
                                 </td>

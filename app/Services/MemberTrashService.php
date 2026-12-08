@@ -76,6 +76,40 @@ class MemberTrashService
     }
 
     /**
+     * Retrait ledger portefeuille sans ligne Withdrawal liée (orphelin).
+     *
+     * @param  array{
+     *     action: string,
+     *     status_before?: string|null,
+     *     status_after?: string|null,
+     *     summary?: string|null,
+     *     metadata?: array<string, mixed>
+     * }  $context
+     */
+    public function recordWithdrawalLedgerDismiss(User $member, Transaction $transaction, array $context): MemberTrashItem
+    {
+        $meta = is_array($transaction->metadata) ? $transaction->metadata : [];
+
+        return $this->store(
+            member: $member,
+            source: $transaction,
+            itemType: 'withdrawal',
+            action: (string) $context['action'],
+            amount: abs((float) $transaction->amount),
+            reference: $transaction->reference
+                ?: ('#TX-'.str_pad((string) $transaction->id, 6, '0', STR_PAD_LEFT)),
+            method: $transaction->provider ?: data_get($meta, 'provider'),
+            provider: data_get($meta, 'provider') ?: $transaction->provider,
+            statusBefore: $context['status_before'] ?? null,
+            statusAfter: $context['status_after'] ?? $transaction->status,
+            title: 'Retrait ledger #'.$transaction->id,
+            summary: $context['summary'] ?? $transaction->description,
+            snapshot: $transaction->toArray(),
+            metadata: array_merge($meta, $context['metadata'] ?? []),
+        );
+    }
+
+    /**
      * @param  array<string, mixed>  $snapshot
      * @param  array<string, mixed>  $metadata
      */

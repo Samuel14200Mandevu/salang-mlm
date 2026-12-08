@@ -500,6 +500,137 @@ class WalletController extends Controller
             ->with('success', $result['message'] ?? 'Dépôt mis à jour.');
     }
 
+    /**
+     * Annuler / masquer un retrait affiché dans l’historique portefeuille
+     * quand la ligne Withdrawal liée est absente ou introuvable.
+     */
+    public function cancelWithdrawalTransaction(Request $request, Transaction $transaction)
+    {
+        $user = Auth::user();
+
+        $result = DB::transaction(function () use ($user, $transaction) {
+            $locked = Transaction::query()
+                ->whereKey($transaction->id)
+                ->lockForUpdate()
+                ->first();
+
+            if (! $locked || (int) $locked->user_id !== (int) $user->id) {
+                return ['ok' => false, 'message' => 'Opération introuvable.', 'status' => 404];
+            }
+
+            if ($locked->type !== 'withdrawal') {
+                return ['ok' => false, 'message' => 'Seuls les retraits peuvent être gérés ici.', 'status' => 422];
+            }
+
+            if ($locked->isHiddenByMember()) {
+                return ['ok' => false, 'message' => 'Cette opération est déjà retirée de l’historique.', 'status' => 422];
+            }
+
+            // Si le retrait métier existe, déléguer au flux dédié.
+            $related = $locked->relatedWithdrawal();
+            if ($related) {
+                return [
+                    'ok' => false,
+                    'delegate_withdrawal_id' => $related->id,
+                    'status' => 302,
+                ];
+            }
+
+            if (! in_array($locked->status, ['pending', 'failed', 'cancelled', 'completed'], true)) {
+                return [
+                    'ok' => false,
+                    'message' => 'Ce retrait ne peut pas être retiré (statut '.$locked->status.').',
+                    'status' => 422,
+                ];
+            }
+
+            $meta = is_array($locked->metadata) ? $locked->metadata : [];
+            $statusBefore = $locked->status;
+            $amount = abs((float) $locked->amount);
+
+            if ($locked->status === 'pending') {
+                $wallet = Wallet::query()
+                    ->where('user_id', $user->id)
+                    ->when($locked->wallet_id, fn ($q) => $q->whereKey($locked->wallet_id))
+                    ->lockForUpdate()
+                    ->first();
+
+                if (! $wallet) {
+                    return ['ok' => false, 'message' => 'Portefeuille introuvable.', 'status' => 404];
+                }
+
+                $balanceBefore = (float) $wallet->balance;
+                $wallet->balance = $balanceBefore + $amount;
+                $wallet->pending_balance = max(0, (float) $wallet->pending_balance - $amount);
+                $wallet->save();
+
+                $meta['cancelled_by'] = 'member';
+                $meta['cancelled_at'] = now()->toIso8601String();
+                $meta['orphan_ledger_cancel'] = true;
+                $locked->status = 'cancelled';
+                $locked->description = trim(($locked->description ? $locked->description.' | ' : '').'Annulé par le membre');
+                $action = 'cancelled';
+                $message = 'Retrait annulé. Le montant a été remis sur votre solde.';
+
+                Transaction::create([
+                    'user_id' => $user->id,
+                    'wallet_id' => $wallet->id,
+                    'type' => 'refund',
+                    'amount' => $amount,
+                    'fee' => 0,
+                    'net_amount' => $amount,
+                    'balance_before' => $balanceBefore,
+                    'balance_after' => (float) $wallet->balance,
+                    'status' => 'completed',
+                    'description' => 'Recréditation retrait annulé (historique)',
+                    'metadata' => [
+                        'cancelled_by' => 'member',
+                        'source_transaction_id' => $locked->id,
+                        'withdrawal_id' => data_get($meta, 'withdrawal_id'),
+                    ],
+                    'completed_at' => now(),
+                ]);
+            } else {
+                $meta['hidden_by_member'] = true;
+                $meta['hidden_by_member_at'] = now()->toIso8601String();
+                $action = 'hidden';
+                $message = 'Retrait retiré de votre historique.';
+            }
+
+            $locked->metadata = $meta;
+            $locked->save();
+
+            app(\App\Services\MemberTrashService::class)->recordWithdrawalLedgerDismiss($user, $locked, [
+                'action' => $action,
+                'status_before' => $statusBefore,
+                'status_after' => $locked->status,
+                'summary' => $message,
+                'metadata' => ['ledger_withdrawal' => true],
+            ]);
+
+            Log::info('Wallet withdrawal ledger dismissed by member', [
+                'user_id' => $user->id,
+                'transaction_id' => $locked->id,
+                'status' => $locked->status,
+                'trash_action' => $action,
+            ]);
+
+            return ['ok' => true, 'message' => $message, 'status' => 200];
+        });
+
+        if (! empty($result['delegate_withdrawal_id'])) {
+            return app(WithdrawalController::class)->cancel((int) $result['delegate_withdrawal_id']);
+        }
+
+        if (! ($result['ok'] ?? false)) {
+            return back()->with('error', $result['message'] ?? 'Action impossible.');
+        }
+
+        return redirect()
+            ->route('wallet.index')
+            ->with('success', $result['message'] ?? 'Retrait mis à jour.');
+    }
+
     public function showTransaction(int $id)
     {
         $user = Auth::user();
@@ -511,17 +642,7 @@ class WalletController extends Controller
 
         // Retrait : renvoyer vers l’écran dédié si on retrouve la demande liée
         if ($transaction->type === 'withdrawal') {
-            $amount = abs((float) $transaction->amount);
-            $relatedWithdrawal = Withdrawal::query()
-                ->where('user_id', $user->id)
-                ->where('amount', $amount)
-                ->whereBetween('created_at', [
-                    $transaction->created_at->copy()->subMinutes(5),
-                    $transaction->created_at->copy()->addMinutes(5),
-                ])
-                ->orderByDesc('id')
-                ->first();
-
+            $relatedWithdrawal = $transaction->relatedWithdrawal();
             if ($relatedWithdrawal) {
                 return redirect()->route('withdrawal.show', $relatedWithdrawal->id);
             }

@@ -97,9 +97,20 @@ class Transaction extends Model
 
     public function canBeDismissedByMember(): bool
     {
-        return $this->type === 'deposit'
-            && in_array($this->status, ['pending', 'failed', 'cancelled', 'completed'], true)
-            && ! $this->isHiddenByMember();
+        if ($this->isHiddenByMember()) {
+            return false;
+        }
+
+        if ($this->type === 'deposit') {
+            return in_array($this->status, ['pending', 'failed', 'cancelled', 'completed'], true);
+        }
+
+        // Retraits ledger (y compris orphelins sans ligne Withdrawal liée).
+        if ($this->type === 'withdrawal') {
+            return in_array($this->status, ['pending', 'failed', 'cancelled', 'completed'], true);
+        }
+
+        return false;
     }
 
     /**
@@ -111,12 +122,21 @@ class Transaction extends Model
             return null;
         }
 
-        $withdrawalId = data_get($this->metadata, 'withdrawal_id');
+        $meta = is_array($this->metadata) ? $this->metadata : [];
+        if (is_string($this->metadata)) {
+            $decoded = json_decode($this->metadata, true);
+            $meta = is_array($decoded) ? $decoded : [];
+        }
+
+        $withdrawalId = data_get($meta, 'withdrawal_id');
         if (filled($withdrawalId)) {
-            return Withdrawal::query()
+            $found = Withdrawal::query()
                 ->where('user_id', $this->user_id)
-                ->whereKey($withdrawalId)
+                ->where('id', (int) $withdrawalId)
                 ->first();
+            if ($found) {
+                return $found;
+            }
         }
 
         if (! $this->created_at) {
@@ -127,11 +147,11 @@ class Transaction extends Model
 
         return Withdrawal::query()
             ->where('user_id', $this->user_id)
-            ->where('amount', $amount)
             ->whereBetween('created_at', [
-                $this->created_at->copy()->subMinutes(10),
-                $this->created_at->copy()->addMinutes(10),
+                $this->created_at->copy()->subMinutes(30),
+                $this->created_at->copy()->addMinutes(30),
             ])
+            ->whereRaw('ABS(amount - ?) < 0.009', [$amount])
             ->orderByDesc('id')
             ->first();
     }
