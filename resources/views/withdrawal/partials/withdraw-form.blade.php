@@ -126,82 +126,109 @@
         </div>
     </div>
 
-    <div class="member-withdraw-form__section">
-        <div class="member-withdraw-form__section-head">
+    @php
+        $destForceOpen = $errors->has('provider')
+            || $errors->has('phone')
+            || $errors->has('address')
+            || $errors->has('bank_details')
+            || in_array(old('method'), ['mobile_money', 'crypto', 'bank'], true);
+    @endphp
+    <div
+        class="member-withdraw-form__section member-withdraw-form__section--collapsible {{ $destForceOpen ? 'is-open' : '' }}"
+        data-withdraw-collapsible
+        data-withdraw-collapsible-auto="mobile_money,crypto,bank"
+    >
+        <button
+            type="button"
+            class="member-withdraw-form__section-head member-withdraw-form__section-toggle"
+            data-withdraw-collapsible-toggle
+            aria-expanded="{{ $destForceOpen ? 'true' : 'false' }}"
+            aria-controls="{{ $formId }}_dest_body"
+        >
             <span class="member-withdraw-form__step">3</span>
             <h3 class="member-withdraw-form__section-title">Destination</h3>
-        </div>
+            <svg class="member-withdraw-form__chev" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2" aria-hidden="true">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7"/>
+            </svg>
+        </button>
 
-        <div class="member-withdraw-dest" data-withdraw-fields="guichet">
-            <p class="member-withdraw-field__hint" style="margin:0;">
-                Après confirmation, présentez-vous au guichet. Le caissier imprime le reçu thermique et vous donne les espèces.
-                Paiement partiel possible (ex. solde 250&nbsp;$ → retirer 100&nbsp;$ → reste 150&nbsp;$).
-            </p>
-        </div>
-
-        <div class="member-withdraw-dest hidden" data-withdraw-fields="mobile_money" hidden>
-            <p class="member-withdraw-field__label">Canal OPTGateway</p>
-            @include('partials.optgateway-channel-picker', [
-                'formId' => $formId,
-                'optChannels' => $optChannels,
-                'channelKeys' => $payoutChannels->keys()->all(),
-                'selected' => old('provider', 'mpesa'),
-                'minFloor' => 2,
-            ])
-            @error('provider')
-                <p class="member-withdraw-form__error">{{ $message }}</p>
-            @enderror
-
-            <div data-optgateway-phone-wrap>
-                <label class="member-withdraw-field__label mt-3" for="{{ $formId }}_phone">Numéro Mobile Money</label>
-                <input
-                    type="tel"
-                    name="phone"
-                    id="{{ $formId }}_phone"
-                    class="member-withdraw-field__input @error('phone') input-error @enderror"
-                    placeholder="2438XXXXXXXX"
-                    autocomplete="tel"
-                    inputmode="tel"
-                    data-deposit-phone
-                    value="{{ old('phone') }}"
-                >
-                @error('phone')
-                    <p class="member-withdraw-form__error">{{ $message }}</p>
-                @enderror
-                <p class="member-withdraw-amount__avail mt-1">
-                    Format RDC : 243XXXXXXXXX (12 chiffres). Le solde est réservé jusqu’à validation / annulation.
+        <div
+            id="{{ $formId }}_dest_body"
+            class="member-withdraw-form__section-body"
+            data-withdraw-collapsible-body
+            @if (! $destForceOpen) hidden @endif
+        >
+            <div class="member-withdraw-dest" data-withdraw-fields="guichet">
+                <p class="member-withdraw-field__hint" style="margin:0;">
+                    Après confirmation, présentez-vous au guichet. Le caissier imprime le reçu thermique et vous donne les espèces.
+                    Paiement partiel possible (ex. solde 250&nbsp;$ → retirer 100&nbsp;$ → reste 150&nbsp;$).
                 </p>
             </div>
-        </div>
 
-        <div class="member-withdraw-dest hidden" data-withdraw-fields="crypto" hidden>
-            <label class="member-withdraw-field__label" for="{{ $formId }}_address">Adresse du portefeuille</label>
-            <input
-                type="text"
-                name="address"
-                id="{{ $formId }}_address"
-                class="member-withdraw-field__input @error('address') input-error @enderror"
-                placeholder="Adresse USDT (TRC20), BTC ou ETH"
-                autocomplete="off"
-            >
-            @error('address')
-                <p class="member-withdraw-form__error">{{ $message }}</p>
-            @enderror
-            <p class="member-withdraw-field__hint">Vérifiez le réseau avant envoi — erreur = perte des fonds.</p>
-        </div>
+            <div class="member-withdraw-dest hidden" data-withdraw-fields="mobile_money" hidden>
+                <p class="member-withdraw-field__label">Canal OPTGateway</p>
+                @include('partials.optgateway-channel-picker', [
+                    'formId' => $formId,
+                    'optChannels' => $optChannels,
+                    'channelKeys' => $payoutChannels->keys()->all(),
+                    'selected' => old('provider', 'mpesa'),
+                    'minFloor' => 2,
+                ])
+                @error('provider')
+                    <p class="member-withdraw-form__error">{{ $message }}</p>
+                @enderror
 
-        <div class="member-withdraw-dest hidden" data-withdraw-fields="bank" hidden>
-            <label class="member-withdraw-field__label" for="{{ $formId }}_bank">Coordonnées bancaires</label>
-            <textarea
-                name="bank_details"
-                id="{{ $formId }}_bank"
-                rows="3"
-                class="member-withdraw-field__input member-withdraw-field__textarea @error('bank_details') input-error @enderror"
-                placeholder="Banque, titulaire, IBAN/RIB, SWIFT…"
-            ></textarea>
-            @error('bank_details')
-                <p class="member-withdraw-form__error">{{ $message }}</p>
-            @enderror
+                <div data-optgateway-phone-wrap>
+                    <label class="member-withdraw-field__label mt-3" for="{{ $formId }}_phone">Numéro Mobile Money</label>
+                    <input
+                        type="tel"
+                        name="phone"
+                        id="{{ $formId }}_phone"
+                        class="member-withdraw-field__input @error('phone') input-error @enderror"
+                        placeholder="2438XXXXXXXX"
+                        autocomplete="tel"
+                        inputmode="tel"
+                        data-deposit-phone
+                        value="{{ old('phone') }}"
+                    >
+                    @error('phone')
+                        <p class="member-withdraw-form__error">{{ $message }}</p>
+                    @enderror
+                    <p class="member-withdraw-amount__avail mt-1">
+                        Format RDC : 243XXXXXXXXX (12 chiffres). Le solde est réservé jusqu’à validation / annulation.
+                    </p>
+                </div>
+            </div>
+
+            <div class="member-withdraw-dest hidden" data-withdraw-fields="crypto" hidden>
+                <label class="member-withdraw-field__label" for="{{ $formId }}_address">Adresse du portefeuille</label>
+                <input
+                    type="text"
+                    name="address"
+                    id="{{ $formId }}_address"
+                    class="member-withdraw-field__input @error('address') input-error @enderror"
+                    placeholder="Adresse USDT (TRC20), BTC ou ETH"
+                    autocomplete="off"
+                >
+                @error('address')
+                    <p class="member-withdraw-form__error">{{ $message }}</p>
+                @enderror
+                <p class="member-withdraw-field__hint">Vérifiez le réseau avant envoi — erreur = perte des fonds.</p>
+            </div>
+
+            <div class="member-withdraw-dest hidden" data-withdraw-fields="bank" hidden>
+                <label class="member-withdraw-field__label" for="{{ $formId }}_bank">Coordonnées bancaires</label>
+                <textarea
+                    name="bank_details"
+                    id="{{ $formId }}_bank"
+                    rows="3"
+                    class="member-withdraw-field__input member-withdraw-field__textarea @error('bank_details') input-error @enderror"
+                    placeholder="Banque, titulaire, IBAN/RIB, SWIFT…"
+                ></textarea>
+                @error('bank_details')
+                    <p class="member-withdraw-form__error">{{ $message }}</p>
+                @enderror
+            </div>
         </div>
     </div>
 

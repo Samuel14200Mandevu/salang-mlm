@@ -160,6 +160,33 @@ function initWithdrawForm(form) {
         syncOptGatewayPhoneUi();
     }
 
+    function setCollapsibleOpen(section, open) {
+        if (!section) {
+            return;
+        }
+        const toggle = section.querySelector('[data-withdraw-collapsible-toggle]');
+        const body = section.querySelector('[data-withdraw-collapsible-body]');
+        section.classList.toggle('is-open', open);
+        if (toggle) {
+            toggle.setAttribute('aria-expanded', open ? 'true' : 'false');
+        }
+        if (body) {
+            body.hidden = !open;
+        }
+    }
+
+    function syncCollapsibleForMethod(method) {
+        form.querySelectorAll('[data-withdraw-collapsible]').forEach(function (section) {
+            const auto = (section.dataset.withdrawCollapsibleAuto || '')
+                .split(',')
+                .map(function (v) { return v.trim(); })
+                .filter(Boolean);
+            if (auto.indexOf(method) !== -1) {
+                setCollapsibleOpen(section, true);
+            }
+        });
+    }
+
     function selectMethod(method, button) {
         if (button && (button.disabled || button.getAttribute('aria-disabled') === 'true')) {
             return;
@@ -172,6 +199,7 @@ function initWithdrawForm(form) {
         });
         syncFeeRateFromMethod(button);
         syncFieldRequirements();
+        syncCollapsibleForMethod(method);
         updateSummary();
     }
 
@@ -265,6 +293,16 @@ function initWithdrawForm(form) {
     form.querySelectorAll('[data-optgateway-channel]').forEach(function (btn) {
         btn.addEventListener('click', function () {
             selectOptGatewayChannel(btn.dataset.optgatewayChannel, btn);
+        });
+    });
+
+    form.querySelectorAll('[data-withdraw-collapsible]').forEach(function (section) {
+        const toggle = section.querySelector('[data-withdraw-collapsible-toggle]');
+        if (!toggle) {
+            return;
+        }
+        toggle.addEventListener('click', function () {
+            setCollapsibleOpen(section, !section.classList.contains('is-open'));
         });
     });
 

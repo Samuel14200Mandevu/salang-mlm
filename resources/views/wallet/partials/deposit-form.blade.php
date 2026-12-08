@@ -112,62 +112,90 @@
         </div>
     </div>
 
-    <div class="member-withdraw-form__section">
-        <div class="member-withdraw-form__section-head">
+    @php
+        $infoForceOpen = $errors->has('provider')
+            || $errors->has('phone_number')
+            || $errors->has('bank_details')
+            || old('payment_method') === 'mobile_money'
+            || old('payment_method') === 'bank';
+    @endphp
+    <div
+        class="member-withdraw-form__section member-withdraw-form__section--collapsible {{ $infoForceOpen ? 'is-open' : '' }}"
+        data-withdraw-collapsible
+        data-withdraw-collapsible-auto="mobile_money,bank"
+    >
+        <button
+            type="button"
+            class="member-withdraw-form__section-head member-withdraw-form__section-toggle"
+            data-withdraw-collapsible-toggle
+            aria-expanded="{{ $infoForceOpen ? 'true' : 'false' }}"
+            aria-controls="{{ $formId }}_info_body"
+        >
             <span class="member-withdraw-form__step">3</span>
-            <h3 class="member-withdraw-form__section-title">Informations (optionnel)</h3>
-        </div>
+            <h3 class="member-withdraw-form__section-title">Informations</h3>
+            <span class="member-withdraw-form__section-hint">optionnel</span>
+            <svg class="member-withdraw-form__chev" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2" aria-hidden="true">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7"/>
+            </svg>
+        </button>
 
-        <div class="member-withdraw-dest" data-withdraw-fields="crypto">
-            <p class="member-withdraw-amount__avail">
-                Vous serez redirigé vers le checkout Binance Pay (USDT). Le solde est crédité après confirmation webhook.
-            </p>
-            <label class="member-withdraw-field__label" for="{{ $formId }}_crypto">Note (optionnel)</label>
-            <input type="text" name="crypto_address" id="{{ $formId }}_crypto" class="member-withdraw-field__input" placeholder="Référence personnelle" autocomplete="off">
-        </div>
+        <div
+            id="{{ $formId }}_info_body"
+            class="member-withdraw-form__section-body"
+            data-withdraw-collapsible-body
+            @if (! $infoForceOpen) hidden @endif
+        >
+            <div class="member-withdraw-dest" data-withdraw-fields="crypto">
+                <p class="member-withdraw-amount__avail">
+                    Vous serez redirigé vers le checkout Binance Pay (USDT). Le solde est crédité après confirmation webhook.
+                </p>
+                <label class="member-withdraw-field__label" for="{{ $formId }}_crypto">Note (optionnel)</label>
+                <input type="text" name="crypto_address" id="{{ $formId }}_crypto" class="member-withdraw-field__input" placeholder="Référence personnelle" autocomplete="off">
+            </div>
 
-        <div class="member-withdraw-dest hidden" data-withdraw-fields="mobile_money" hidden>
-            <p class="member-withdraw-field__label">Moyen de paiement OPTGateway</p>
-            @include('partials.optgateway-channel-picker', [
-                'formId' => $formId,
-                'optChannels' => $optChannels,
-                'channelKeys' => ['illicocash', 'mpesa', 'orange', 'airtel', 'afrimoney', 'mobile_money', 'card', 'pepele'],
-                'selected' => old('provider', 'mpesa'),
-                'minFloor' => 1,
-            ])
-            @error('provider')
-                <p class="member-withdraw-form__error">{{ $message }}</p>
-            @enderror
-
-            <div data-optgateway-phone-wrap>
-                <label class="member-withdraw-field__label mt-3" for="{{ $formId }}_phone">Numéro Mobile Money</label>
-                <input
-                    type="tel"
-                    name="phone_number"
-                    id="{{ $formId }}_phone"
-                    class="member-withdraw-field__input @error('phone_number') input-error @enderror"
-                    placeholder="2438XXXXXXXX"
-                    autocomplete="tel"
-                    inputmode="tel"
-                    data-deposit-phone
-                    value="{{ old('phone_number') }}"
-                >
-                @error('phone_number')
+            <div class="member-withdraw-dest hidden" data-withdraw-fields="mobile_money" hidden>
+                <p class="member-withdraw-field__label">Moyen de paiement OPTGateway</p>
+                @include('partials.optgateway-channel-picker', [
+                    'formId' => $formId,
+                    'optChannels' => $optChannels,
+                    'channelKeys' => ['illicocash', 'mpesa', 'orange', 'airtel', 'afrimoney', 'mobile_money', 'card', 'pepele'],
+                    'selected' => old('provider', 'mpesa'),
+                    'minFloor' => 1,
+                ])
+                @error('provider')
                     <p class="member-withdraw-form__error">{{ $message }}</p>
                 @enderror
-                <p class="member-withdraw-amount__avail mt-1" data-optgateway-phone-hint>
-                    Format RDC : 243XXXXXXXXX (12 chiffres) — obligatoire pour Mobile money / Illicocash
+
+                <div data-optgateway-phone-wrap>
+                    <label class="member-withdraw-field__label mt-3" for="{{ $formId }}_phone">Numéro Mobile Money</label>
+                    <input
+                        type="tel"
+                        name="phone_number"
+                        id="{{ $formId }}_phone"
+                        class="member-withdraw-field__input @error('phone_number') input-error @enderror"
+                        placeholder="2438XXXXXXXX"
+                        autocomplete="tel"
+                        inputmode="tel"
+                        data-deposit-phone
+                        value="{{ old('phone_number') }}"
+                    >
+                    @error('phone_number')
+                        <p class="member-withdraw-form__error">{{ $message }}</p>
+                    @enderror
+                    <p class="member-withdraw-amount__avail mt-1" data-optgateway-phone-hint>
+                        Format RDC : 243XXXXXXXXX (12 chiffres) — obligatoire pour Mobile money / Illicocash
+                    </p>
+                </div>
+
+                <p class="member-withdraw-amount__avail mt-2" data-optgateway-card-hint hidden>
+                    Pour la carte et Pepele, la saisie se fait sur le checkout sécurisé OPTGateway (pas de numéro requis ici).
                 </p>
             </div>
 
-            <p class="member-withdraw-amount__avail mt-2" data-optgateway-card-hint hidden>
-                Pour la carte et Pepele, la saisie se fait sur le checkout sécurisé OPTGateway (pas de numéro requis ici).
-            </p>
-        </div>
-
-        <div class="member-withdraw-dest hidden" data-withdraw-fields="bank" hidden>
-            <label class="member-withdraw-field__label" for="{{ $formId }}_bank">Référence virement</label>
-            <textarea name="bank_details" id="{{ $formId }}_bank" rows="3" class="member-withdraw-field__input member-withdraw-field__textarea" placeholder="Banque, référence de virement…"></textarea>
+            <div class="member-withdraw-dest hidden" data-withdraw-fields="bank" hidden>
+                <label class="member-withdraw-field__label" for="{{ $formId }}_bank">Référence virement</label>
+                <textarea name="bank_details" id="{{ $formId }}_bank" rows="3" class="member-withdraw-field__input member-withdraw-field__textarea" placeholder="Banque, référence de virement…"></textarea>
+            </div>
         </div>
     </div>
 

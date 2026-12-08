@@ -1,6 +1,6 @@
 @php
     /**
-     * Sélecteur canaux OPTGateway (tuiles, pas <select> navigateur).
+     * Sélecteur canaux OPTGateway (tuiles + logos public/images/payement).
      *
      * @var string $formId
      * @var array<string, array<string, mixed>> $optChannels
@@ -31,6 +31,17 @@
         $group = (string) ($ch['group'] ?? 'mobile_money');
         $grouped[$group][] = $key;
     }
+    /** Logos dans public/images/payement (noms de fichiers exacts). */
+    $logos = [
+        'mpesa' => ['M-Pesa.png'],
+        'orange' => ['OrangeMoney.png'],
+        'airtel' => ['AirtelMoney.png'],
+        'afrimoney' => ['Afrimoney.png'],
+        'illicocash' => ['illicocash.png'],
+        'card' => ['visa.png', 'MisterCard.png'],
+        'pepele' => ['pplemobile.png'],
+        'mobile_money' => ['payement.jpeg'],
+    ];
     $marks = [
         'mpesa' => 'M',
         'orange' => 'O',
@@ -56,6 +67,7 @@
                         $requiresPhone = ! empty($ch['requires_phone']);
                         $minUsd = max($minFloor, (float) ($ch['min']['USD'] ?? 1));
                         $isSelected = $selected === $key;
+                        $logoFiles = $logos[$key] ?? [];
                     @endphp
                     <button
                         type="button"
@@ -65,8 +77,22 @@
                         data-min-usd="{{ $minUsd }}"
                         aria-pressed="{{ $isSelected ? 'true' : 'false' }}"
                     >
-                        <span class="optgw-channel__mark optgw-channel__mark--{{ $key }}" aria-hidden="true">
-                            {{ $marks[$key] ?? strtoupper(substr($key, 0, 2)) }}
+                        <span class="optgw-channel__mark optgw-channel__mark--{{ $key }} {{ count($logoFiles) ? 'optgw-channel__mark--logo' : '' }}" aria-hidden="true">
+                            @if (count($logoFiles))
+                                <span class="optgw-channel__logos">
+                                    @foreach ($logoFiles as $file)
+                                        <img
+                                            src="{{ asset('images/payement/'.$file) }}"
+                                            alt=""
+                                            class="optgw-channel__logo"
+                                            loading="lazy"
+                                            decoding="async"
+                                        >
+                                    @endforeach
+                                </span>
+                            @else
+                                {{ $marks[$key] ?? strtoupper(substr($key, 0, 2)) }}
+                            @endif
                         </span>
                         <span class="optgw-channel__body">
                             <span class="optgw-channel__label">{{ $ch['label'] ?? $key }}</span>

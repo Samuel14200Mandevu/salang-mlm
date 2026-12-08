@@ -663,6 +663,54 @@
   }
 }
 
+/* Section Informations / Destination — repliée par défaut */
+.member-app .member-withdraw-form__section-toggle {
+  width: 100%;
+  margin-bottom: 0;
+  border: none;
+  background: transparent;
+  padding: 0;
+  cursor: pointer;
+  font: inherit;
+  color: inherit;
+}
+
+.member-app .member-withdraw-form__section--collapsible > .member-withdraw-form__section-head {
+  margin-bottom: 0;
+}
+
+.member-app .member-withdraw-form__section--collapsible.is-open > .member-withdraw-form__section-head {
+  margin-bottom: 0.65rem;
+}
+
+.member-app .member-withdraw-form__section-hint {
+  margin-left: 0.15rem;
+  font-size: 0.6875rem;
+  font-weight: 600;
+  color: var(--text-muted);
+}
+
+.member-app .member-withdraw-form__chev {
+  width: 1.1rem;
+  height: 1.1rem;
+  margin-left: auto;
+  flex-shrink: 0;
+  color: var(--text-muted);
+  transition: transform 0.18s ease;
+}
+
+.member-app .member-withdraw-form__section--collapsible.is-open .member-withdraw-form__chev {
+  transform: rotate(180deg);
+}
+
+.member-app .member-withdraw-form__section-body {
+  display: block;
+}
+
+.member-app .member-withdraw-form__section-body[hidden] {
+  display: none !important;
+}
+
 /* Canaux OPTGateway — tuiles (dépôt / retrait), hors select navigateur */
 .member-app .optgw-channels {
   display: flex;
@@ -707,8 +755,8 @@
 
 .member-app .optgw-channel__mark {
   flex-shrink: 0;
-  width: 2.1rem;
-  height: 2.1rem;
+  width: 2.35rem;
+  height: 2.35rem;
   border-radius: 0.6rem;
   display: inline-flex;
   align-items: center;
@@ -718,6 +766,34 @@
   letter-spacing: -0.02em;
   color: #fff;
   background: #64748b;
+  overflow: hidden;
+}
+
+.member-app .optgw-channel__mark--logo {
+  background: #fff;
+  border: 1px solid var(--border-light);
+  width: auto;
+  min-width: 2.35rem;
+  padding: 0.2rem 0.3rem;
+}
+
+.member-app .optgw-channel__logos {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.15rem;
+}
+
+.member-app .optgw-channel__logo {
+  display: block;
+  height: 1.55rem;
+  width: auto;
+  max-width: 2.4rem;
+  object-fit: contain;
+}
+
+.member-app .optgw-channel__mark--card .optgw-channel__logo {
+  max-width: 1.7rem;
+  height: 1.25rem;
 }
 
 .member-app .optgw-channel__mark--mpesa { background: #e31837; }
@@ -725,9 +801,21 @@
 .member-app .optgw-channel__mark--airtel { background: #ed1c24; }
 .member-app .optgw-channel__mark--afrimoney { background: #6b2d8b; }
 .member-app .optgw-channel__mark--illicocash { background: #f5c518; color: #1a1a1a; }
-.member-app .optgw-channel__mark--card { background: #1a1f71; }
+.member-app .optgw-channel__mark--card { background: #fff; }
 .member-app .optgw-channel__mark--pepele { background: #e85d04; }
 .member-app .optgw-channel__mark--mobile_money { background: var(--color-primary-600, #2563eb); }
+
+.member-app .optgw-channel__mark--logo.optgw-channel__mark--mpesa,
+.member-app .optgw-channel__mark--logo.optgw-channel__mark--orange,
+.member-app .optgw-channel__mark--logo.optgw-channel__mark--airtel,
+.member-app .optgw-channel__mark--logo.optgw-channel__mark--afrimoney,
+.member-app .optgw-channel__mark--logo.optgw-channel__mark--illicocash,
+.member-app .optgw-channel__mark--logo.optgw-channel__mark--pepele,
+.member-app .optgw-channel__mark--logo.optgw-channel__mark--mobile_money,
+.member-app .optgw-channel__mark--logo.optgw-channel__mark--card {
+  background: #fff;
+  color: inherit;
+}
 
 .member-app .optgw-channel__body {
   min-width: 0;
