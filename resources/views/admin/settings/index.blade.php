@@ -46,6 +46,10 @@
     background: rgba(181, 71, 8, 0.08);
     color: #B54708;
 }
+.setting-card .card-icon-danger {
+    background: rgba(185, 28, 28, 0.08);
+    color: #B91C1C;
+}
 
 .setting-card h3 {
     font-size: 0.938rem;
@@ -375,6 +379,24 @@
                 <div class="min-w-0">
                     <h3>KYC</h3>
                     <p>Vérification des documents</p>
+                </div>
+            </div>
+        </a>
+
+        <!-- Poubelle membre -->
+        <a href="{{ route('admin.member-trash.index') }}" class="setting-card">
+            <div class="flex items-center gap-3">
+                <div class="card-icon card-icon-danger">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M3 6h18"/>
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M8 6V4.5A1.5 1.5 0 019.5 3h5A1.5 1.5 0 0116 4.5V6"/>
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M19 6l-1 14.5A2 2 0 0116 22.5H8a2 2 0 01-2-2L5 6"/>
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M10 11v6M14 11v6"/>
+                    </svg>
+                </div>
+                <div class="min-w-0">
+                    <h3>Poubelle</h3>
+                    <p>Suppressions dépôt / retrait membres</p>
                 </div>
             </div>
         </a>

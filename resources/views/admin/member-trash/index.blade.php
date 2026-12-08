@@ -6,10 +6,13 @@
 <div class="space-y-4">
     <div class="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
         <div>
-            <h1 class="text-xl font-semibold text-[var(--text-primary)]">Poubelle membre</h1>
-            <p class="text-sm text-[var(--text-secondary)]">
-                Suppressions et masquages effectués par les membres (dépôts / retraits). Visible admin uniquement.
-            </p>
+            <div>
+                <a href="{{ route('admin.settings') }}" class="text-sm text-[var(--text-secondary)] hover:underline">← Paramètres</a>
+                <h1 class="text-xl font-semibold text-[var(--text-primary)]">Poubelle membre</h1>
+                <p class="text-sm text-[var(--text-secondary)]">
+                    Suppressions et masquages effectués par les membres (dépôts / retraits). Visible admin uniquement.
+                </p>
+            </div>
         </div>
     </div>
 
