@@ -127,33 +127,14 @@
         </div>
 
         <div class="member-withdraw-dest hidden" data-withdraw-fields="mobile_money" hidden>
-            <label class="member-withdraw-field__label" for="{{ $formId }}_provider">Canal OPTGateway</label>
-            <select name="provider" id="{{ $formId }}_provider" class="member-withdraw-field__input" data-optgateway-provider required>
-                <optgroup label="Mobile money">
-                    @foreach (['orange', 'airtel', 'mpesa', 'afrimoney', 'mobile_money'] as $key)
-                        @php $ch = $optChannels[$key] ?? null; @endphp
-                        @continue(! $ch)
-                        <option
-                            value="{{ $key }}"
-                            data-requires-phone="{{ ! empty($ch['requires_phone']) ? '1' : '0' }}"
-                            data-min-usd="{{ $ch['min']['USD'] ?? 1 }}"
-                            @selected(old('provider', 'mpesa') === $key)
-                        >{{ $ch['label'] }}</option>
-                    @endforeach
-                </optgroup>
-                <optgroup label="Autres moyens">
-                    @foreach (['illicocash', 'card', 'pepele'] as $key)
-                        @php $ch = $optChannels[$key] ?? null; @endphp
-                        @continue(! $ch)
-                        <option
-                            value="{{ $key }}"
-                            data-requires-phone="{{ ! empty($ch['requires_phone']) ? '1' : '0' }}"
-                            data-min-usd="{{ $ch['min']['USD'] ?? 1 }}"
-                            @selected(old('provider') === $key)
-                        >{{ $ch['label'] }}</option>
-                    @endforeach
-                </optgroup>
-            </select>
+            <p class="member-withdraw-field__label">Moyen de paiement OPTGateway</p>
+            @include('partials.optgateway-channel-picker', [
+                'formId' => $formId,
+                'optChannels' => $optChannels,
+                'channelKeys' => ['illicocash', 'mpesa', 'orange', 'airtel', 'afrimoney', 'mobile_money', 'card', 'pepele'],
+                'selected' => old('provider', 'mpesa'),
+                'minFloor' => 1,
+            ])
             @error('provider')
                 <p class="member-withdraw-form__error">{{ $message }}</p>
             @enderror

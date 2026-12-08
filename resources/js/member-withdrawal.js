@@ -175,6 +175,27 @@ function initWithdrawForm(form) {
         updateSummary();
     }
 
+    function selectOptGatewayChannel(channel, button) {
+        const select = activeProviderSelect();
+        if (!select || !channel) {
+            return;
+        }
+        select.value = channel;
+
+        const picker = form.querySelector('[data-optgateway-channel-picker]');
+        if (picker) {
+            picker.querySelectorAll('[data-optgateway-channel]').forEach(function (btn) {
+                const on = btn === button || btn.dataset.optgatewayChannel === channel;
+                btn.classList.toggle('is-selected', on);
+                btn.setAttribute('aria-pressed', on ? 'true' : 'false');
+            });
+        }
+
+        select.dispatchEvent(new Event('change', { bubbles: true }));
+        syncOptGatewayPhoneUi();
+        updateSummary();
+    }
+
     function parseAmount() {
         if (!amountInput) {
             return 0;
@@ -238,6 +259,12 @@ function initWithdrawForm(form) {
     methodButtons.forEach(function (btn) {
         btn.addEventListener('click', function () {
             selectMethod(btn.dataset.method, btn);
+        });
+    });
+
+    form.querySelectorAll('[data-optgateway-channel]').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+            selectOptGatewayChannel(btn.dataset.optgatewayChannel, btn);
         });
     });
 

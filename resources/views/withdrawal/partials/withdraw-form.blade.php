@@ -140,19 +140,14 @@
         </div>
 
         <div class="member-withdraw-dest hidden" data-withdraw-fields="mobile_money" hidden>
-            <label class="member-withdraw-field__label" for="{{ $formId }}_provider">Canal OPTGateway</label>
-            <select name="provider" id="{{ $formId }}_provider" class="member-withdraw-field__input" data-optgateway-provider>
-                @foreach (['orange', 'airtel', 'mpesa', 'afrimoney', 'illicocash', 'mobile_money'] as $key)
-                    @php $ch = $optChannels[$key] ?? null; @endphp
-                    @continue(! $ch || empty($ch['requires_phone']))
-                    <option
-                        value="{{ $key }}"
-                        data-requires-phone="1"
-                        data-min-usd="{{ max(2, (float) ($ch['min']['USD'] ?? 1)) }}"
-                        @selected(old('provider', 'mpesa') === $key)
-                    >{{ $ch['label'] }}</option>
-                @endforeach
-            </select>
+            <p class="member-withdraw-field__label">Canal OPTGateway</p>
+            @include('partials.optgateway-channel-picker', [
+                'formId' => $formId,
+                'optChannels' => $optChannels,
+                'channelKeys' => $payoutChannels->keys()->all(),
+                'selected' => old('provider', 'mpesa'),
+                'minFloor' => 2,
+            ])
             @error('provider')
                 <p class="member-withdraw-form__error">{{ $message }}</p>
             @enderror
