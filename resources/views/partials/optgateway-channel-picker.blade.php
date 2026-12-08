@@ -71,7 +71,7 @@
                     @endphp
                     <button
                         type="button"
-                        class="optgw-channel {{ $isSelected ? 'is-selected' : '' }}"
+                        class="optgw-channel optgw-channel--{{ $key }} {{ count($keys) === 1 || $key === 'card' ? 'optgw-channel--wide' : '' }} {{ $isSelected ? 'is-selected' : '' }}"
                         data-optgateway-channel="{{ $key }}"
                         data-requires-phone="{{ $requiresPhone ? '1' : '0' }}"
                         data-min-usd="{{ $minUsd }}"
@@ -79,7 +79,7 @@
                     >
                         <span class="optgw-channel__mark optgw-channel__mark--{{ $key }} {{ count($logoFiles) ? 'optgw-channel__mark--logo' : '' }}" aria-hidden="true">
                             @if (count($logoFiles))
-                                <span class="optgw-channel__logos">
+                                <span class="optgw-channel__logos {{ count($logoFiles) > 1 ? 'optgw-channel__logos--multi' : '' }}">
                                     @foreach ($logoFiles as $file)
                                         <img
                                             src="{{ asset('images/payement/'.$file) }}"

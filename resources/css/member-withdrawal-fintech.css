@@ -730,21 +730,26 @@
 .member-app .optgw-channels__grid {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  gap: 0.45rem;
+  gap: 0.5rem;
 }
 
 .member-app .optgw-channel {
   display: flex;
   align-items: center;
-  gap: 0.55rem;
+  gap: 0.65rem;
   width: 100%;
-  padding: 0.55rem 0.6rem;
+  min-height: 3.35rem;
+  padding: 0.6rem 0.7rem;
   border-radius: 0.85rem;
   border: 1px solid var(--border-light);
   background: var(--bg-secondary);
   text-align: left;
   cursor: pointer;
   transition: border-color 0.15s ease, background 0.15s ease, box-shadow 0.15s ease;
+}
+
+.member-app .optgw-channel--wide {
+  grid-column: 1 / -1;
 }
 
 .member-app .optgw-channel.is-selected {
@@ -755,13 +760,13 @@
 
 .member-app .optgw-channel__mark {
   flex-shrink: 0;
-  width: 2.35rem;
-  height: 2.35rem;
-  border-radius: 0.6rem;
+  width: 3rem;
+  height: 3rem;
+  border-radius: 0.7rem;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  font-size: 0.6875rem;
+  font-size: 0.75rem;
   font-weight: 800;
   letter-spacing: -0.02em;
   color: #fff;
@@ -771,29 +776,42 @@
 
 .member-app .optgw-channel__mark--logo {
   background: #fff;
-  border: 1px solid var(--border-light);
-  width: auto;
-  min-width: 2.35rem;
-  padding: 0.2rem 0.3rem;
+  border: 1px solid color-mix(in srgb, var(--border-light) 80%, #cbd5e1);
+  width: 3.15rem;
+  height: 3.15rem;
+  padding: 0.28rem;
 }
 
 .member-app .optgw-channel__logos {
   display: inline-flex;
   align-items: center;
-  gap: 0.15rem;
+  justify-content: center;
+  width: 100%;
+  height: 100%;
+  gap: 0.2rem;
 }
 
 .member-app .optgw-channel__logo {
   display: block;
-  height: 1.55rem;
+  height: 2.35rem;
   width: auto;
-  max-width: 2.4rem;
+  max-width: 100%;
   object-fit: contain;
 }
 
-.member-app .optgw-channel__mark--card .optgw-channel__logo {
-  max-width: 1.7rem;
-  height: 1.25rem;
+.member-app .optgw-channel--card .optgw-channel__mark--logo {
+  width: 5.75rem;
+  height: 3.15rem;
+  padding: 0.35rem 0.45rem;
+}
+
+.member-app .optgw-channel--card .optgw-channel__logos--multi {
+  gap: 0.4rem;
+}
+
+.member-app .optgw-channel--card .optgw-channel__logo {
+  height: 2.1rem;
+  max-width: 2.55rem;
 }
 
 .member-app .optgw-channel__mark--mpesa { background: #e31837; }
@@ -847,7 +865,28 @@
   }
 
   .member-app .optgw-channel {
-    padding: 0.65rem 0.7rem;
+    min-height: 3.6rem;
+    padding: 0.7rem 0.8rem;
+  }
+
+  .member-app .optgw-channel__mark--logo {
+    width: 3.4rem;
+    height: 3.4rem;
+    padding: 0.32rem;
+  }
+
+  .member-app .optgw-channel__logo {
+    height: 2.55rem;
+  }
+
+  .member-app .optgw-channel--card .optgw-channel__mark--logo {
+    width: 6.5rem;
+    height: 3.4rem;
+  }
+
+  .member-app .optgw-channel--card .optgw-channel__logo {
+    height: 2.35rem;
+    max-width: 2.9rem;
   }
 
   .member-app .optgw-channel__label {
