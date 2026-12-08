@@ -39,6 +39,7 @@ use App\Http\Controllers\Admin\CommissionController as AdminCommissionController
 use App\Http\Controllers\Admin\CommissionPeriodController as AdminCommissionPeriodController;
 use App\Http\Controllers\Admin\WalletController as AdminWalletController;
 use App\Http\Controllers\Admin\WithdrawalController as AdminWithdrawalController;
+use App\Http\Controllers\Admin\MemberTrashController as AdminMemberTrashController;
 use App\Http\Controllers\Admin\RankController as AdminRankController;
 use App\Http\Controllers\Admin\KycController as AdminKycController;
 use App\Http\Controllers\Admin\ReportController as AdminReportController;
@@ -915,6 +916,13 @@ Route::prefix('pv')->name('pv.')->group(function () {
             Route::get('/stats', [AdminWithdrawalController::class, 'stats'])->name('stats');
         });
         Route::get('/withdrawals', [AdminWithdrawalController::class, 'index'])->name('withdrawals');
+
+        // Poubelle des suppressions membres (admin only)
+        Route::prefix('member-trash')->name('member-trash.')->group(function () {
+            Route::get('/', [AdminMemberTrashController::class, 'index'])->name('index');
+            Route::get('/{id}', [AdminMemberTrashController::class, 'show'])->name('show')->whereNumber('id');
+            Route::delete('/{id}', [AdminMemberTrashController::class, 'destroy'])->name('destroy')->whereNumber('id');
+        });
 
         // ============================================================
         // RANKS ADMIN

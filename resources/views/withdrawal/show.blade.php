@@ -43,9 +43,11 @@
         'pending' => [
             'variant' => 'pending',
             'title' => 'Retrait en attente',
-            'subtitle' => $withdrawal->method === 'guichet'
-                ? 'Présentez-vous au guichet pour retirer vos espèces.'
-                : 'Votre demande est enregistrée et en attente de validation.',
+            'subtitle' => match ($withdrawal->method) {
+                'guichet' => 'Présentez-vous au guichet pour retirer vos espèces.',
+                'mobile_money' => 'Demande Mobile Money OPTGateway enregistrée. Le transfert sera effectué après validation.',
+                default => 'Votre demande est enregistrée et en attente de validation.',
+            },
             'button' => 'Terminé',
             'icon' => 'clock',
         ],
@@ -160,6 +162,12 @@
             <a href="{{ route('withdrawal.index') }}" class="member-pay-result__btn">
                 {{ $screen['button'] }}
             </a>
+
+            @if($withdrawal->canBeDismissedByMember())
+                <div class="mt-4 flex justify-center">
+                    @include('withdrawal.partials.cancel-withdrawal-form', ['withdrawal' => $withdrawal])
+                </div>
+            @endif
         </div>
     </div>
 </div>

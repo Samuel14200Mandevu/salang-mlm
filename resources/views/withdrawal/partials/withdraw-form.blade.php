@@ -2,6 +2,9 @@
     $formId = $formId ?? 'withdrawForm';
     $isFintech = ($variant ?? 'classic') === 'fintech';
     $maxBalance = (float) ($balance ?? 0);
+    $optChannels = \App\Support\OptGatewayChannels::all();
+    $payoutChannels = collect($optChannels)->filter(fn ($ch) => ! empty($ch['requires_phone']));
+    $phoneRequiredProviders = $payoutChannels->keys()->implode(',');
 @endphp
 <form
     id="{{ $formId }}"
@@ -13,6 +16,8 @@
     data-fee-rate="0"
     data-min="2"
     data-require-dest="0"
+    data-require-phone-for="mobile_money"
+    data-require-phone-providers="{{ $phoneRequiredProviders }}"
 >
     @csrf
 
@@ -32,21 +37,21 @@
                 </span>
                 <svg class="member-withdraw-method__chev" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7"/></svg>
             </button>
+            <button type="button" class="member-withdraw-method" data-method="mobile_money" data-fee-rate="0" data-withdraw-method>
+                <span class="member-withdraw-method__icon member-withdraw-method__icon--mobile" aria-hidden="true">
+                    <svg fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="1.75"><path stroke-linecap="round" stroke-linejoin="round" d="M12 18h.01M7 21h10a2 2 0 002-2V5a2 2 0 00-2-2H7a2 2 0 00-2 2v14a2 2 0 002 2z"/></svg>
+                </span>
+                <span class="member-withdraw-method__body">
+                    <span class="member-withdraw-method__label">OPTGateway</span>
+                    <span class="member-withdraw-method__hint">Mobile money · Orange · Airtel · M-Pesa</span>
+                </span>
+                <svg class="member-withdraw-method__chev" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7"/></svg>
+            </button>
             <button type="button" class="member-withdraw-method" data-method="crypto" data-fee-rate="0.025" data-withdraw-method disabled title="Bientôt — API non branchée" aria-disabled="true">
                 <span class="member-withdraw-method__icon" aria-hidden="true">₿</span>
                 <span class="member-withdraw-method__body">
                     <span class="member-withdraw-method__label">Crypto</span>
                     <span class="member-withdraw-method__hint">Bientôt · USDT · BTC · ETH</span>
-                </span>
-                <svg class="member-withdraw-method__chev" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7"/></svg>
-            </button>
-            <button type="button" class="member-withdraw-method" data-method="mobile_money" data-fee-rate="0.025" data-withdraw-method disabled title="Bientôt — API non branchée" aria-disabled="true">
-                <span class="member-withdraw-method__icon member-withdraw-method__icon--mobile" aria-hidden="true">
-                    <svg fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="1.75"><path stroke-linecap="round" stroke-linejoin="round" d="M12 18h.01M7 21h10a2 2 0 002-2V5a2 2 0 00-2-2H7a2 2 0 00-2 2v14a2 2 0 002 2z"/></svg>
-                </span>
-                <span class="member-withdraw-method__body">
-                    <span class="member-withdraw-method__label">Mobile Money</span>
-                    <span class="member-withdraw-method__hint">Bientôt · Orange · Airtel · M-Pesa</span>
                 </span>
                 <svg class="member-withdraw-method__chev" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7"/></svg>
             </button>
@@ -63,11 +68,13 @@
         </div>
         <select name="method" id="{{ $formId }}_method" class="sr-only" required data-withdraw-method-select>
             <option value="guichet" selected>guichet</option>
-            <option value="crypto">crypto</option>
             <option value="mobile_money">mobile_money</option>
+            <option value="crypto">crypto</option>
             <option value="bank">bank</option>
         </select>
-        <p class="member-withdraw-field__hint mt-2">Accord verbal au comptoir, puis confirmez ici le montant. Le caissier reçoit une notification et vous remet l’argent + le reçu.</p>
+        <p class="member-withdraw-field__hint mt-2" data-withdraw-method-hint>
+            Guichet : accord au comptoir. OPTGateway : transfert Mobile Money après validation admin.
+        </p>
     </div>
 
     <div class="member-withdraw-form__section">
@@ -99,7 +106,7 @@
             @enderror
             <p class="member-withdraw-amount__avail">
                 Disponible&nbsp;: <strong data-withdraw-balance-label>${{ number_format($maxBalance, 2) }}</strong>
-                · Min.&nbsp;10&nbsp;USD
+                · Min.&nbsp;2&nbsp;USD
             </p>
         </div>
 
@@ -132,6 +139,46 @@
             </p>
         </div>
 
+        <div class="member-withdraw-dest hidden" data-withdraw-fields="mobile_money" hidden>
+            <label class="member-withdraw-field__label" for="{{ $formId }}_provider">Canal OPTGateway</label>
+            <select name="provider" id="{{ $formId }}_provider" class="member-withdraw-field__input" data-optgateway-provider>
+                @foreach (['orange', 'airtel', 'mpesa', 'afrimoney', 'illicocash', 'mobile_money'] as $key)
+                    @php $ch = $optChannels[$key] ?? null; @endphp
+                    @continue(! $ch || empty($ch['requires_phone']))
+                    <option
+                        value="{{ $key }}"
+                        data-requires-phone="1"
+                        data-min-usd="{{ max(2, (float) ($ch['min']['USD'] ?? 1)) }}"
+                        @selected(old('provider', 'mpesa') === $key)
+                    >{{ $ch['label'] }}</option>
+                @endforeach
+            </select>
+            @error('provider')
+                <p class="member-withdraw-form__error">{{ $message }}</p>
+            @enderror
+
+            <div data-optgateway-phone-wrap>
+                <label class="member-withdraw-field__label mt-3" for="{{ $formId }}_phone">Numéro Mobile Money</label>
+                <input
+                    type="tel"
+                    name="phone"
+                    id="{{ $formId }}_phone"
+                    class="member-withdraw-field__input @error('phone') input-error @enderror"
+                    placeholder="2438XXXXXXXX"
+                    autocomplete="tel"
+                    inputmode="tel"
+                    data-deposit-phone
+                    value="{{ old('phone') }}"
+                >
+                @error('phone')
+                    <p class="member-withdraw-form__error">{{ $message }}</p>
+                @enderror
+                <p class="member-withdraw-amount__avail mt-1">
+                    Format RDC : 243XXXXXXXXX (12 chiffres). Le solde est réservé jusqu’à validation / annulation.
+                </p>
+            </div>
+        </div>
+
         <div class="member-withdraw-dest hidden" data-withdraw-fields="crypto" hidden>
             <label class="member-withdraw-field__label" for="{{ $formId }}_address">Adresse du portefeuille</label>
             <input
@@ -146,21 +193,6 @@
                 <p class="member-withdraw-form__error">{{ $message }}</p>
             @enderror
             <p class="member-withdraw-field__hint">Vérifiez le réseau avant envoi — erreur = perte des fonds.</p>
-        </div>
-
-        <div class="member-withdraw-dest hidden" data-withdraw-fields="mobile_money" hidden>
-            <label class="member-withdraw-field__label" for="{{ $formId }}_phone">Numéro Mobile Money</label>
-            <input
-                type="tel"
-                name="phone"
-                id="{{ $formId }}_phone"
-                class="member-withdraw-field__input @error('phone') input-error @enderror"
-                placeholder="+243 …"
-                autocomplete="tel"
-            >
-            @error('phone')
-                <p class="member-withdraw-form__error">{{ $message }}</p>
-            @enderror
         </div>
 
         <div class="member-withdraw-dest hidden" data-withdraw-fields="bank" hidden>

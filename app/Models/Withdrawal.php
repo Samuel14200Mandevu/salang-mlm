@@ -22,6 +22,7 @@ class Withdrawal extends Model
         'bank_details',
         'status',
         'notes',
+        'metadata',
         'processed_at',
         'completed_at',
         'cashier_id',
@@ -32,6 +33,7 @@ class Withdrawal extends Model
         'amount' => 'decimal:2',
         'fee' => 'decimal:2',
         'net_amount' => 'decimal:2',
+        'metadata' => 'array',
         'processed_at' => 'datetime',
         'completed_at' => 'datetime',
     ];
@@ -71,6 +73,31 @@ class Withdrawal extends Model
         return $query->where('status', 'rejected');
     }
 
+    /**
+     * Masque les retraits que le membre a retirés de son historique UI.
+     */
+    public function scopeVisibleToMember($query)
+    {
+        return $query->where(function ($q) {
+            $q->whereNull('metadata')
+                ->orWhereNull('metadata->hidden_by_member')
+                ->orWhere('metadata->hidden_by_member', false);
+        });
+    }
+
+    public function isHiddenByMember(): bool
+    {
+        $meta = is_array($this->metadata) ? $this->metadata : [];
+
+        return (bool) ($meta['hidden_by_member'] ?? false);
+    }
+
+    public function canBeDismissedByMember(): bool
+    {
+        return in_array($this->status, ['pending', 'failed', 'cancelled', 'rejected'], true)
+            && ! $this->isHiddenByMember();
+    }
+
     public function getStatusLabelAttribute()
     {
         $labels = [
@@ -79,6 +106,7 @@ class Withdrawal extends Model
             'completed' => 'Completed',
             'rejected' => 'Rejected',
             'failed' => 'Failed',
+            'cancelled' => 'Cancelled',
         ];
         return $labels[$this->status] ?? ucfirst($this->status);
     }

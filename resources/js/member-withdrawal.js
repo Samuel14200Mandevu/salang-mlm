@@ -93,7 +93,7 @@ function initWithdrawForm(form) {
         if (!group || group.hidden) {
             return null;
         }
-        return group.querySelector('[data-deposit-phone], input[name="phone_number"]');
+        return group.querySelector('[data-deposit-phone], input[name="phone_number"], input[name="phone"]');
     }
 
     function visibleDestInput() {

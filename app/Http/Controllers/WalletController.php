@@ -462,26 +462,37 @@ class WalletController extends Controller
             }
 
             $meta = is_array($locked->metadata) ? $locked->metadata : [];
+            $statusBefore = $locked->status;
 
             if ($locked->status === 'pending') {
                 $meta['cancelled_by'] = 'member';
                 $meta['cancelled_at'] = now()->toIso8601String();
                 $locked->status = 'cancelled';
+                $action = 'cancelled';
                 $message = 'Dépôt annulé. Il n’attend plus de confirmation réseau.';
             } else {
                 $meta['hidden_by_member'] = true;
                 $meta['hidden_by_member_at'] = now()->toIso8601String();
+                $action = 'hidden';
                 $message = 'Dépôt retiré de votre historique.';
             }
 
             $locked->metadata = $meta;
             $locked->save();
 
+            app(\App\Services\MemberTrashService::class)->recordDepositDismiss($user, $locked, [
+                'action' => $action,
+                'status_before' => $statusBefore,
+                'status_after' => $locked->status,
+                'summary' => $message,
+            ]);
+
             Log::info('Wallet deposit dismissed by member', [
                 'user_id' => $user->id,
                 'transaction_id' => $locked->id,
                 'reference' => $locked->reference,
                 'status' => $locked->status,
+                'trash_action' => $action,
             ]);
 
             return ['ok' => true, 'message' => $message, 'status' => 200];
