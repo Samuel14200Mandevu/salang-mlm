@@ -974,39 +974,16 @@
     box-shadow: 0 0 0 2px var(--bg-navbar);
   }
 
-  /* Accueil — bandeau décoratif sous la barre titre (la barre reste thème) */
+  /* Accueil — plus de bandeau coloré / liseré derrière la carte */
   .member-app .main-wrapper--member-home {
     position: relative;
     background: var(--bg-secondary);
   }
 
-  .member-app .main-wrapper--member-home::before {
-    content: '';
-    position: absolute;
-    top: var(--member-sticky-topbar-offset);
-    left: 0;
-    right: 0;
-    height: calc(var(--member-home-header-band-height) - var(--member-sticky-topbar-offset));
-    background: var(--member-home-head-gradient, var(--member-mobile-head-gradient));
-    z-index: 1;
-    pointer-events: none;
-  }
-
+  .member-app .main-wrapper--member-home::before,
   .member-app .main-wrapper--member-home::after {
-    content: '';
-    position: absolute;
-    top: calc(var(--member-home-header-band-height) - 2px);
-    left: 0;
-    right: 0;
-    height: 2px;
-    background: linear-gradient(
-      90deg,
-      var(--color-primary-600) 0%,
-      var(--color-primary-500) 48%,
-      var(--color-accent-500) 100%
-    );
-    z-index: 2;
-    pointer-events: none;
+    content: none !important;
+    display: none !important;
   }
 
   .member-app .main-wrapper--member-home .member-mobile-topbar {
@@ -1025,17 +1002,11 @@
   .member-app .main-wrapper--member-home .main-content {
     position: relative;
     z-index: 8;
-    padding-top: 0 !important;
-    background: transparent !important;
-    isolation: isolate;
+    background: var(--bg-secondary) !important;
   }
 
   .member-app .main-wrapper--member-home .main-content:has(.member-dashboard--fintech) {
-    background: transparent !important;
-  }
-
-  .member-app .main-wrapper--member-home .member-dashboard--fintech {
-    background: transparent;
+    background: var(--bg-secondary) !important;
   }
 
   .member-app .main-wrapper--member-home .member-fintech-shell {

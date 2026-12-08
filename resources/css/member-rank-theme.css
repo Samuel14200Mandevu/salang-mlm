@@ -120,19 +120,7 @@ html.dark .member-app.member-rank-theme {
   }
 }
 
-/* Bandeau accueil */
-.member-app.member-rank-theme .main-wrapper--member-home::before {
-  background: var(--member-home-head-gradient);
-}
-
-.member-app.member-rank-theme .main-wrapper--member-home::after {
-  background: linear-gradient(
-    90deg,
-    var(--member-rank-accent) 0%,
-    color-mix(in srgb, var(--member-rank-accent) 65%, var(--color-accent-500) 35%) 48%,
-    var(--color-accent-500) 100%
-  );
-}
+/* Bandeau accueil retiré (carte hero seule) */
 
 /* Drawer — couleurs insigne + animations */
 .member-app.member-rank-theme #sidebar .sidebar-mobile-drawer-head {
