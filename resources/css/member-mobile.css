@@ -61,16 +61,13 @@
     -webkit-tap-highlight-color: transparent;
   }
 
-  /*
-   * Mini-app iOS : fond html = couleur de page (pas de bleu rubber-band).
-   * Status bar couverte par topbar / bandeau dégradé (+ safe-area), pas par html.
-   */
+  /* Mini-app iOS : fond html = navbar (comme admin), suit le thème clair/sombre */
   html:has(body.member-app) {
-    background: var(--bg-secondary, var(--bg-page, #f1f5f9));
+    background: var(--bg-navbar, #ffffff);
   }
 
   html.dark:has(body.member-app) {
-    background: var(--bg-page, #0b1220);
+    background: var(--bg-navbar, #0f172a);
   }
 
   /* Empêche le pan horizontal de toute la page (canvas / drawer / tableaux) */
@@ -907,11 +904,10 @@
     transform-origin: top center;
   }
 
-  /* Barre supérieure — bleu marque opaque, icônes blanches, sans avatar */
+  /* Barre titre mobile — comme admin : fond thème (clair/sombre), pas de dégradé */
   .member-app .member-mobile-topbar {
-    background: var(--member-mobile-head-gradient) !important;
-    background-color: #184f94 !important;
-    border-bottom-color: transparent !important;
+    background: var(--bg-navbar) !important;
+    border-bottom: 1px solid var(--border-color, var(--border-light)) !important;
     box-shadow: none !important;
     backdrop-filter: none !important;
     -webkit-backdrop-filter: none !important;
@@ -928,7 +924,7 @@
   .member-app .member-mobile-topbar #pageTitle,
   .member-app .member-mobile-topbar .member-mobile-topbar__title,
   .member-app .member-mobile-topbar .member-mobile-topbar__title h1 {
-    color: #fff;
+    color: var(--text-primary);
   }
 
   .member-app .member-mobile-topbar__profile {
@@ -946,20 +942,20 @@
   .member-app .member-mobile-topbar__menu svg,
   .member-app .member-mobile-topbar__theme svg,
   .member-app .member-mobile-topbar__notify svg {
-    color: #fff;
+    color: var(--text-primary);
   }
 
   .member-app .member-mobile-topbar__menu:hover,
   .member-app .member-mobile-topbar__theme:hover,
   .member-app .member-mobile-topbar__notify:hover {
-    background: rgba(255, 255, 255, 0.14);
+    background: var(--bg-secondary);
   }
 
   .member-app .member-mobile-topbar__notify .bg-primary-500 {
-    box-shadow: 0 0 0 2px color-mix(in srgb, var(--color-primary-800) 70%, #000);
+    box-shadow: 0 0 0 2px var(--bg-navbar);
   }
 
-  /* Accueil — barre menu + bandeau bleu jusqu’au milieu du « Bonjour » */
+  /* Accueil — bandeau décoratif sous la barre titre (la barre reste thème) */
   .member-app .main-wrapper--member-home {
     position: relative;
     background: var(--bg-secondary);
@@ -968,16 +964,15 @@
   .member-app .main-wrapper--member-home::before {
     content: '';
     position: absolute;
-    top: 0;
+    top: var(--member-sticky-topbar-offset);
     left: 0;
     right: 0;
-    height: var(--member-home-header-band-height);
+    height: calc(var(--member-home-header-band-height) - var(--member-sticky-topbar-offset));
     background: var(--member-home-head-gradient, var(--member-mobile-head-gradient));
     z-index: 1;
     pointer-events: none;
   }
 
-  /* Liseré Salang (bleu → or) en bas du bandeau bleu, pas sous la barre menu */
   .member-app .main-wrapper--member-home::after {
     content: '';
     position: absolute;
@@ -995,10 +990,9 @@
     pointer-events: none;
   }
 
-  /* Accueil : barre transparente sur le bandeau étendu (pas de 2e barre titre) */
   .member-app .main-wrapper--member-home .member-mobile-topbar {
-    background: transparent !important;
-    border-bottom-color: transparent !important;
+    background: var(--bg-navbar) !important;
+    border-bottom-color: var(--border-color, var(--border-light)) !important;
   }
 
   .member-app .main-wrapper--member-home .member-mobile-topbar__title {
