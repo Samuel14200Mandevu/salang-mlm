@@ -435,6 +435,32 @@ class WithdrawalController extends Controller
             $withdrawal->metadata = $meta;
             $withdrawal->save();
 
+            // Masquer aussi la/les transaction(s) portefeuille liées pour l’historique wallet.
+            Transaction::query()
+                ->where('user_id', $user->id)
+                ->where('type', 'withdrawal')
+                ->where(function ($q) use ($withdrawal) {
+                    $q->where('metadata->withdrawal_id', $withdrawal->id)
+                        ->orWhere(function ($inner) use ($withdrawal) {
+                            $inner->where('amount', -1 * (float) $withdrawal->amount)
+                                ->whereBetween('created_at', [
+                                    $withdrawal->created_at->copy()->subMinutes(10),
+                                    $withdrawal->created_at->copy()->addMinutes(10),
+                                ]);
+                        });
+                })
+                ->get()
+                ->each(function (Transaction $tx) {
+                    if ($tx->isHiddenByMember()) {
+                        return;
+                    }
+                    $txMeta = is_array($tx->metadata) ? $tx->metadata : [];
+                    $txMeta['hidden_by_member'] = true;
+                    $txMeta['hidden_by_member_at'] = now()->toIso8601String();
+                    $tx->metadata = $txMeta;
+                    $tx->save();
+                });
+
             $message = 'Retrait retiré de votre historique.';
             $this->memberTrashService->recordWithdrawalDismiss($user, $withdrawal, [
                 'action' => 'hidden',

@@ -57,10 +57,20 @@
                             {{ $isCredit ? '+' : '' }}${{ number_format($transaction->amount, 2) }}
                         </span>
                     </a>
-                    @include('wallet.partials.cancel-deposit-form', [
-                        'deposit' => $transaction,
-                        'iconOnly' => true,
-                    ])
+                    @if($transaction->type === 'deposit')
+                        @include('wallet.partials.cancel-deposit-form', [
+                            'deposit' => $transaction,
+                            'iconOnly' => true,
+                        ])
+                    @elseif($transaction->type === 'withdrawal')
+                        @php($relatedWithdrawal = $transaction->relatedWithdrawal())
+                        @if($relatedWithdrawal)
+                            @include('withdrawal.partials.cancel-withdrawal-form', [
+                                'withdrawal' => $relatedWithdrawal,
+                                'iconOnly' => true,
+                            ])
+                        @endif
+                    @endif
                 </li>
             @endforeach
         </ul>

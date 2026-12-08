@@ -548,6 +548,38 @@
   color: inherit;
 }
 
+/* Ligne historique + poubelle (mobile) */
+.member-app .member-withdraw-history .member-wallet-history-row {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+.member-app .member-withdraw-history .member-wallet-history-row > .member-fintech-tx {
+  flex: 1;
+  min-width: 0;
+}
+
+.member-app .member-withdraw-history .member-wallet-cancel-form {
+  flex: 0 0 auto;
+  margin: 0;
+  position: relative;
+  z-index: 2;
+}
+
+.member-app .member-withdraw-history .member-wallet-cancel-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2.25rem;
+  height: 2.25rem;
+  border-radius: 9999px;
+  border: 1px solid color-mix(in srgb, #ef4444 28%, transparent);
+  background: color-mix(in srgb, #ef4444 8%, transparent);
+  color: #dc2626;
+  cursor: pointer;
+}
+
 .member-app .member-withdraw-history-row {
   display: grid;
   grid-template-columns: 1.2fr 1fr 0.9fr 0.9fr;

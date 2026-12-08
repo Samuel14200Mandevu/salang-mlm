@@ -89,11 +89,12 @@
                                 <th>Méthode</th>
                                 <th class="text-right">Montant</th>
                                 <th>Statut</th>
+                                <th class="text-right w-12"></th>
                             </tr>
                         </thead>
                         <tbody>
                             @forelse($withdrawals ?? [] as $withdrawal)
-                                <tr>
+                                <tr class="member-wallet-history-row">
                                     <td colspan="4" class="p-0">
                                         <a href="{{ route('withdrawal.show', $withdrawal->id) }}" class="member-withdraw-history-row">
                                             <span class="member-withdraw-history-row__date text-[var(--text-secondary)] text-sm whitespace-nowrap">
@@ -110,10 +111,13 @@
                                             </span>
                                         </a>
                                     </td>
+                                    <td class="text-right align-middle pr-3">
+                                        @include('withdrawal.partials.cancel-withdrawal-form', ['withdrawal' => $withdrawal, 'iconOnly' => true])
+                                    </td>
                                 </tr>
                             @empty
                                 <tr>
-                                    <td colspan="4" class="text-center py-8 text-[var(--text-secondary)]">Aucune demande de retrait</td>
+                                    <td colspan="5" class="text-center py-8 text-[var(--text-secondary)]">Aucune demande de retrait</td>
                                 </tr>
                             @endforelse
                         </tbody>

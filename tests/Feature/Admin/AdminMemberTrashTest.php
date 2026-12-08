@@ -168,6 +168,30 @@ class AdminMemberTrashTest extends TestCase
             'completed_at' => now(),
         ]);
 
+        $walletTx = Transaction::create([
+            'user_id' => $this->member->id,
+            'wallet_id' => $this->wallet->id,
+            'type' => 'withdrawal',
+            'amount' => -18,
+            'fee' => 0,
+            'net_amount' => -18,
+            'balance_before' => 118,
+            'balance_after' => 100,
+            'status' => 'completed',
+            'description' => 'Retrait guichet',
+            'metadata' => ['withdrawal_id' => $withdrawal->id],
+            'completed_at' => now(),
+        ]);
+
+        $this->actingAs($this->member)
+            ->get(route('withdrawal.index'))
+            ->assertOk()
+            ->assertSee('aria-label="Supprimer de l’historique"', false)
+            ->assertSee(route('withdrawal.cancel', $withdrawal->id), false);
+
+        $this->assertNotNull($walletTx->relatedWithdrawal());
+        $this->assertTrue($walletTx->relatedWithdrawal()->is($withdrawal));
+
         $this->actingAs($this->member)
             ->post(route('withdrawal.cancel', $withdrawal->id))
             ->assertRedirect(route('withdrawal.index'));
@@ -176,6 +200,7 @@ class AdminMemberTrashTest extends TestCase
         $this->assertSame('completed', $fresh->status);
         $this->assertTrue((bool) data_get($fresh->metadata, 'hidden_by_member'));
         $this->assertEquals(100.0, (float) $this->wallet->fresh()->balance);
+        $this->assertTrue((bool) data_get($walletTx->fresh()->metadata, 'hidden_by_member'));
         $this->assertDatabaseHas('member_trash_items', [
             'user_id' => $this->member->id,
             'item_type' => 'withdrawal',

@@ -102,6 +102,40 @@ class Transaction extends Model
             && ! $this->isHiddenByMember();
     }
 
+    /**
+     * Retrait lié (metadata.withdrawal_id ou rapprochement montant / date).
+     */
+    public function relatedWithdrawal(): ?Withdrawal
+    {
+        if ($this->type !== 'withdrawal') {
+            return null;
+        }
+
+        $withdrawalId = data_get($this->metadata, 'withdrawal_id');
+        if (filled($withdrawalId)) {
+            return Withdrawal::query()
+                ->where('user_id', $this->user_id)
+                ->whereKey($withdrawalId)
+                ->first();
+        }
+
+        if (! $this->created_at) {
+            return null;
+        }
+
+        $amount = abs((float) $this->amount);
+
+        return Withdrawal::query()
+            ->where('user_id', $this->user_id)
+            ->where('amount', $amount)
+            ->whereBetween('created_at', [
+                $this->created_at->copy()->subMinutes(10),
+                $this->created_at->copy()->addMinutes(10),
+            ])
+            ->orderByDesc('id')
+            ->first();
+    }
+
     public function scopeType($query, $type)
     {
         return $query->where('type', $type);
