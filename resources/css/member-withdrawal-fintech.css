@@ -316,6 +316,18 @@
   display: none !important;
 }
 
+.member-wallet-tx-sheet {
+  z-index: 220;
+}
+
+.member-wallet-tx-sheet.is-open {
+  display: flex !important;
+}
+
+body.member-wallet-tx-sheet-open {
+  overflow: hidden;
+}
+
 .member-pay-result-overlay.is-hiding {
   opacity: 0;
   transition: opacity 0.2s ease;

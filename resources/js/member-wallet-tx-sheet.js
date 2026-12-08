@@ -1,9 +1,35 @@
+function decodeWalletTxPayload(raw) {
+    if (!raw) {
+        return null;
+    }
+
+    try {
+        // Prefer base64 (évite les soucis d’attributs HTML / apostrophes).
+        if (/^[A-Za-z0-9+/=]+$/.test(raw) && raw.length % 4 === 0) {
+            return JSON.parse(atob(raw));
+        }
+    } catch (e) {
+        // fall through to JSON
+    }
+
+    try {
+        return JSON.parse(raw);
+    } catch (e) {
+        return null;
+    }
+}
+
 function initWalletTxSheet() {
     const sheet = document.querySelector('[data-wallet-tx-sheet]');
     if (!sheet || sheet.dataset.walletTxInit === '1') {
         return;
     }
     sheet.dataset.walletTxInit = '1';
+
+    // Sortir du main (overflow-x: hidden) pour un vrai fixed plein écran.
+    if (sheet.parentElement !== document.body) {
+        document.body.appendChild(sheet);
+    }
 
     const card = sheet.querySelector('[data-wallet-tx-card]');
     const titleEl = sheet.querySelector('[data-wallet-tx-title]');
@@ -28,7 +54,7 @@ function initWalletTxSheet() {
 
     function open(payload) {
         if (!payload || !card) {
-            return;
+            return false;
         }
 
         const variant = variants.indexOf(payload.variant) !== -1 ? payload.variant : 'pending';
@@ -47,28 +73,34 @@ function initWalletTxSheet() {
         setIcon(payload.icon || 'clock');
 
         sheet.hidden = false;
-        document.body.classList.add('overflow-hidden');
+        sheet.classList.add('is-open');
+        document.body.classList.add('overflow-hidden', 'member-wallet-tx-sheet-open');
+        return true;
     }
 
     function close() {
         sheet.hidden = true;
-        document.body.classList.remove('overflow-hidden');
+        sheet.classList.remove('is-open');
+        document.body.classList.remove('overflow-hidden', 'member-wallet-tx-sheet-open');
     }
 
-    document.querySelectorAll('[data-wallet-tx-open]').forEach(function (el) {
-        el.addEventListener('click', function (event) {
-            if (el.tagName === 'TR' && event.target.closest('form, button, a, input')) {
-                return;
-            }
+    document.addEventListener('click', function (event) {
+        const el = event.target.closest('[data-wallet-tx-open]');
+        if (!el || !document.contains(el)) {
+            return;
+        }
 
-            let payload = null;
-            try {
-                payload = JSON.parse(el.getAttribute('data-wallet-tx-open') || '{}');
-            } catch (e) {
-                payload = null;
-            }
-            open(payload);
-        });
+        if (el.tagName === 'TR' && event.target.closest('form, button, a, input')) {
+            return;
+        }
+
+        const payload = decodeWalletTxPayload(
+            el.getAttribute('data-wallet-tx-open') || ''
+        );
+
+        if (payload && open(payload)) {
+            event.preventDefault();
+        }
     });
 
     sheet.querySelectorAll('[data-wallet-tx-close]').forEach(function (btn) {
@@ -88,6 +120,10 @@ function initWalletTxSheet() {
     });
 }
 
-document.addEventListener('DOMContentLoaded', initWalletTxSheet);
+if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', initWalletTxSheet);
+} else {
+    initWalletTxSheet();
+}
 
 export { initWalletTxSheet };

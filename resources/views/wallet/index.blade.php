@@ -94,7 +94,7 @@
                         @forelse($transactions as $transaction)
                             <tr
                                 class="transition-colors cursor-pointer hover:bg-slate-50 dark:hover:bg-slate-800/50"
-                                data-wallet-tx-open="{{ e(json_encode($transaction->memberDetailPayload(), JSON_UNESCAPED_UNICODE)) }}"
+                                data-wallet-tx-open="{{ base64_encode(json_encode($transaction->memberDetailPayload())) }}"
                             >
                                 <td class="text-[var(--text-secondary)] text-[10px] sm:text-sm">
                                     {{ $transaction->created_at->format('d/m/Y H:i') }}
