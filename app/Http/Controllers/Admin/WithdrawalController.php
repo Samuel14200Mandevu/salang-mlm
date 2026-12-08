@@ -98,7 +98,7 @@ class WithdrawalController extends Controller
         $withdrawal = Withdrawal::findOrFail($id);
 
         if ($withdrawal->status !== 'pending' && $withdrawal->status !== 'processing') {
-            return redirect()->route('admin.withdrawals.index')
+            return redirect()->route('admin.withdrawals')
                 ->with('error', 'Ce retrait ne peut pas être approuvé.');
         }
 
@@ -155,7 +155,7 @@ class WithdrawalController extends Controller
                 'admin_id' => auth()->id(),
             ]);
 
-            return redirect()->route('admin.withdrawals.index')
+            return redirect()->route('admin.withdrawals')
                 ->with('success', "Retrait #{$withdrawal->id} approuvé avec succès.");
 
         } catch (\Exception $e) {
@@ -180,7 +180,7 @@ class WithdrawalController extends Controller
         $withdrawal = Withdrawal::findOrFail($id);
 
         if ($withdrawal->status !== 'pending' && $withdrawal->status !== 'processing') {
-            return redirect()->route('admin.withdrawals.index')
+            return redirect()->route('admin.withdrawals')
                 ->with('error', 'Ce retrait ne peut pas être rejeté.');
         }
 
@@ -231,7 +231,7 @@ class WithdrawalController extends Controller
                 'admin_id' => auth()->id(),
             ]);
 
-            return redirect()->route('admin.withdrawals.index')
+            return redirect()->route('admin.withdrawals')
                 ->with('success', "Retrait #{$withdrawal->id} rejeté.");
 
         } catch (\Exception $e) {

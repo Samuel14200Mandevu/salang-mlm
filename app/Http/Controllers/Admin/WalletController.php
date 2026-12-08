@@ -153,7 +153,7 @@ class WalletController extends Controller
             DB::commit();
 
             $action = $request->type === 'credit' ? 'crédité' : 'débité';
-            return redirect()->route('admin.wallets.index')
+            return redirect()->route('admin.wallets')
                 ->with('success', "Solde {$action} de " . number_format(abs($amount), 2) . " $ avec succès.");
 
         } catch (\Exception $e) {
@@ -183,7 +183,7 @@ class WalletController extends Controller
             'admin_id' => auth()->id(),
         ]);
 
-        return redirect()->route('admin.wallets.index')
+        return redirect()->route('admin.wallets')
             ->with('success', "Portefeuille {$status} avec succès.");
     }
 
