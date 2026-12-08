@@ -799,7 +799,8 @@
   object-fit: contain;
 }
 
-.member-app .optgw-channel--card .optgw-channel__mark--logo {
+.member-app .optgw-channel--card .optgw-channel__mark--logo,
+.member-app .optgw-channel--mobile_money .optgw-channel__mark--logo {
   width: 5.75rem;
   height: 3.15rem;
   padding: 0.35rem 0.45rem;
@@ -809,8 +810,13 @@
   gap: 0.4rem;
 }
 
-.member-app .optgw-channel--card .optgw-channel__logo {
+.member-app .optgw-channel--card .optgw-channel__logo,
+.member-app .optgw-channel--mobile_money .optgw-channel__logo {
   height: 2.1rem;
+  max-width: 5rem;
+}
+
+.member-app .optgw-channel--card .optgw-channel__logo {
   max-width: 2.55rem;
 }
 
@@ -879,7 +885,8 @@
     height: 2.55rem;
   }
 
-  .member-app .optgw-channel--card .optgw-channel__mark--logo {
+  .member-app .optgw-channel--card .optgw-channel__mark--logo,
+  .member-app .optgw-channel--mobile_money .optgw-channel__mark--logo {
     width: 6.5rem;
     height: 3.4rem;
   }
@@ -887,6 +894,11 @@
   .member-app .optgw-channel--card .optgw-channel__logo {
     height: 2.35rem;
     max-width: 2.9rem;
+  }
+
+  .member-app .optgw-channel--mobile_money .optgw-channel__logo {
+    height: 2.35rem;
+    max-width: 5.8rem;
   }
 
   .member-app .optgw-channel__label {

@@ -40,7 +40,7 @@
         'illicocash' => ['illicocash.png'],
         'card' => ['visa.png', 'MisterCard.png'],
         'pepele' => ['pplemobile.png'],
-        'mobile_money' => ['payement.jpeg'],
+        'mobile_money' => ['tous-operateurs.png'],
     ];
     $marks = [
         'mpesa' => 'M',
@@ -71,7 +71,7 @@
                     @endphp
                     <button
                         type="button"
-                        class="optgw-channel optgw-channel--{{ $key }} {{ count($keys) === 1 || $key === 'card' ? 'optgw-channel--wide' : '' }} {{ $isSelected ? 'is-selected' : '' }}"
+                        class="optgw-channel optgw-channel--{{ $key }} {{ count($keys) === 1 || in_array($key, ['card', 'mobile_money'], true) ? 'optgw-channel--wide' : '' }} {{ $isSelected ? 'is-selected' : '' }}"
                         data-optgateway-channel="{{ $key }}"
                         data-requires-phone="{{ $requiresPhone ? '1' : '0' }}"
                         data-min-usd="{{ $minUsd }}"
