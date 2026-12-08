@@ -135,12 +135,12 @@
                                         ])
                                     @elseif($transaction->type === 'withdrawal')
                                         @php($relatedWithdrawal = $transaction->relatedWithdrawal())
-                                        @if($relatedWithdrawal)
+                                        @if($relatedWithdrawal && $relatedWithdrawal->canBeDismissedByMember())
                                             @include('withdrawal.partials.cancel-withdrawal-form', [
                                                 'withdrawal' => $relatedWithdrawal,
                                                 'iconOnly' => true,
                                             ])
-                                        @else
+                                        @elseif($transaction->canBeDismissedByMember())
                                             @include('wallet.partials.cancel-withdrawal-tx-form', [
                                                 'transaction' => $transaction,
                                                 'iconOnly' => true,

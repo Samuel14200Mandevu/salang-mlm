@@ -526,9 +526,9 @@ class WalletController extends Controller
                 return ['ok' => false, 'message' => 'Cette opération est déjà retirée de l’historique.', 'status' => 422];
             }
 
-            // Si le retrait métier existe, déléguer au flux dédié.
+            // Si le retrait métier est encore gérable, déléguer au flux dédié.
             $related = $locked->relatedWithdrawal();
-            if ($related) {
+            if ($related && $related->canBeDismissedByMember()) {
                 return [
                     'ok' => false,
                     'delegate_withdrawal_id' => $related->id,

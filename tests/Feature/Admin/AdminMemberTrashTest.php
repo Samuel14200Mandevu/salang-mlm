@@ -254,6 +254,61 @@ class AdminMemberTrashTest extends TestCase
         ]);
     }
 
+    public function test_wallet_trash_falls_back_when_related_withdrawal_already_hidden(): void
+    {
+        $this->wallet->update([
+            'balance' => 50,
+            'pending_balance' => 2,
+        ]);
+
+        $hiddenWithdrawal = Withdrawal::create([
+            'user_id' => $this->member->id,
+            'wallet_id' => $this->wallet->id,
+            'amount' => 2,
+            'fee' => 0,
+            'net_amount' => 2,
+            'method' => 'mobile_money',
+            'status' => 'failed',
+            'notes' => 'Échec',
+            'metadata' => [
+                'hidden_by_member' => true,
+                'hidden_by_member_at' => now()->toIso8601String(),
+            ],
+        ]);
+
+        $pendingTx = Transaction::create([
+            'user_id' => $this->member->id,
+            'wallet_id' => $this->wallet->id,
+            'type' => 'withdrawal',
+            'amount' => -2,
+            'fee' => 0,
+            'net_amount' => -2,
+            'balance_before' => 52,
+            'balance_after' => 50,
+            'status' => 'pending',
+            'provider' => 'optgateway',
+            'description' => 'Demande retrait Mobile Money OPTGateway (M-Pesa)',
+            'metadata' => [
+                'provider' => 'mpesa',
+                'withdrawal_id' => $hiddenWithdrawal->id,
+            ],
+        ]);
+
+        $this->assertTrue($pendingTx->relatedWithdrawal()->is($hiddenWithdrawal));
+        $this->assertFalse($hiddenWithdrawal->canBeDismissedByMember());
+        $this->assertTrue($pendingTx->canBeDismissedByMember());
+
+        $this->actingAs($this->member)
+            ->post(route('wallet.withdrawals.cancel', $pendingTx))
+            ->assertRedirect(route('wallet.index'));
+
+        $pendingTx->refresh();
+        $this->wallet->refresh();
+        $this->assertSame('cancelled', $pendingTx->status);
+        $this->assertEquals(52.0, (float) $this->wallet->balance);
+        $this->assertEquals(0.0, (float) $this->wallet->pending_balance);
+    }
+
     public function test_admin_can_purge_trash_item(): void
     {
         $item = MemberTrashItem::create([
