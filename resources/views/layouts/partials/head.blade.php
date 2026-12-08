@@ -120,6 +120,12 @@
             }
         }
 
+        html.confirm-dialog-open,
+        html.confirm-dialog-open body {
+            overflow: hidden;
+            touch-action: none;
+        }
+
         /* ===== CONFIRMATION DIALOG ===== */
         .confirm-overlay {
             position: fixed;
@@ -131,26 +137,37 @@
             justify-content: center;
             opacity: 0;
             visibility: hidden;
-            transition: all 0.3s ease;
+            transition: opacity 0.25s ease, visibility 0.25s ease;
             backdrop-filter: blur(4px);
+            -webkit-backdrop-filter: blur(4px);
+            padding: 1rem;
         }
         .confirm-overlay.active {
             opacity: 1;
             visibility: visible;
+        }
+        .confirm-overlay[hidden] {
+            display: none !important;
+        }
+        .confirm-overlay.active[hidden] {
+            display: flex !important;
         }
         .confirm-dialog {
             background: var(--bg-card);
             border-radius: var(--radius-lg);
             padding: 2rem;
             max-width: 420px;
-            width: 90%;
+            width: 100%;
             box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
-            transform: scale(0.9) translateY(20px);
-            transition: all 0.3s ease;
+            transform: scale(0.94) translateY(16px);
+            transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1);
             border: 1px solid var(--border-color);
         }
         .confirm-overlay.active .confirm-dialog {
             transform: scale(1) translateY(0);
+        }
+        .confirm-dialog__handle {
+            display: none;
         }
         .confirm-dialog .icon {
             width: 56px;
@@ -194,14 +211,15 @@
             justify-content: center;
         }
         .confirm-dialog .actions .btn {
-            padding: 0.5rem 1.5rem;
+            padding: 0.65rem 1.25rem;
             border-radius: var(--radius-md);
             font-weight: 600;
             font-size: 0.875rem;
             cursor: pointer;
-            transition: all 0.3s ease;
+            transition: all 0.2s ease;
             border: none;
-            min-width: 100px;
+            min-width: 110px;
+            flex: 1;
         }
         .confirm-dialog .actions .btn-cancel {
             background: var(--bg-secondary);
@@ -217,7 +235,7 @@
         }
         .confirm-dialog .actions .btn-confirm:hover {
             background: #dc2626;
-            transform: translateY(-2px);
+            transform: translateY(-1px);
             box-shadow: 0 4px 12px rgba(239, 68, 68, 0.3);
         }
         .confirm-dialog .actions .btn-confirm.success {
@@ -227,11 +245,39 @@
             background: #16a34a;
             box-shadow: 0 4px 12px rgba(34, 197, 94, 0.3);
         }
+        .confirm-dialog .actions .btn-confirm.warning {
+            background: #f59e0b;
+        }
+        .confirm-dialog .actions .btn-confirm.warning:hover {
+            background: #d97706;
+            box-shadow: 0 4px 12px rgba(245, 158, 11, 0.3);
+        }
 
         @media (max-width: 767px) {
+            .confirm-overlay {
+                align-items: flex-end;
+                padding: 0;
+            }
             .confirm-dialog {
-                padding: 1.5rem;
-                max-width: 95%;
+                padding: 0.75rem 1.25rem calc(1.25rem + env(safe-area-inset-bottom, 0px));
+                max-width: none;
+                width: 100%;
+                border-radius: 1.25rem 1.25rem 0 0;
+                border-left: none;
+                border-right: none;
+                border-bottom: none;
+                transform: translateY(100%);
+            }
+            .confirm-overlay.active .confirm-dialog {
+                transform: translateY(0);
+            }
+            .confirm-dialog__handle {
+                display: block;
+                width: 2.5rem;
+                height: 0.28rem;
+                border-radius: 999px;
+                background: color-mix(in srgb, var(--text-secondary) 35%, transparent);
+                margin: 0.15rem auto 1rem;
             }
             .confirm-dialog .icon {
                 width: 48px;
@@ -239,15 +285,22 @@
                 font-size: 1.5rem;
             }
             .confirm-dialog h3 {
-                font-size: 1rem;
+                font-size: 1.05rem;
             }
             .confirm-dialog p {
-                font-size: 0.813rem;
+                font-size: 0.875rem;
+                margin-bottom: 1.25rem;
+            }
+            .confirm-dialog .actions {
+                flex-direction: column-reverse;
+                gap: 0.6rem;
             }
             .confirm-dialog .actions .btn {
-                padding: 0.375rem 1rem;
-                font-size: 0.813rem;
-                min-width: 80px;
+                padding: 0.85rem 1rem;
+                font-size: 0.938rem;
+                min-width: 0;
+                width: 100%;
+                border-radius: 0.85rem;
             }
         }
     </style>

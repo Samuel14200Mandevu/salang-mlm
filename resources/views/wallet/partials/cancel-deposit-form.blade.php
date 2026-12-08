@@ -4,19 +4,24 @@
     $iconOnly = $iconOnly ?? false;
     $canDismiss = $deposit->canBeDismissedByMember();
     $isPending = $deposit->status === 'pending';
-    $confirm = $isPending
-        ? 'Annuler ce dépôt en attente ? Aucun montant ne sera débité ni crédité.'
+    $confirmTitle = $isPending ? 'Annuler ce dépôt ?' : 'Retirer de l’historique ?';
+    $confirmMessage = $isPending
+        ? 'Ce dépôt en attente sera annulé. Aucun montant ne sera débité ni crédité sur votre solde.'
         : ($deposit->status === 'completed'
-            ? 'Retirer ce dépôt de votre historique ? Le solde ne change pas.'
-            : 'Retirer ce dépôt de votre historique ?');
+            ? 'Le dépôt disparaîtra de votre historique. Votre solde ne change pas.'
+            : 'Cette opération disparaîtra de votre historique.');
+    $confirmAction = $isPending ? 'Annuler le dépôt' : 'Supprimer';
     $label = $isPending ? 'Annuler le dépôt' : 'Supprimer de l’historique';
 @endphp
 @if($canDismiss)
     <form
         method="POST"
         action="{{ route('wallet.deposits.cancel', $deposit) }}"
-        class="{{ $iconOnly ? 'member-wallet-cancel-form shrink-0' : ($compact ? 'inline' : 'mt-3 w-full') }}"
-        onsubmit="return confirm(@js($confirm));"
+        class="js-member-trash-confirm {{ $iconOnly ? 'member-wallet-cancel-form shrink-0' : ($compact ? 'inline' : 'mt-3 w-full') }}"
+        data-confirm-title="{{ $confirmTitle }}"
+        data-confirm-message="{{ $confirmMessage }}"
+        data-confirm-action="{{ $confirmAction }}"
+        data-confirm-type="{{ $isPending ? 'warning' : 'danger' }}"
     >
         @csrf
         @if($iconOnly)
