@@ -424,8 +424,8 @@ class WalletController extends Controller
     }
 
     /**
-     * Annule un dépôt pending, ou retire de l'historique un dépôt failed/cancelled.
-     * N'altère jamais le solde wallet ; refuse les dépôts completed.
+     * Annule un dépôt pending, ou retire de l'historique un dépôt failed/cancelled/completed.
+     * N'altère jamais le solde wallet (y compris pour un dépôt completed masqué).
      */
     public function cancelDeposit(Request $request, Transaction $transaction)
     {
@@ -445,15 +445,7 @@ class WalletController extends Controller
                 return ['ok' => false, 'message' => 'Seuls les dépôts peuvent être gérés ici.', 'status' => 422];
             }
 
-            if ($locked->status === 'completed') {
-                return [
-                    'ok' => false,
-                    'message' => 'Un dépôt confirmé ne peut pas être supprimé.',
-                    'status' => 422,
-                ];
-            }
-
-            if (! in_array($locked->status, ['pending', 'failed', 'cancelled'], true)) {
+            if (! in_array($locked->status, ['pending', 'failed', 'cancelled', 'completed'], true)) {
                 return [
                     'ok' => false,
                     'message' => 'Ce dépôt ne peut pas être retiré (statut '.$locked->status.').',
@@ -471,6 +463,7 @@ class WalletController extends Controller
                 $action = 'cancelled';
                 $message = 'Dépôt annulé. Il n’attend plus de confirmation réseau.';
             } else {
+                // failed / cancelled / completed : masquage historique uniquement (solde intact).
                 $meta['hidden_by_member'] = true;
                 $meta['hidden_by_member_at'] = now()->toIso8601String();
                 $action = 'hidden';

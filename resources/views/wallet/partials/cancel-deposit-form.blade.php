@@ -6,7 +6,9 @@
     $isPending = $deposit->status === 'pending';
     $confirm = $isPending
         ? 'Annuler ce dépôt en attente ? Aucun montant ne sera débité ni crédité.'
-        : 'Retirer ce dépôt de votre historique ?';
+        : ($deposit->status === 'completed'
+            ? 'Retirer ce dépôt de votre historique ? Le solde ne change pas.'
+            : 'Retirer ce dépôt de votre historique ?');
     $label = $isPending ? 'Annuler le dépôt' : 'Supprimer de l’historique';
 @endphp
 @if($canDismiss)

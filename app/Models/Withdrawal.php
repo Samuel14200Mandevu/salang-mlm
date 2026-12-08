@@ -94,7 +94,7 @@ class Withdrawal extends Model
 
     public function canBeDismissedByMember(): bool
     {
-        return in_array($this->status, ['pending', 'failed', 'cancelled', 'rejected'], true)
+        return in_array($this->status, ['pending', 'failed', 'cancelled', 'rejected', 'completed', 'approved'], true)
             && ! $this->isHiddenByMember();
     }
 

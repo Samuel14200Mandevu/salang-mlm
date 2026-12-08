@@ -98,7 +98,7 @@ class Transaction extends Model
     public function canBeDismissedByMember(): bool
     {
         return $this->type === 'deposit'
-            && in_array($this->status, ['pending', 'failed', 'cancelled'], true)
+            && in_array($this->status, ['pending', 'failed', 'cancelled', 'completed'], true)
             && ! $this->isHiddenByMember();
     }
 

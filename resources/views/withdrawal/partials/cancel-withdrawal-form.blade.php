@@ -6,7 +6,9 @@
     $isPending = $withdrawal->status === 'pending';
     $confirm = $isPending
         ? 'Annuler ce retrait en attente ? Le montant sera remis sur votre solde.'
-        : 'Retirer ce retrait de votre historique ?';
+        : (in_array($withdrawal->status, ['completed', 'approved'], true)
+            ? 'Retirer ce retrait de votre historique ? Le solde ne change pas.'
+            : 'Retirer ce retrait de votre historique ?');
     $label = $isPending ? 'Annuler le retrait' : 'Supprimer de l’historique';
 @endphp
 @if($canDismiss)

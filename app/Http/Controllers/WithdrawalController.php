@@ -334,10 +334,10 @@ class WithdrawalController extends Controller
                 return ['ok' => false, 'message' => 'Retrait introuvable.', 'status' => 404];
             }
 
-            if ($withdrawal->status === 'completed' || $withdrawal->status === 'approved' || $withdrawal->status === 'processing') {
+            if ($withdrawal->status === 'processing') {
                 return [
                     'ok' => false,
-                    'message' => 'Ce retrait ne peut plus être annulé.',
+                    'message' => 'Ce retrait est en cours de traitement et ne peut pas être retiré.',
                     'status' => 422,
                 ];
             }
@@ -345,7 +345,7 @@ class WithdrawalController extends Controller
             $meta = is_array($withdrawal->metadata) ? $withdrawal->metadata : [];
             $statusBefore = $withdrawal->status;
 
-            // Pending : recréditer le solde. Failed/cancelled/rejected : masquer de l’historique.
+            // Pending : recréditer le solde. Autres (y compris completed) : masquer de l’historique.
             if ($withdrawal->status === 'pending') {
                 $wallet = Wallet::query()->whereKey($withdrawal->wallet_id)->lockForUpdate()->first();
                 if (! $wallet) {
@@ -422,7 +422,7 @@ class WithdrawalController extends Controller
                 ];
             }
 
-            if (! in_array($withdrawal->status, ['failed', 'cancelled', 'rejected'], true)) {
+            if (! in_array($withdrawal->status, ['failed', 'cancelled', 'rejected', 'completed', 'approved'], true)) {
                 return [
                     'ok' => false,
                     'message' => 'Ce retrait ne peut pas être retiré de l’historique.',

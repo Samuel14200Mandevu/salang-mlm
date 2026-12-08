@@ -148,6 +148,42 @@ class AdminMemberTrashTest extends TestCase
             ->assertStatus(403);
     }
 
+    public function test_member_can_hide_completed_withdrawal_from_history(): void
+    {
+        $this->wallet->update([
+            'balance' => 100,
+            'pending_balance' => 0,
+        ]);
+
+        $withdrawal = Withdrawal::create([
+            'user_id' => $this->member->id,
+            'wallet_id' => $this->wallet->id,
+            'amount' => 18,
+            'fee' => 0,
+            'net_amount' => 18,
+            'method' => 'guichet',
+            'status' => 'completed',
+            'notes' => 'Remis',
+            'metadata' => [],
+            'completed_at' => now(),
+        ]);
+
+        $this->actingAs($this->member)
+            ->post(route('withdrawal.cancel', $withdrawal->id))
+            ->assertRedirect(route('withdrawal.index'));
+
+        $fresh = $withdrawal->fresh();
+        $this->assertSame('completed', $fresh->status);
+        $this->assertTrue((bool) data_get($fresh->metadata, 'hidden_by_member'));
+        $this->assertEquals(100.0, (float) $this->wallet->fresh()->balance);
+        $this->assertDatabaseHas('member_trash_items', [
+            'user_id' => $this->member->id,
+            'item_type' => 'withdrawal',
+            'action' => 'hidden',
+            'source_id' => $withdrawal->id,
+        ]);
+    }
+
     public function test_admin_can_purge_trash_item(): void
     {
         $item = MemberTrashItem::create([

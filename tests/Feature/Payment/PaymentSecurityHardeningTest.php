@@ -479,18 +479,27 @@ class PaymentSecurityHardeningTest extends TestCase
         $this->assertSame('pending', $tx->fresh()->status);
     }
 
-    public function test_member_cannot_cancel_completed_deposit(): void
+    public function test_member_can_hide_completed_deposit_from_history(): void
     {
         $owner = $this->createMember();
-        [, , $tx] = $this->createPendingDeposit($owner, 12, 'OG-CANCEL-3');
+        [, $wallet, $tx] = $this->createPendingDeposit($owner, 12, 'OG-CANCEL-3');
         $tx->update(['status' => 'completed']);
+        $balanceBefore = (float) $wallet->balance;
 
         $this->actingAs($owner)
-            ->from(route('wallet.deposit'))
             ->post(route('wallet.deposits.cancel', $tx))
-            ->assertRedirect(route('wallet.deposit'));
+            ->assertRedirect(route('wallet.index'));
 
-        $this->assertSame('completed', $tx->fresh()->status);
+        $fresh = $tx->fresh();
+        $this->assertSame('completed', $fresh->status);
+        $this->assertTrue((bool) data_get($fresh->metadata, 'hidden_by_member'));
+        $this->assertEqualsWithDelta($balanceBefore, (float) $wallet->fresh()->balance, 0.01);
+        $this->assertDatabaseHas('member_trash_items', [
+            'user_id' => $owner->id,
+            'item_type' => 'deposit',
+            'action' => 'hidden',
+            'reference' => 'OG-CANCEL-3',
+        ]);
     }
 
     public function test_member_can_hide_failed_deposit_from_history(): void
