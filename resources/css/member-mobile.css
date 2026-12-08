@@ -503,8 +503,29 @@
     background: var(--bg-navbar, #ffffff);
     color: var(--text-primary);
     flex-shrink: 0;
-    border-bottom: 1px solid var(--border-color, var(--border-light));
+    border-bottom: none;
     box-shadow: none;
+  }
+
+  /* Liseré bas du drawer : grade → or (comme la barre titre) */
+  .member-app #sidebar .sidebar-mobile-drawer-head::after {
+    content: '';
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    height: 2px;
+    pointer-events: none;
+    background: linear-gradient(
+      90deg,
+      var(--member-rank-accent, #184f94) 0%,
+      color-mix(
+        in srgb,
+        var(--member-rank-accent, #1e5dad) 65%,
+        var(--color-accent-500, #d4af37) 35%
+      ) 48%,
+      var(--color-accent-500, #d4af37) 100%
+    );
   }
 
   .member-app #sidebar .sidebar-mobile-drawer-head__close {
