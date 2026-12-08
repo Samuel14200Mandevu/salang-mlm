@@ -3,6 +3,7 @@
 
 namespace App\Models;
 
+use App\Support\OptGatewayChannels;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 
@@ -101,14 +102,124 @@ class Withdrawal extends Model
     public function getStatusLabelAttribute()
     {
         $labels = [
-            'pending' => 'Pending',
-            'approved' => 'Approved',
-            'completed' => 'Completed',
-            'rejected' => 'Rejected',
-            'failed' => 'Failed',
-            'cancelled' => 'Cancelled',
+            'pending' => 'En attente',
+            'approved' => 'Approuvé',
+            'processing' => 'En cours',
+            'completed' => 'Terminé',
+            'rejected' => 'Refusé',
+            'failed' => 'Échec',
+            'cancelled' => 'Annulé',
         ];
         return $labels[$this->status] ?? ucfirst($this->status);
+    }
+
+    /**
+     * Payload UI pour le détail inline (feuille / overlay).
+     *
+     * @return array{
+     *     id: int|string,
+     *     variant: string,
+     *     title: string,
+     *     subtitle: string,
+     *     icon: string,
+     *     amount: string,
+     *     type: string,
+     *     date: string,
+     *     reference: string,
+     *     status: string
+     * }
+     */
+    public function memberDetailPayload(): array
+    {
+        $status = (string) $this->status;
+        $methodLabels = [
+            'guichet' => 'Guichet',
+            'crypto' => 'Crypto',
+            'mobile_money' => 'Mobile Money',
+            'bank' => 'Banque',
+        ];
+        $method = $methodLabels[$this->method] ?? ucfirst((string) $this->method);
+        if ($this->method === 'mobile_money') {
+            $channel = data_get($this->metadata, 'channel_label')
+                ?: OptGatewayChannels::label((string) ($this->payment_address ?? 'mobile_money'));
+            $method = 'Opérateurs · '.$channel;
+        }
+
+        $dateSource = $this->completed_at ?? $this->processed_at ?? $this->created_at;
+        $reference = $this->receipt_number
+            ?: ('#WD-'.str_pad((string) $this->id, 6, '0', STR_PAD_LEFT));
+
+        $screen = match ($status) {
+            'completed' => [
+                'variant' => 'success',
+                'title' => 'Paiement réussi !',
+                'subtitle' => 'Votre retrait a été traité avec succès !',
+                'icon' => 'check',
+            ],
+            'approved' => [
+                'variant' => 'approved',
+                'title' => 'Retrait approuvé !',
+                'subtitle' => 'Votre demande a été approuvée. Le transfert sera finalisé sous peu.',
+                'icon' => 'check',
+            ],
+            'processing' => [
+                'variant' => 'processing',
+                'title' => 'Paiement en cours',
+                'subtitle' => 'Votre retrait est en cours de traitement.',
+                'icon' => 'clock',
+            ],
+            'pending' => [
+                'variant' => 'pending',
+                'title' => 'Retrait en attente',
+                'subtitle' => match ($this->method) {
+                    'guichet' => 'Présentez-vous au guichet pour retirer vos espèces.',
+                    'mobile_money' => 'Demande Mobile Money OPTGateway enregistrée. Le transfert sera effectué après validation.',
+                    default => 'Votre demande est enregistrée et en attente de validation.',
+                },
+                'icon' => 'clock',
+            ],
+            'rejected' => [
+                'variant' => 'failed',
+                'title' => 'Retrait refusé',
+                'subtitle' => $this->notes
+                    ?: 'Votre demande de retrait a été refusée. Veuillez choisir une autre méthode.',
+                'icon' => 'x',
+            ],
+            'cancelled' => [
+                'variant' => 'cancelled',
+                'title' => 'Retrait annulé',
+                'subtitle' => $this->notes && ! str_starts_with((string) $this->notes, 'Rejeté:')
+                    ? $this->notes
+                    : 'Ce retrait a été annulé. Le montant a été recrédité sur votre portefeuille.',
+                'icon' => 'x',
+            ],
+            'failed' => [
+                'variant' => 'failed',
+                'title' => 'Retrait refusé',
+                'subtitle' => $this->notes
+                    ?: 'Veuillez choisir une autre méthode de paiement.',
+                'icon' => 'x',
+            ],
+            default => [
+                'variant' => 'pending',
+                'title' => 'Détail du retrait',
+                'subtitle' => 'Statut : '.ucfirst($status),
+                'icon' => 'clock',
+            ],
+        };
+
+        return [
+            'id' => $this->id,
+            'variant' => $screen['variant'],
+            'title' => $screen['title'],
+            'subtitle' => $screen['subtitle'],
+            'icon' => $screen['icon'],
+            'amount' => '-$'.number_format((float) $this->amount, 2),
+            'type' => $method,
+            'date' => $dateSource?->locale(app()->getLocale())->translatedFormat('d M Y, H:i') ?? '—',
+            'reference' => $reference,
+            'status' => $this->status_label,
+        ];
     }
 
     public function getStatusColorAttribute()

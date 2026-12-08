@@ -69,8 +69,12 @@
 
                 <div class="space-y-2 sm:space-y-3 max-h-[400px] overflow-y-auto custom-scrollbar">
                     @forelse($deposits ?? [] as $deposit)
-                        <div class="flex flex-wrap items-center justify-between p-3 bg-[var(--bg-secondary)] rounded-lg gap-2">
-                            <div class="min-w-0 flex-1">
+                        <div class="member-wallet-history-row flex flex-wrap items-center justify-between p-3 bg-[var(--bg-secondary)] rounded-lg gap-2">
+                            <button
+                                type="button"
+                                class="min-w-0 flex-1 text-left bg-transparent border-0 p-0 cursor-pointer font-inherit"
+                                data-wallet-tx-open="{{ base64_encode(json_encode($deposit->memberDetailPayload())) }}"
+                            >
                                 <p class="font-semibold text-green-600 text-sm">+${{ number_format($deposit->amount, 2) }}</p>
                                 <p class="text-xs text-[var(--text-secondary)]">
                                     {{ $deposit->created_at->format('d/m/Y H:i') }}
@@ -78,7 +82,7 @@
                                         · {{ $deposit->reference }}
                                     @endif
                                 </p>
-                            </div>
+                            </button>
                             <div class="flex items-center gap-2">
                                 @php
                                     $depositBadge = match ($deposit->status) {
@@ -102,6 +106,8 @@
         </div>
     </div>
 </div>
+
+@include('wallet.partials.transaction-detail-sheet')
 @endsection
 
 @if(!empty($autoRefreshPending))

@@ -44,7 +44,11 @@
                     };
                 @endphp
                 <li class="member-wallet-history-row flex items-center gap-1.5">
-                    <a href="{{ route('withdrawal.show', $withdrawal->id) }}" class="member-fintech-tx min-w-0 flex-1">
+                    <a
+                        href="{{ route('withdrawal.show', $withdrawal->id) }}"
+                        class="member-fintech-tx min-w-0 flex-1"
+                        data-wallet-tx-open="{{ base64_encode(json_encode($withdrawal->memberDetailPayload())) }}"
+                    >
                         <span class="member-fintech-tx__icon member-withdraw-tx__icon">R</span>
                         <div class="member-fintech-tx__body">
                             <p class="member-fintech-tx__title">{{ $method }}</p>

@@ -96,7 +96,11 @@
                             @forelse($withdrawals ?? [] as $withdrawal)
                                 <tr class="member-wallet-history-row">
                                     <td colspan="4" class="p-0">
-                                        <a href="{{ route('withdrawal.show', $withdrawal->id) }}" class="member-withdraw-history-row">
+                                        <a
+                                            href="{{ route('withdrawal.show', $withdrawal->id) }}"
+                                            class="member-withdraw-history-row"
+                                            data-wallet-tx-open="{{ base64_encode(json_encode($withdrawal->memberDetailPayload())) }}"
+                                        >
                                             <span class="member-withdraw-history-row__date text-[var(--text-secondary)] text-sm whitespace-nowrap">
                                                 {{ $withdrawal->created_at->format('d/m/Y H:i') }}
                                             </span>
@@ -141,4 +145,6 @@
         </div>
     </div>
 </div>
+
+@include('wallet.partials.transaction-detail-sheet')
 @endsection

@@ -20,7 +20,11 @@
         <ul class="member-fintech-feed__list">
             @foreach($deposits as $deposit)
                 <li class="member-wallet-history-row flex items-center gap-1.5">
-                    <a href="{{ route('wallet.transactions.show', $deposit->id) }}" class="member-fintech-tx min-w-0 flex-1">
+                    <a
+                        href="{{ route('wallet.transactions.show', $deposit->id) }}"
+                        class="member-fintech-tx min-w-0 flex-1"
+                        data-wallet-tx-open="{{ base64_encode(json_encode($deposit->memberDetailPayload())) }}"
+                    >
                         <span class="member-fintech-tx__icon member-deposit-tx__icon">D</span>
                         <div class="member-fintech-tx__body">
                             <p class="member-fintech-tx__title">Dépôt</p>
