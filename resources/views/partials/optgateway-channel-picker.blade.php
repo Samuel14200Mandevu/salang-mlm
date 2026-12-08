@@ -10,10 +10,10 @@
      */
     $optChannels = $optChannels ?? \App\Support\OptGatewayChannels::all();
     $channelKeys = $channelKeys ?? array_keys($optChannels);
-    $selected = old('provider', $selected ?? 'mpesa');
-    if (! in_array($selected, $channelKeys, true)) {
-        $selected = $channelKeys[0] ?? 'mpesa';
-    }
+    $selected = old('provider', $selected ?? null);
+    $selected = is_string($selected) && $selected !== '' && in_array($selected, $channelKeys, true)
+        ? $selected
+        : null;
     $minFloor = (float) ($minFloor ?? 1);
     $groupOrder = ['illicocash', 'mobile_money', 'card', 'pepele'];
     $groupLabels = [
@@ -116,6 +116,7 @@
         data-optgateway-provider
         required
     >
+        <option value="" disabled @selected($selected === null)>Choisir un opérateur</option>
         @foreach ($channelKeys as $key)
             @php $ch = $optChannels[$key] ?? null; @endphp
             @continue(! $ch)
@@ -127,4 +128,7 @@
             >{{ $ch['label'] ?? $key }}</option>
         @endforeach
     </select>
+    <p class="member-withdraw-amount__avail mt-1" data-optgateway-choice-hint @if ($selected) hidden @endif>
+        Choisissez un opérateur pour continuer.
+    </p>
 </div>

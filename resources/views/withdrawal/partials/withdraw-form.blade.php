@@ -42,7 +42,7 @@
                     <svg fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="1.75"><path stroke-linecap="round" stroke-linejoin="round" d="M12 18h.01M7 21h10a2 2 0 002-2V5a2 2 0 00-2-2H7a2 2 0 00-2 2v14a2 2 0 002 2z"/></svg>
                 </span>
                 <span class="member-withdraw-method__body">
-                    <span class="member-withdraw-method__label">OPTGateway</span>
+                    <span class="member-withdraw-method__label">Opérateurs</span>
                     <span class="member-withdraw-method__hint">Mobile money · Orange · Airtel · M-Pesa</span>
                 </span>
                 <svg class="member-withdraw-method__chev" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7"/></svg>
@@ -73,7 +73,7 @@
             <option value="bank">bank</option>
         </select>
         <p class="member-withdraw-field__hint mt-2" data-withdraw-method-hint>
-            Guichet : accord au comptoir. OPTGateway : transfert Mobile Money après validation admin.
+            Guichet : accord au comptoir. Opérateurs : transfert Mobile Money après validation admin.
         </p>
     </div>
 
@@ -166,12 +166,12 @@
             </div>
 
             <div class="member-withdraw-dest hidden" data-withdraw-fields="mobile_money" hidden>
-                <p class="member-withdraw-field__label">Canal OPTGateway</p>
+                <p class="member-withdraw-field__label">Canal</p>
                 @include('partials.optgateway-channel-picker', [
                     'formId' => $formId,
                     'optChannels' => $optChannels,
                     'channelKeys' => $payoutChannels->keys()->all(),
-                    'selected' => old('provider', 'mpesa'),
+                    'selected' => old('provider'),
                     'minFloor' => 2,
                 ])
                 @error('provider')

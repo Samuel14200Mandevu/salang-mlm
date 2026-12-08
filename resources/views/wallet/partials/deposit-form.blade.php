@@ -42,7 +42,7 @@
                     <svg fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="1.75"><path stroke-linecap="round" stroke-linejoin="round" d="M12 18h.01M7 21h10a2 2 0 002-2V5a2 2 0 00-2-2H7a2 2 0 00-2 2v14a2 2 0 002 2z"/></svg>
                 </span>
                 <span class="member-withdraw-method__body">
-                    <span class="member-withdraw-method__label">OPTGateway</span>
+                    <span class="member-withdraw-method__label">Opérateurs</span>
                     <span class="member-withdraw-method__hint">Mobile money · Illicocash · Carte · Pepele</span>
                 </span>
                 <svg class="member-withdraw-method__chev" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7"/></svg>
@@ -133,7 +133,7 @@
         >
             <span class="member-withdraw-form__step">3</span>
             <h3 class="member-withdraw-form__section-title">Informations</h3>
-            <span class="member-withdraw-form__section-hint">optionnel</span>
+            <span class="member-withdraw-form__section-hint" data-withdraw-info-hint>optionnel</span>
             <svg class="member-withdraw-form__chev" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2" aria-hidden="true">
                 <path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7"/>
             </svg>
@@ -154,12 +154,12 @@
             </div>
 
             <div class="member-withdraw-dest hidden" data-withdraw-fields="mobile_money" hidden>
-                <p class="member-withdraw-field__label">Moyen de paiement OPTGateway</p>
+                <p class="member-withdraw-field__label">Moyen de paiement</p>
                 @include('partials.optgateway-channel-picker', [
                     'formId' => $formId,
                     'optChannels' => $optChannels,
                     'channelKeys' => ['illicocash', 'mpesa', 'orange', 'airtel', 'afrimoney', 'mobile_money', 'card', 'pepele'],
-                    'selected' => old('provider', 'mpesa'),
+                    'selected' => old('provider'),
                     'minFloor' => 1,
                 ])
                 @error('provider')

@@ -85,7 +85,46 @@ function initWithdrawForm(form) {
         if (requirePhoneFor === '' || activeMethod() !== requirePhoneFor) {
             return false;
         }
+        if (! activeProvider()) {
+            return false;
+        }
         return providerRequiresPhone(activeProvider());
+    }
+
+    function providerRequiredForActiveMethod() {
+        return activeMethod() === 'mobile_money';
+    }
+
+    function providerOkForActiveMethod() {
+        if (! providerRequiredForActiveMethod()) {
+            return true;
+        }
+        return activeProvider() !== '';
+    }
+
+    function syncInfoHint() {
+        const hint = form.querySelector('[data-withdraw-info-hint]');
+        if (!hint) {
+            return;
+        }
+        if (providerRequiredForActiveMethod()) {
+            hint.textContent = 'obligatoire';
+        } else {
+            hint.textContent = 'optionnel';
+        }
+    }
+
+    function syncProviderChoiceHint() {
+        const picker = form.querySelector('[data-optgateway-channel-picker]');
+        if (!picker) {
+            return;
+        }
+        const hint = picker.querySelector('[data-optgateway-choice-hint]');
+        if (!hint) {
+            return;
+        }
+        const show = providerRequiredForActiveMethod() && !providerOkForActiveMethod();
+        hint.hidden = !show;
     }
 
     function visiblePhoneInput() {
@@ -200,6 +239,8 @@ function initWithdrawForm(form) {
         syncFeeRateFromMethod(button);
         syncFieldRequirements();
         syncCollapsibleForMethod(method);
+        syncInfoHint();
+        syncProviderChoiceHint();
         updateSummary();
     }
 
@@ -221,6 +262,7 @@ function initWithdrawForm(form) {
 
         select.dispatchEvent(new Event('change', { bubbles: true }));
         syncOptGatewayPhoneUi();
+        syncProviderChoiceHint();
         updateSummary();
     }
 
@@ -258,9 +300,11 @@ function initWithdrawForm(form) {
             phoneOk = !!(phone && String(phone.value || '').trim().length >= 9);
         }
 
+        const providerOk = providerOkForActiveMethod();
+
         let effectiveMin = minAmount;
         const providerSelect = activeProviderSelect();
-        if (activeMethod() === 'mobile_money' && providerSelect && providerSelect.selectedOptions[0]) {
+        if (activeMethod() === 'mobile_money' && providerSelect && providerSelect.value && providerSelect.selectedOptions[0]) {
             const minUsd = parseFloat(providerSelect.selectedOptions[0].dataset.minUsd || '');
             if (Number.isFinite(minUsd) && minUsd > 0) {
                 effectiveMin = minUsd;
@@ -272,7 +316,7 @@ function initWithdrawForm(form) {
             amountOk = false;
         }
 
-        const canSubmit = amountOk && destOk && phoneOk;
+        const canSubmit = amountOk && destOk && phoneOk && providerOk;
 
         if (submitBtn) {
             submitBtn.disabled = !canSubmit;
@@ -327,6 +371,16 @@ function initWithdrawForm(form) {
     });
 
     form.addEventListener('submit', function (event) {
+        if (!providerOkForActiveMethod()) {
+            event.preventDefault();
+            syncCollapsibleForMethod('mobile_money');
+            syncProviderChoiceHint();
+            const firstChannel = form.querySelector('[data-optgateway-channel]');
+            if (firstChannel) {
+                firstChannel.focus();
+            }
+            return false;
+        }
         if (phoneRequiredForActiveMethod()) {
             const phone = visiblePhoneInput();
             if (!phone || String(phone.value || '').trim().length < 9) {

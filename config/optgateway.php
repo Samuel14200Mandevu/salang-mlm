@@ -89,7 +89,7 @@ return [
         ],
         // Canal générique : laisse le client choisir sur la page OPTGateway.
         'mobile_money' => [
-            'label' => 'Mobile Money (tous opérateurs)',
+            'label' => 'Tous opérateurs',
             'hint' => 'Choix sur la page OPTGateway',
             'group' => 'mobile_money',
             'api_methods' => ['mobile_money'],
