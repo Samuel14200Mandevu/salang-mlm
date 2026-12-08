@@ -53,23 +53,24 @@
         ],
         'rejected' => [
             'variant' => 'failed',
-            'title' => 'Paiement échoué !',
+            'title' => 'Retrait refusé',
             'subtitle' => $withdrawal->notes
                 ?: 'Votre demande de retrait a été refusée. Veuillez choisir une autre méthode.',
             'button' => 'Retour',
             'icon' => 'x',
         ],
         'cancelled' => [
-            'variant' => 'failed',
-            'title' => 'Paiement échoué !',
-            'subtitle' => $withdrawal->notes
-                ?: 'Ce retrait a été annulé. Le montant a été recrédité sur votre portefeuille.',
+            'variant' => 'cancelled',
+            'title' => 'Retrait annulé',
+            'subtitle' => $withdrawal->notes && ! str_starts_with((string) $withdrawal->notes, 'Rejeté:')
+                ? $withdrawal->notes
+                : 'Ce retrait a été annulé. Le montant a été recrédité sur votre portefeuille.',
             'button' => 'Retour',
             'icon' => 'x',
         ],
         'failed' => [
             'variant' => 'failed',
-            'title' => 'Paiement échoué !',
+            'title' => 'Retrait refusé',
             'subtitle' => $withdrawal->notes
                 ?: 'Veuillez choisir une autre méthode de paiement.',
             'button' => 'Retour',

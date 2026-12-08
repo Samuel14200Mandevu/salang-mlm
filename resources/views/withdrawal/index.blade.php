@@ -105,7 +105,15 @@
                                                 −${{ number_format($withdrawal->amount, 2) }}
                                             </span>
                                             <span>
-                                                <span class="badge {{ $withdrawal->status === 'completed' ? 'badge-success' : ($withdrawal->status === 'pending' ? 'badge-warning' : 'badge-danger') }} text-xs">
+                                                @php
+                                                    $statusBadge = match ($withdrawal->status) {
+                                                        'completed', 'approved' => 'badge-success',
+                                                        'pending', 'processing' => 'badge-warning',
+                                                        'cancelled' => 'badge-secondary',
+                                                        default => 'badge-danger',
+                                                    };
+                                                @endphp
+                                                <span class="badge {{ $statusBadge }} text-xs">
                                                     {{ $statusLabels[$withdrawal->status] ?? $withdrawal->status }}
                                                 </span>
                                             </span>

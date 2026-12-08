@@ -360,6 +360,10 @@
   background: linear-gradient(180deg, #fff1f2 0%, #fef2f2 48%, #ffffff 100%);
 }
 
+.member-pay-result--cancelled {
+  background: linear-gradient(180deg, #f8fafc 0%, #f1f5f9 48%, #ffffff 100%);
+}
+
 .member-pay-result--pending {
   background: linear-gradient(180deg, #fffbeb 0%, #fffef5 48%, #ffffff 100%);
 }
@@ -413,6 +417,11 @@
 .member-pay-result--failed .member-pay-result__icon {
   background: #ef4444;
   box-shadow: 0 0 0 10px rgba(239, 68, 68, 0.14);
+}
+
+.member-pay-result--cancelled .member-pay-result__icon {
+  background: #64748b;
+  box-shadow: 0 0 0 10px rgba(100, 116, 139, 0.14);
 }
 
 .member-pay-result--pending .member-pay-result__icon {
@@ -525,6 +534,10 @@
 
 .member-pay-result--failed .member-pay-result__btn {
   background: #ef4444;
+}
+
+.member-pay-result--cancelled .member-pay-result__btn {
+  background: #64748b;
 }
 
 .member-pay-result--pending .member-pay-result__btn {

@@ -221,6 +221,29 @@ class WithdrawalController extends Controller
             $withdrawal->notes = 'Rejeté: ' . $request->reason;
             $withdrawal->save();
 
+            // Aligner la ligne ledger portefeuille (sinon reste « En attente »).
+            $pendingTx = Transaction::query()
+                ->where('user_id', $withdrawal->user_id)
+                ->where('type', 'withdrawal')
+                ->where('status', 'pending')
+                ->where(function ($q) use ($withdrawal) {
+                    $q->where('metadata->withdrawal_id', $withdrawal->id)
+                        ->orWhere(function ($inner) use ($withdrawal) {
+                            $inner->whereBetween('created_at', [
+                                $withdrawal->created_at->copy()->subMinutes(5),
+                                $withdrawal->created_at->copy()->addMinutes(5),
+                            ])->where('amount', -1 * (float) $withdrawal->amount);
+                        });
+                })
+                ->latest('id')
+                ->first();
+
+            if ($pendingTx) {
+                $pendingTx->status = 'failed';
+                $pendingTx->description = 'Retrait refusé #'.$withdrawal->id.' — '.$request->reason;
+                $pendingTx->save();
+            }
+
             DB::commit();
 
             Log::info('Retrait rejeté', [

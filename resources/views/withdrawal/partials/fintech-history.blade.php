@@ -35,7 +35,7 @@
                     if ($withdrawal->method === 'mobile_money') {
                         $channel = data_get($withdrawal->metadata, 'channel_label')
                             ?: \App\Support\OptGatewayChannels::label((string) ($withdrawal->payment_address ?? 'mobile_money'));
-                        $method = 'OPTGateway · '.$channel;
+                        $method = 'Opérateurs · '.$channel;
                     }
                     $statusClass = match ($withdrawal->status) {
                         'completed' => 'is-credit',
