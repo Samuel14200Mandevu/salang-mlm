@@ -1,6 +1,6 @@
 /**
- * PWA native shell: block iOS pinch-zoom + sync theme-color with light/dark
- * (ou couleur de grade membre si data-member-rank-theme / data-rank-locked).
+ * PWA native shell: block iOS pinch-zoom + sync theme-color with light/dark.
+ * (Plus de couleur de grade sur la barre système.)
  */
 (function pwaNativeShell() {
   const prevent = (event) => {
@@ -14,27 +14,12 @@
   const LIGHT = '#F4F5F7';
   const DARK = '#0c1017';
 
-  function rankThemeColor() {
-    const fromHtml = document.documentElement.getAttribute('data-member-rank-theme');
-    if (fromHtml && /^#[0-9A-Fa-f]{3,8}$/.test(fromHtml)) {
-      return fromHtml;
-    }
-    const meta = document.getElementById('salang-theme-color');
-    if (meta && meta.getAttribute('data-rank-locked') === '1') {
-      const locked = meta.getAttribute('content');
-      if (locked && /^#[0-9A-Fa-f]{3,8}$/.test(locked)) {
-        return locked;
-      }
-    }
-    return null;
-  }
-
   function syncThemeColor() {
-    const rank = rankThemeColor();
     const isDark = document.documentElement.classList.contains('dark');
-    const color = rank || (isDark ? DARK : LIGHT);
+    const color = isDark ? DARK : LIGHT;
     const meta = document.getElementById('salang-theme-color');
     if (meta) {
+      meta.removeAttribute('data-rank-locked');
       meta.setAttribute('content', color);
     }
     document.querySelectorAll('meta[name="theme-color"]').forEach((el) => {
@@ -51,6 +36,6 @@
   const observer = new MutationObserver(syncThemeColor);
   observer.observe(document.documentElement, {
     attributes: true,
-    attributeFilter: ['class', 'data-member-rank-theme'],
+    attributeFilter: ['class'],
   });
 })();

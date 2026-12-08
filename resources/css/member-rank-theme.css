@@ -51,6 +51,7 @@
   --dashboard-warm: color-mix(in srgb, var(--member-rank-accent) 76%, var(--color-accent-400) 24%);
   --dashboard-warm-soft: color-mix(in srgb, var(--member-rank-accent) 86%, var(--color-accent-300) 14%);
 
+  /* Accueil uniquement : bandeau peut garder l’accent grade */
   --member-home-head-gradient: linear-gradient(
     115deg,
     color-mix(in srgb, var(--member-rank-accent) 38%, #000) 0%,
@@ -59,13 +60,7 @@
     color-mix(in srgb, var(--member-rank-accent) 72%, #fff) 100%
   );
 
-  --member-mobile-head-gradient: linear-gradient(
-    115deg,
-    var(--color-primary-900) 0%,
-    var(--color-primary-800) 32%,
-    var(--color-primary-700) 62%,
-    color-mix(in srgb, var(--color-primary-600) 88%, var(--color-accent-500) 12%) 100%
-  );
+  /* Topbar mobile = toujours bleu marque (défini dans member-mobile.css) */
 
   /* Nav mobile */
   --member-nav-tab-active-bg: color-mix(in srgb, var(--member-rank-accent) 14%, #ffffff);
