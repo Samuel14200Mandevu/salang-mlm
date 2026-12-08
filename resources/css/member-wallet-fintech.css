@@ -447,10 +447,18 @@
   }
 
   .member-app .member-wallet--fintech a.member-fintech-tx,
-  .member-app .member-deposit--fintech a.member-fintech-tx {
+  .member-app .member-wallet--fintech button.member-fintech-tx,
+  .member-app .member-deposit--fintech a.member-fintech-tx,
+  .member-app .member-deposit--fintech button.member-fintech-tx {
     text-decoration: none;
     color: inherit;
     cursor: pointer;
+    background: transparent;
+    border: 0;
+    padding: 0.55rem 0;
+    width: 100%;
+    font: inherit;
+    appearance: none;
   }
 
   .member-app .member-wallet-feed-pagination {

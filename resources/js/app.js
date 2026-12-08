@@ -10,6 +10,7 @@ import './admin-mobile';
 import './salang-pagination';
 import './member-shop';
 import './member-withdrawal';
+import './member-wallet-tx-sheet';
 import './member-assistant';
 import './member-services-featured';
 import './member-count-up';

@@ -37,7 +37,11 @@
                     };
                 @endphp
                 <li class="member-wallet-history-row flex items-center gap-1.5">
-                    <a href="{{ route('wallet.transactions.show', $transaction->id) }}" class="member-fintech-tx min-w-0 flex-1">
+                    <button
+                        type="button"
+                        class="member-fintech-tx min-w-0 flex-1 text-left"
+                        data-wallet-tx-open="{{ e(json_encode($transaction->memberDetailPayload(), JSON_UNESCAPED_UNICODE)) }}"
+                    >
                         <span class="member-fintech-tx__icon" style="background: {{ $meta['bg'] }};">{{ $meta['letter'] }}</span>
                         <div class="member-fintech-tx__body">
                             <p class="member-fintech-tx__title">
@@ -56,7 +60,7 @@
                         <span class="member-fintech-tx__amount {{ $isCredit ? 'is-credit' : 'is-debit' }}">
                             {{ $isCredit ? '+' : '' }}${{ number_format($transaction->amount, 2) }}
                         </span>
-                    </a>
+                    </button>
                     @if($transaction->type === 'deposit')
                         @include('wallet.partials.cancel-deposit-form', [
                             'deposit' => $transaction,

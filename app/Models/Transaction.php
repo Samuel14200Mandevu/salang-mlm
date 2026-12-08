@@ -241,6 +241,109 @@ class Transaction extends Model
         return $labels[$this->status] ?? ucfirst($this->status);
     }
 
+    /**
+     * Payload UI pour le détail inline portefeuille (feuille / overlay).
+     *
+     * @return array{
+     *     id: int|string,
+     *     variant: string,
+     *     title: string,
+     *     subtitle: string,
+     *     icon: string,
+     *     amount: string,
+     *     type: string,
+     *     date: string,
+     *     reference: string,
+     *     status: string
+     * }
+     */
+    public function memberDetailPayload(): array
+    {
+        $status = (string) $this->status;
+        $type = (string) $this->type;
+        $isGuichetRefund = $this->isGuichetFundReturn();
+        $amount = (float) $this->amount;
+        $dateSource = $this->completed_at ?? $this->created_at;
+        $reference = $this->reference
+            ?: ($this->transaction_id
+                ?: ('#TX-'.str_pad((string) $this->id, 6, '0', STR_PAD_LEFT)));
+
+        $isCancelled = $status === 'cancelled' || $isGuichetRefund;
+        $isFailed = $status === 'failed';
+        $isPending = in_array($status, ['pending', 'processing'], true);
+
+        if ($isCancelled) {
+            $screen = [
+                'variant' => 'cancelled',
+                'title' => 'Retrait annulé',
+                'subtitle' => $isGuichetRefund
+                    ? 'Ce retrait a été annulé. Le montant a été recrédité sur votre portefeuille.'
+                    : ($this->description ?: 'Cette opération a été annulée.'),
+                'icon' => 'x',
+            ];
+        } elseif ($isFailed) {
+            $screen = [
+                'variant' => 'failed',
+                'title' => 'Opération échouée',
+                'subtitle' => $this->description ?: 'Veuillez choisir une autre méthode de paiement.',
+                'icon' => 'x',
+            ];
+        } elseif ($isPending) {
+            $screen = [
+                'variant' => $status === 'processing' ? 'processing' : 'pending',
+                'title' => $type === 'withdrawal' ? 'Retrait en attente' : 'Paiement en cours',
+                'subtitle' => $this->description ?: 'Cette opération est encore en cours de traitement.',
+                'icon' => 'clock',
+            ];
+        } else {
+            $screen = match ($type) {
+                'deposit' => [
+                    'variant' => 'success',
+                    'title' => 'Paiement réussi !',
+                    'subtitle' => 'Votre dépôt a été traité avec succès !',
+                    'icon' => 'check',
+                ],
+                'withdrawal' => [
+                    'variant' => 'success',
+                    'title' => 'Paiement réussi !',
+                    'subtitle' => 'Votre retrait a été traité avec succès !',
+                    'icon' => 'check',
+                ],
+                'commission' => [
+                    'variant' => 'success',
+                    'title' => 'Commission reçue !',
+                    'subtitle' => 'Votre commission a été créditée avec succès.',
+                    'icon' => 'check',
+                ],
+                'refund' => [
+                    'variant' => 'approved',
+                    'title' => 'Remboursement effectué',
+                    'subtitle' => 'Le montant a été recrédité sur votre portefeuille.',
+                    'icon' => 'check',
+                ],
+                default => [
+                    'variant' => 'success',
+                    'title' => 'Paiement réussi !',
+                    'subtitle' => 'Votre opération a été traitée avec succès !',
+                    'icon' => 'check',
+                ],
+            };
+        }
+
+        return [
+            'id' => $this->id,
+            'variant' => $screen['variant'],
+            'title' => $screen['title'],
+            'subtitle' => $screen['subtitle'],
+            'icon' => $screen['icon'],
+            'amount' => ($amount > 0 ? '+' : '').'$'.number_format($amount, 2),
+            'type' => $this->type_label,
+            'date' => $dateSource?->locale(app()->getLocale())->translatedFormat('d M Y, H:i') ?? '—',
+            'reference' => $reference,
+            'status' => $this->status_label,
+        ];
+    }
+
     public function getStatusColorAttribute()
     {
         $colors = [

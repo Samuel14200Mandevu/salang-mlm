@@ -92,7 +92,10 @@
                     </thead>
                     <tbody>
                         @forelse($transactions as $transaction)
-                            <tr class="transition-colors">
+                            <tr
+                                class="transition-colors cursor-pointer hover:bg-slate-50 dark:hover:bg-slate-800/50"
+                                data-wallet-tx-open="{{ e(json_encode($transaction->memberDetailPayload(), JSON_UNESCAPED_UNICODE)) }}"
+                            >
                                 <td class="text-[var(--text-secondary)] text-[10px] sm:text-sm">
                                     {{ $transaction->created_at->format('d/m/Y H:i') }}
                                 </td>
@@ -180,6 +183,8 @@
         </div>
     </div>
 </div>
+
+@include('wallet.partials.transaction-detail-sheet')
 @endsection
 
 @if(!empty($autoRefreshPending))
