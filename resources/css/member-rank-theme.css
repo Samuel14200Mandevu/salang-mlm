@@ -60,28 +60,31 @@
     color-mix(in srgb, var(--member-rank-accent) 72%, #fff) 100%
   );
 
-  /* Topbar mobile = toujours bleu marque (défini dans member-mobile.css) */
+  /* Topbar mobile = fond thème (member-mobile.css) — pas de grade */
 
-  /* Nav mobile */
-  --member-nav-tab-active-bg: color-mix(in srgb, var(--member-rank-accent) 14%, #ffffff);
-  --member-nav-tab-active-fg: var(--color-primary-800);
-  --member-nav-ring-blue: var(--color-primary-800);
+  /* Nav bas mobile = couleur de grade bien visible */
+  --member-nav-tab-active-bg: color-mix(in srgb, var(--member-rank-accent) 22%, #ffffff);
+  --member-nav-tab-active-fg: color-mix(in srgb, var(--member-rank-accent) 72%, #000000);
+  --member-nav-tab-inactive-fg: color-mix(in srgb, var(--member-rank-accent) 35%, #64748b);
+  --member-nav-ring-blue: color-mix(in srgb, var(--member-rank-accent) 70%, #000000);
   --member-nav-services-disc-ring: linear-gradient(
     145deg,
-    var(--color-primary-800) 0%,
-    var(--color-primary-600) 38%,
+    color-mix(in srgb, var(--member-rank-accent) 78%, #000) 0%,
+    var(--member-rank-accent) 38%,
     var(--color-accent-400) 72%,
     var(--color-accent-500) 100%
   );
   --member-nav-services-disc-shadow:
-    0 4px 14px color-mix(in srgb, var(--member-rank-accent) 26%, transparent),
-    0 1px 4px color-mix(in srgb, var(--member-rank-accent) 14%, transparent);
+    0 4px 14px color-mix(in srgb, var(--member-rank-accent) 32%, transparent),
+    0 1px 4px color-mix(in srgb, var(--member-rank-accent) 18%, transparent);
   --member-nav-bar-bg: linear-gradient(
-    90deg,
-    var(--color-primary-50) 0%,
-    color-mix(in srgb, var(--color-primary-50) 40%, #ffffff 60%) 45%,
-    color-mix(in srgb, var(--color-accent-50) 55%, #ffffff 45%) 100%
+    115deg,
+    color-mix(in srgb, var(--member-rank-accent) 28%, #ffffff) 0%,
+    color-mix(in srgb, var(--member-rank-accent) 16%, #ffffff) 42%,
+    color-mix(in srgb, var(--member-rank-accent) 22%, #ffffff) 72%,
+    color-mix(in srgb, var(--member-rank-accent) 34%, var(--color-accent-100, #fff8e7) 66%) 100%
   );
+  --member-nav-bar-badge-ring: color-mix(in srgb, var(--member-rank-accent) 12%, #ffffff);
 }
 
 html.dark .member-app.member-rank-theme {
@@ -91,13 +94,30 @@ html.dark .member-app.member-rank-theme {
     color-mix(in srgb, var(--member-rank-accent) 48%, #000) 38%,
     color-mix(in srgb, var(--member-rank-accent) 82%, #000) 100%
   );
-  --member-nav-tab-active-bg: color-mix(in srgb, var(--member-rank-accent) 22%, #0f172a);
-  --member-nav-tab-active-fg: color-mix(in srgb, var(--member-rank-accent) 55%, #ffffff);
+  --member-nav-tab-active-bg: color-mix(in srgb, var(--member-rank-accent) 28%, #0f172a);
+  --member-nav-tab-active-fg: color-mix(in srgb, var(--member-rank-accent) 62%, #ffffff);
+  --member-nav-tab-inactive-fg: color-mix(in srgb, var(--member-rank-accent) 28%, #94a3b8);
   --member-nav-bar-bg: linear-gradient(
-    90deg,
-    color-mix(in srgb, var(--color-primary-900) 70%, #0f172a) 0%,
-    color-mix(in srgb, var(--color-primary-800) 45%, #0f172a) 100%
+    115deg,
+    color-mix(in srgb, var(--member-rank-accent) 42%, #0b1220) 0%,
+    color-mix(in srgb, var(--member-rank-accent) 28%, #0f172a) 48%,
+    color-mix(in srgb, var(--member-rank-accent) 36%, #111827) 100%
   );
+  --member-nav-bar-badge-ring: color-mix(in srgb, var(--member-rank-accent) 22%, #0f172a);
+}
+
+/* Dock bas : fond + bordure teintés grade (écrase le fallback bg-navbar) */
+@media (max-width: 767px) {
+  .member-app.member-rank-theme .member-mobile-nav-bar--salang::before {
+    background-color: color-mix(in srgb, var(--member-rank-accent) 18%, #ffffff);
+    background-image: var(--member-nav-bar-bg);
+    border-color: color-mix(in srgb, var(--member-rank-accent) 42%, transparent);
+  }
+
+  html.dark .member-app.member-rank-theme .member-mobile-nav-bar--salang::before {
+    background-color: color-mix(in srgb, var(--member-rank-accent) 28%, #0f172a);
+    border: none;
+  }
 }
 
 /* Bandeau accueil */
