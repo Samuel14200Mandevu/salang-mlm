@@ -330,15 +330,17 @@
   }
 
   .member-app .member-dashboard--fintech .member-fintech-hero.has-grade-stage {
-    display: flex;
-    flex-direction: column;
-    overflow: hidden;
-    /* Format carte bancaire — hauteur réelle via gaps (pas seulement min-height) */
+    /* Conteneur perspective — faces portent le fond (comme portefeuille) */
+    display: block;
+    overflow: visible;
     aspect-ratio: auto;
     max-height: none;
     min-height: 0;
-    padding: 0.5rem 0.8rem 0.5rem;
-    gap: 0.15rem;
+    padding: 0;
+    gap: 0;
+    background: transparent;
+    box-shadow: none;
+    border: 0;
   }
 
   .member-app .member-dashboard--fintech .member-fintech-hero.has-grade-stage .member-fintech-hero__top {
@@ -435,8 +437,7 @@
     top: auto;
     /* Bas de la scène (= rond) au niveau du bandeau Direct / Indirect / Leadership */
     bottom: 4.35rem;
-    /* Au-dessus du bloc bonus pour que l’insigne reste cliquable */
-    z-index: 5;
+    z-index: 1;
     width: clamp(9.25rem, 48vw, 12rem);
     height: clamp(9.25rem, 48vw, 12rem);
     margin: 0;
@@ -740,11 +741,11 @@
     position: absolute;
     left: 50%;
     top: 42%;
-    z-index: 6;
+    z-index: 2;
     width: clamp(6.25rem, 35vw, 8.35rem);
     transform: translate(-50%, -50%);
     animation: member-grade-float 5.2s ease-in-out infinite;
-    pointer-events: auto;
+    pointer-events: none;
   }
 
   .member-app .member-dashboard--fintech .member-dashboard-hero__badge-img {
@@ -2440,38 +2441,119 @@
     margin-bottom: 0.65rem;
   }
 
-  /* ——— Accueil : recto / verso (clic sur l’insigne) ——— */
+  /* ——— Accueil : flip 3D comme carte portefeuille ——— */
   .member-app .member-dashboard--fintech .member-dashboard-hero[data-dashboard-hero-card] {
     position: relative;
-    display: flex;
-    flex-direction: column;
-    padding: 0.5rem 0.8rem 0.55rem;
-    gap: 0.15rem;
+    margin: 1rem 0.35rem 0;
+    padding: 0;
+    background: transparent;
+    box-shadow: none;
+    border: 0;
+    overflow: visible;
+    -webkit-perspective: 1200px;
+    perspective: 1200px;
+  }
+
+  .member-app .member-dashboard-hero__scene {
+    display: block;
+    width: 100%;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+    -webkit-perspective: 1200px;
+    perspective: 1200px;
+    font: inherit;
+    color: inherit;
+    text-align: left;
+    outline: none;
+  }
+
+  .member-app .member-dashboard-hero__inner {
+    position: relative;
+    display: grid;
+    width: 100%;
+    min-height: 14.5rem;
+    -webkit-transform-style: preserve-3d;
+    transform-style: preserve-3d;
+    -webkit-transition: -webkit-transform 0.65s cubic-bezier(0.22, 1, 0.36, 1);
+    transition: transform 0.65s cubic-bezier(0.22, 1, 0.36, 1);
+    -webkit-transform: translateZ(0);
+    transform: translateZ(0);
+  }
+
+  .member-app .member-dashboard-hero.is-flipped .member-dashboard-hero__inner {
+    -webkit-transform: rotateY(180deg);
+    transform: rotateY(180deg);
   }
 
   .member-app .member-dashboard-hero__face {
+    grid-area: 1 / 1;
+    position: relative;
     display: flex;
     flex-direction: column;
     gap: 0.15rem;
     min-width: 0;
     width: 100%;
+    height: 100%;
+    padding: 0.55rem 0.85rem 0.6rem;
+    border-radius: 0.95rem;
+    overflow: hidden;
+    color: #fff;
+    border: 1px solid color-mix(in srgb, #fff 18%, transparent);
+    box-shadow:
+      0 18px 40px color-mix(in srgb, var(--dashboard-accent, #184f94) 28%, transparent),
+      0 4px 14px rgba(15, 23, 42, 0.22);
+    isolation: isolate;
+    -webkit-backface-visibility: hidden;
+    backface-visibility: hidden;
+    -webkit-transform-style: preserve-3d;
+    transform-style: preserve-3d;
   }
 
   .member-app .member-dashboard-hero__face--front {
-    position: relative;
-    z-index: 1;
+    z-index: 2;
+    -webkit-transform: rotateY(0deg) translateZ(1px);
+    transform: rotateY(0deg) translateZ(1px);
+    background:
+      radial-gradient(
+        ellipse 90% 70% at 64% 38%,
+        color-mix(in srgb, var(--dashboard-accent) 34%, transparent) 0%,
+        transparent 55%
+      ),
+      linear-gradient(
+        158deg,
+        color-mix(in srgb, var(--dashboard-accent) 14%, #050a14) 0%,
+        color-mix(in srgb, var(--dashboard-accent) 28%, #0a1224) 42%,
+        color-mix(in srgb, var(--dashboard-accent) 18%, #071018) 100%
+      );
   }
 
   .member-app .member-dashboard-hero__face--back {
-    position: relative;
     z-index: 1;
     gap: 0.45rem;
-    padding-top: 0.15rem;
-    padding-bottom: 0.15rem;
+    -webkit-transform: rotateY(180deg) translateZ(1px);
+    transform: rotateY(180deg) translateZ(1px);
+    background:
+      linear-gradient(
+        145deg,
+        color-mix(in srgb, var(--dashboard-accent, #134178) 78%, #000) 0%,
+        var(--dashboard-accent, #184f94) 55%,
+        color-mix(in srgb, var(--dashboard-accent, #1e5dad) 55%, #0a2540) 100%
+      );
   }
 
-  .member-app .member-dashboard-hero__face[hidden] {
-    display: none !important;
+  /* Contournement iOS/WebKit : même fix que la carte portefeuille */
+  .member-app .member-dashboard-hero.is-flipped .member-dashboard-hero__face--front {
+    visibility: hidden;
+    pointer-events: none;
+  }
+
+  .member-app .member-dashboard-hero:not(.is-flipped) .member-dashboard-hero__face--back {
+    visibility: hidden;
+    pointer-events: none;
   }
 
   .member-app .member-dashboard-hero__face--front .member-fintech-hero__top {
@@ -2487,37 +2569,13 @@
     flex-shrink: 0;
   }
 
-  .member-app .member-dashboard-hero__badge-wrap {
-    appearance: none;
-    border: 0;
-    background: transparent;
-    padding: 0;
-    margin: 0;
-    cursor: pointer;
-    pointer-events: auto;
-    -webkit-tap-highlight-color: transparent;
-    touch-action: manipulation;
-  }
-
-  .member-app .member-dashboard-hero__open-fallback {
-    margin-top: 0.45rem;
-    padding: 0.45rem 0.65rem;
-    border-radius: 0.55rem;
-    border: 1px solid rgba(255, 255, 255, 0.14);
-    background: rgba(255, 255, 255, 0.08);
-    color: #f8fafc;
-    font-size: 0.6875rem;
-    font-weight: 600;
-    letter-spacing: 0.04em;
-    text-transform: uppercase;
-    cursor: pointer;
-  }
-
   .member-app .member-dashboard-hero__back-head {
     display: flex;
     flex-direction: column;
     gap: 0.2rem;
     padding-top: 0.15rem;
+    position: relative;
+    z-index: 1;
   }
 
   .member-app .member-dashboard-hero__back-title {
@@ -2543,6 +2601,8 @@
   }
 
   .member-app .member-dashboard-hero__back-grid {
+    position: relative;
+    z-index: 1;
     display: grid;
     grid-template-columns: 1fr 1fr;
     gap: 0.4rem 0.5rem;
@@ -2581,20 +2641,15 @@
   }
 
   .member-app .member-dashboard-hero__back-hint {
-    appearance: none;
-    display: block;
-    width: 100%;
-    margin-top: 0.35rem;
-    padding: 0.35rem 0;
-    border: 0;
-    background: transparent;
+    position: relative;
+    z-index: 1;
+    margin-top: auto;
+    padding-top: 0.45rem;
     font-size: 0.5625rem;
     font-weight: 600;
     letter-spacing: 0.06em;
     text-transform: uppercase;
     color: rgba(248, 250, 252, 0.55);
-    text-align: left;
-    cursor: pointer;
   }
 
   .member-app .member-dashboard-hero__face .member-fintech-hero__top,

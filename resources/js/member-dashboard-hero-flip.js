@@ -1,5 +1,5 @@
 /**
- * Accueil — verso détail bonus au clic sur l’insigne.
+ * Accueil — flip 3D carte bonus (même logique que portefeuille).
  */
 function initDashboardHeroFlip() {
     document.querySelectorAll('[data-dashboard-hero-card]').forEach(function (root) {
@@ -8,38 +8,32 @@ function initDashboardHeroFlip() {
         }
         root.dataset.dashboardHeroFlipInit = '1';
 
-        const front = root.querySelector('[data-dashboard-hero-front]');
-        const back = root.querySelector('[data-dashboard-hero-back]');
-        if (!front || !back) {
+        const toggle = root.querySelector('[data-dashboard-hero-toggle]');
+        if (!toggle) {
             return;
         }
 
-        function showBack() {
-            root.classList.add('is-flipped');
-            front.hidden = true;
-            back.hidden = false;
+        function flip() {
+            const flipped = root.classList.toggle('is-flipped');
+            toggle.setAttribute('aria-pressed', flipped ? 'true' : 'false');
         }
 
-        function showFront() {
-            root.classList.remove('is-flipped');
-            back.hidden = true;
-            front.hidden = false;
-        }
-
-        root.querySelectorAll('[data-dashboard-hero-open]').forEach(function (btn) {
-            btn.addEventListener('click', function (e) {
-                e.preventDefault();
-                e.stopPropagation();
-                showBack();
-            });
+        toggle.addEventListener('click', function (e) {
+            if (e.target.closest('a, button, input, select, textarea, label')) {
+                return;
+            }
+            flip();
         });
 
-        root.querySelectorAll('[data-dashboard-hero-close]').forEach(function (btn) {
-            btn.addEventListener('click', function (e) {
-                e.preventDefault();
-                e.stopPropagation();
-                showFront();
-            });
+        toggle.addEventListener('keydown', function (e) {
+            if (e.key !== 'Enter' && e.key !== ' ') {
+                return;
+            }
+            if (e.target !== toggle) {
+                return;
+            }
+            e.preventDefault();
+            flip();
         });
     });
 }

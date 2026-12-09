@@ -27,197 +27,184 @@
     data-dashboard-hero-card
     data-bonus-privacy
 >
-    {{-- RECTO --}}
-    <div class="member-dashboard-hero__face member-dashboard-hero__face--front" data-dashboard-hero-front>
-        <div class="member-fintech-hero__mesh" aria-hidden="true"></div>
-        @if($rankImageUrl)
-            <div class="member-dashboard-hero__bloom" aria-hidden="true"></div>
-        @endif
-
-        <div class="member-fintech-hero__top">
-            <div class="member-fintech-hero__user">
-                @if(!empty($currentRankName))
-                    <p class="member-fintech-hero__grade">Grade {{ $currentRankName }}</p>
+    <div
+        class="member-dashboard-hero__scene"
+        data-dashboard-hero-toggle
+        role="button"
+        tabindex="0"
+        aria-pressed="false"
+        aria-label="Retourner la carte bonus"
+    >
+        <div class="member-dashboard-hero__inner" data-dashboard-hero-inner>
+            {{-- RECTO --}}
+            <div class="member-dashboard-hero__face member-dashboard-hero__face--front">
+                <div class="member-fintech-hero__mesh" aria-hidden="true"></div>
+                @if($rankImageUrl)
+                    <div class="member-dashboard-hero__bloom" aria-hidden="true"></div>
                 @endif
-            </div>
-            <div class="member-fintech-hero__tools">
-                <a href="{{ route('commissions.index') }}" class="member-fintech-hero__tool" aria-label="Commissions">
-                    <svg width="18" height="18" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2">
-                        <path stroke-linecap="round" stroke-linejoin="round" d="M13 7h8m0 0v8m0-8l-8 8-4-4-6 6"/>
-                    </svg>
-                </a>
-                <a href="{{ route('my-pv.index') }}" class="member-fintech-hero__tool" aria-label="Historique PV">
-                    <svg width="18" height="18" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2">
-                        <path stroke-linecap="round" stroke-linejoin="round" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"/>
-                    </svg>
-                </a>
-            </div>
-        </div>
 
-        <div class="member-fintech-hero__balance-row member-dashboard-hero__balance-row{{ $rankImageUrl ? ' has-grade-badge' : '' }}">
-            @if($rankImageUrl)
-                <div class="member-dashboard-hero__stage">
-                    <span class="member-dashboard-hero__aurora member-dashboard-hero__aurora--a" aria-hidden="true"></span>
-                    <span class="member-dashboard-hero__aurora member-dashboard-hero__aurora--b" aria-hidden="true"></span>
-                    <span class="member-dashboard-hero__aurora member-dashboard-hero__aurora--c" aria-hidden="true"></span>
-                    <svg class="member-dashboard-hero__orbit" viewBox="0 0 200 200" fill="none" aria-hidden="true">
-                        <defs>
-                            <linearGradient id="gradeOrbitStroke" x1="0%" y1="0%" x2="100%" y2="100%">
-                                <stop offset="0%" stop-color="var(--dashboard-accent)" stop-opacity="0"/>
-                                <stop offset="35%" stop-color="var(--dashboard-warm-soft)" stop-opacity="0.95"/>
-                                <stop offset="65%" stop-color="var(--color-accent-300, #f0d878)" stop-opacity="0.85"/>
-                                <stop offset="100%" stop-color="var(--dashboard-accent)" stop-opacity="0"/>
-                            </linearGradient>
-                        </defs>
-                        <circle class="member-dashboard-hero__orbit-track" cx="100" cy="100" r="78" stroke="currentColor" stroke-opacity="0.12" stroke-width="1"/>
-                        <circle class="member-dashboard-hero__orbit-arc" cx="100" cy="100" r="78" stroke="url(#gradeOrbitStroke)" stroke-width="2.25" stroke-linecap="round"/>
-                        <circle class="member-dashboard-hero__orbit-arc member-dashboard-hero__orbit-arc--inner" cx="100" cy="100" r="58" stroke="url(#gradeOrbitStroke)" stroke-width="1.25" stroke-linecap="round"/>
-                    </svg>
-                    <span class="member-dashboard-hero__glow" aria-hidden="true"></span>
-                    <span class="member-dashboard-hero__sparkles" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i></span>
-                    <span class="member-dashboard-hero__ghost member-dashboard-hero__ghost--a" aria-hidden="true"></span>
-                    <span class="member-dashboard-hero__ghost member-dashboard-hero__ghost--b" aria-hidden="true"></span>
-                    <span class="member-dashboard-hero__ghost member-dashboard-hero__ghost--c" aria-hidden="true"></span>
-                    <span class="member-dashboard-hero__pedestal" aria-hidden="true">
-                        <span class="member-dashboard-hero__pedestal-plate member-dashboard-hero__pedestal-plate--outer"></span>
-                        <span class="member-dashboard-hero__pedestal-plate member-dashboard-hero__pedestal-plate--mid"></span>
-                        <span class="member-dashboard-hero__pedestal-plate member-dashboard-hero__pedestal-plate--inner"></span>
-                        <span class="member-dashboard-hero__pedestal-shine"></span>
-                    </span>
-                    <button
-                        type="button"
-                        class="member-dashboard-hero__badge-wrap"
-                        data-dashboard-hero-open
-                        aria-label="Voir le détail des bonus"
-                    >
-                        <img
-                            src="{{ $rankImageUrl }}"
-                            alt=""
-                            class="member-dashboard-hero__badge-img"
-                            width="168"
-                            height="210"
-                            loading="eager"
-                            decoding="async"
-                        >
-                        <span class="member-dashboard-hero__badge-sheen" aria-hidden="true"></span>
-                    </button>
-                </div>
-            @endif
-        </div>
-
-        <div class="member-fintech-hero__bonus-block">
-            <div class="member-fintech-hero__bonus-block-head">
-                <div class="member-fintech-hero__bonus-total">
-                    <p class="member-fintech-hero__label">En portefeuille</p>
-                    <p class="member-fintech-hero__balance member-fintech-hero__balance--compact" data-bonus-amount>
-                        <span class="member-fintech-hero__currency">$</span><span
-                            data-count-up="{{ $walletRemaining }}"
-                            data-count-decimals="2"
-                        >{{ number_format($walletRemaining, 2) }}</span>
-                    </p>
-                    <p class="member-fintech-hero__wallet-hint">
-                        @if($rankImageUrl)
-                            Reste disponible · toucher l’insigne pour détails
-                        @else
-                            Reste disponible
+                <div class="member-fintech-hero__top">
+                    <div class="member-fintech-hero__user">
+                        @if(!empty($currentRankName))
+                            <p class="member-fintech-hero__grade">Grade {{ $currentRankName }}</p>
                         @endif
+                    </div>
+                    <div class="member-fintech-hero__tools">
+                        <a href="{{ route('commissions.index') }}" class="member-fintech-hero__tool" aria-label="Commissions">
+                            <svg width="18" height="18" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M13 7h8m0 0v8m0-8l-8 8-4-4-6 6"/>
+                            </svg>
+                        </a>
+                        <a href="{{ route('my-pv.index') }}" class="member-fintech-hero__tool" aria-label="Historique PV">
+                            <svg width="18" height="18" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"/>
+                            </svg>
+                        </a>
+                    </div>
+                </div>
+
+                <div class="member-fintech-hero__balance-row member-dashboard-hero__balance-row{{ $rankImageUrl ? ' has-grade-badge' : '' }}">
+                    @if($rankImageUrl)
+                        <div class="member-dashboard-hero__stage">
+                            <span class="member-dashboard-hero__aurora member-dashboard-hero__aurora--a" aria-hidden="true"></span>
+                            <span class="member-dashboard-hero__aurora member-dashboard-hero__aurora--b" aria-hidden="true"></span>
+                            <span class="member-dashboard-hero__aurora member-dashboard-hero__aurora--c" aria-hidden="true"></span>
+                            <svg class="member-dashboard-hero__orbit" viewBox="0 0 200 200" fill="none" aria-hidden="true">
+                                <defs>
+                                    <linearGradient id="gradeOrbitStroke" x1="0%" y1="0%" x2="100%" y2="100%">
+                                        <stop offset="0%" stop-color="var(--dashboard-accent)" stop-opacity="0"/>
+                                        <stop offset="35%" stop-color="var(--dashboard-warm-soft)" stop-opacity="0.95"/>
+                                        <stop offset="65%" stop-color="var(--color-accent-300, #f0d878)" stop-opacity="0.85"/>
+                                        <stop offset="100%" stop-color="var(--dashboard-accent)" stop-opacity="0"/>
+                                    </linearGradient>
+                                </defs>
+                                <circle class="member-dashboard-hero__orbit-track" cx="100" cy="100" r="78" stroke="currentColor" stroke-opacity="0.12" stroke-width="1"/>
+                                <circle class="member-dashboard-hero__orbit-arc" cx="100" cy="100" r="78" stroke="url(#gradeOrbitStroke)" stroke-width="2.25" stroke-linecap="round"/>
+                                <circle class="member-dashboard-hero__orbit-arc member-dashboard-hero__orbit-arc--inner" cx="100" cy="100" r="58" stroke="url(#gradeOrbitStroke)" stroke-width="1.25" stroke-linecap="round"/>
+                            </svg>
+                            <span class="member-dashboard-hero__glow" aria-hidden="true"></span>
+                            <span class="member-dashboard-hero__sparkles" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i></span>
+                            <span class="member-dashboard-hero__ghost member-dashboard-hero__ghost--a" aria-hidden="true"></span>
+                            <span class="member-dashboard-hero__ghost member-dashboard-hero__ghost--b" aria-hidden="true"></span>
+                            <span class="member-dashboard-hero__ghost member-dashboard-hero__ghost--c" aria-hidden="true"></span>
+                            <span class="member-dashboard-hero__pedestal" aria-hidden="true">
+                                <span class="member-dashboard-hero__pedestal-plate member-dashboard-hero__pedestal-plate--outer"></span>
+                                <span class="member-dashboard-hero__pedestal-plate member-dashboard-hero__pedestal-plate--mid"></span>
+                                <span class="member-dashboard-hero__pedestal-plate member-dashboard-hero__pedestal-plate--inner"></span>
+                                <span class="member-dashboard-hero__pedestal-shine"></span>
+                            </span>
+                            <span class="member-dashboard-hero__badge-wrap">
+                                <img
+                                    src="{{ $rankImageUrl }}"
+                                    alt=""
+                                    class="member-dashboard-hero__badge-img"
+                                    width="168"
+                                    height="210"
+                                    loading="eager"
+                                    decoding="async"
+                                    draggable="false"
+                                >
+                                <span class="member-dashboard-hero__badge-sheen" aria-hidden="true"></span>
+                            </span>
+                        </div>
+                    @endif
+                </div>
+
+                <div class="member-fintech-hero__bonus-block">
+                    <div class="member-fintech-hero__bonus-block-head">
+                        <div class="member-fintech-hero__bonus-total">
+                            <p class="member-fintech-hero__label">En portefeuille</p>
+                            <p class="member-fintech-hero__balance member-fintech-hero__balance--compact" data-bonus-amount>
+                                <span class="member-fintech-hero__currency">$</span><span
+                                    data-count-up="{{ $walletRemaining }}"
+                                    data-count-decimals="2"
+                                >{{ number_format($walletRemaining, 2) }}</span>
+                            </p>
+                            <p class="member-fintech-hero__wallet-hint">
+                                Reste disponible · toucher pour détails
+                            </p>
+                        </div>
+                        <button
+                            type="button"
+                            class="member-fintech-hero__privacy-toggle"
+                            data-bonus-privacy-toggle
+                            aria-pressed="true"
+                            aria-label="Afficher les montants"
+                            title="Masquer / afficher"
+                        >
+                            <svg class="member-fintech-hero__privacy-icon member-fintech-hero__privacy-icon--open" width="22" height="22" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2" aria-hidden="true" hidden>
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/>
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/>
+                            </svg>
+                            <svg class="member-fintech-hero__privacy-icon member-fintech-hero__privacy-icon--closed" width="22" height="22" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2" aria-hidden="true">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M13.875 18.825A10.05 10.05 0 0112 19c-4.478 0-8.268-2.943-9.543-7a9.97 9.97 0 011.563-3.029m5.858.908a3 3 0 114.243 4.243M9.878 9.878l4.242 4.242M9.88 9.88l-3.29-3.29m7.532 7.532l3.29 3.29M3 3l3.59 3.59m0 0A9.953 9.953 0 0112 5c4.478 0 8.268 2.943 9.543 7a10.025 10.025 0 01-4.132 5.411m0 0L21 21"/>
+                            </svg>
+                        </button>
+                    </div>
+
+                    <div class="member-fintech-hero__bonus-month-bar">
+                        <p class="member-fintech-hero__bonus-month-bar-label">
+                            Bonus
+                            <span data-bonus-amount>${{ number_format($bonusTotal, 2) }}</span>
+                        </p>
+                        @if($bonusMonthLabel)
+                            @if(!empty($bonusMonths))
+                                <div class="member-fintech-hero__month-picker" data-bonus-month-picker>
+                                    <button
+                                        type="button"
+                                        class="member-fintech-hero__bonus-month member-fintech-hero__month-trigger"
+                                        data-bonus-month-trigger
+                                        aria-expanded="false"
+                                        aria-haspopup="dialog"
+                                        aria-controls="bonus-month-sheet"
+                                        id="bonus-month-trigger"
+                                    >
+                                        <span>{{ $bonusMonthLabel }}</span>
+                                        <svg class="member-fintech-hero__month-chevron" width="12" height="12" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2.5" aria-hidden="true">
+                                            <path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7"/>
+                                        </svg>
+                                    </button>
+                                </div>
+                            @else
+                                <p class="member-fintech-hero__bonus-month">{{ $bonusMonthLabel }}</p>
+                            @endif
+                        @endif
+                    </div>
+                </div>
+            </div>
+
+            {{-- VERSO --}}
+            <div class="member-dashboard-hero__face member-dashboard-hero__face--back">
+                <div class="member-fintech-hero__mesh" aria-hidden="true"></div>
+                <div class="member-dashboard-hero__back-head">
+                    <p class="member-dashboard-hero__back-title">Total bonus</p>
+                    <p class="member-dashboard-hero__back-sub">Direct · Indirect · Leadership</p>
+                    <p class="member-dashboard-hero__back-total" data-bonus-amount>
+                        $<span
+                            data-count-up="{{ $bonusNetworkTotal }}"
+                            data-count-decimals="2"
+                        >{{ number_format($bonusNetworkTotal, 2) }}</span>
                     </p>
                 </div>
-                <button
-                    type="button"
-                    class="member-fintech-hero__privacy-toggle"
-                    data-bonus-privacy-toggle
-                    aria-pressed="true"
-                    aria-label="Afficher les montants"
-                    title="Masquer / afficher"
-                >
-                    <svg class="member-fintech-hero__privacy-icon member-fintech-hero__privacy-icon--open" width="22" height="22" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2" aria-hidden="true" hidden>
-                        <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/>
-                        <path stroke-linecap="round" stroke-linejoin="round" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/>
-                    </svg>
-                    <svg class="member-fintech-hero__privacy-icon member-fintech-hero__privacy-icon--closed" width="22" height="22" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2" aria-hidden="true">
-                        <path stroke-linecap="round" stroke-linejoin="round" d="M13.875 18.825A10.05 10.05 0 0112 19c-4.478 0-8.268-2.943-9.543-7a9.97 9.97 0 011.563-3.029m5.858.908a3 3 0 114.243 4.243M9.878 9.878l4.242 4.242M9.88 9.88l-3.29-3.29m7.532 7.532l3.29 3.29M3 3l3.59 3.59m0 0A9.953 9.953 0 0112 5c4.478 0 8.268 2.943 9.543 7a10.025 10.025 0 01-4.132 5.411m0 0L21 21"/>
-                    </svg>
-                </button>
+                <div class="member-dashboard-hero__back-grid" aria-label="Répartition des bonus">
+                    @foreach($bonusRows as $key => $row)
+                        <a
+                            href="{{ route('commissions.index', array_filter(['type' => $key, 'period' => ($bonusMonth ?? null) ?: null])) }}"
+                            class="member-dashboard-hero__back-stat"
+                        >
+                            <span class="member-dashboard-hero__back-stat-label">{{ $row['label'] }}</span>
+                            <span class="member-dashboard-hero__back-stat-value" data-bonus-amount>
+                                $<span
+                                    data-count-up="{{ (float) ($row['total'] ?? 0) }}"
+                                    data-count-decimals="2"
+                                >{{ number_format((float) ($row['total'] ?? 0), 2) }}</span>
+                            </span>
+                        </a>
+                    @endforeach
+                </div>
+                <p class="member-dashboard-hero__back-hint">Toucher pour revenir</p>
             </div>
-
-            <div class="member-fintech-hero__bonus-month-bar">
-                <p class="member-fintech-hero__bonus-month-bar-label">
-                    Bonus
-                    <span data-bonus-amount>${{ number_format($bonusTotal, 2) }}</span>
-                </p>
-                @if($bonusMonthLabel)
-                    @if(!empty($bonusMonths))
-                        <div class="member-fintech-hero__month-picker" data-bonus-month-picker>
-                            <button
-                                type="button"
-                                class="member-fintech-hero__bonus-month member-fintech-hero__month-trigger"
-                                data-bonus-month-trigger
-                                aria-expanded="false"
-                                aria-haspopup="dialog"
-                                aria-controls="bonus-month-sheet"
-                                id="bonus-month-trigger"
-                            >
-                                <span>{{ $bonusMonthLabel }}</span>
-                                <svg class="member-fintech-hero__month-chevron" width="12" height="12" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2.5" aria-hidden="true">
-                                    <path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7"/>
-                                </svg>
-                            </button>
-                        </div>
-                    @else
-                        <p class="member-fintech-hero__bonus-month">{{ $bonusMonthLabel }}</p>
-                    @endif
-                @endif
-            </div>
-
-            @unless($rankImageUrl)
-                <button
-                    type="button"
-                    class="member-dashboard-hero__open-fallback"
-                    data-dashboard-hero-open
-                >
-                    Voir le détail des bonus
-                </button>
-            @endunless
         </div>
-    </div>
-
-    {{-- VERSO : détail bonus uniquement --}}
-    <div class="member-dashboard-hero__face member-dashboard-hero__face--back" data-dashboard-hero-back hidden>
-        <div class="member-fintech-hero__mesh" aria-hidden="true"></div>
-        <div class="member-dashboard-hero__back-head">
-            <p class="member-dashboard-hero__back-title">Total bonus</p>
-            <p class="member-dashboard-hero__back-sub">Direct · Indirect · Leadership</p>
-            <p class="member-dashboard-hero__back-total" data-bonus-amount>
-                $<span
-                    data-count-up="{{ $bonusNetworkTotal }}"
-                    data-count-decimals="2"
-                >{{ number_format($bonusNetworkTotal, 2) }}</span>
-            </p>
-        </div>
-        <div class="member-dashboard-hero__back-grid" aria-label="Répartition des bonus">
-            @foreach($bonusRows as $key => $row)
-                <a
-                    href="{{ route('commissions.index', array_filter(['type' => $key, 'period' => ($bonusMonth ?? null) ?: null])) }}"
-                    class="member-dashboard-hero__back-stat"
-                >
-                    <span class="member-dashboard-hero__back-stat-label">{{ $row['label'] }}</span>
-                    <span class="member-dashboard-hero__back-stat-value" data-bonus-amount>
-                        $<span
-                            data-count-up="{{ (float) ($row['total'] ?? 0) }}"
-                            data-count-decimals="2"
-                        >{{ number_format((float) ($row['total'] ?? 0), 2) }}</span>
-                    </span>
-                </a>
-            @endforeach
-        </div>
-        <button
-            type="button"
-            class="member-dashboard-hero__back-hint"
-            data-dashboard-hero-close
-        >
-            Toucher pour revenir
-        </button>
     </div>
 </section>
 
