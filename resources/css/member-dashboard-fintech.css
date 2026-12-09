@@ -435,7 +435,8 @@
     top: auto;
     /* Bas de la scène (= rond) au niveau du bandeau Direct / Indirect / Leadership */
     bottom: 4.35rem;
-    z-index: 1;
+    /* Au-dessus du bloc bonus pour que l’insigne reste cliquable */
+    z-index: 5;
     width: clamp(9.25rem, 48vw, 12rem);
     height: clamp(9.25rem, 48vw, 12rem);
     margin: 0;
@@ -739,10 +740,11 @@
     position: absolute;
     left: 50%;
     top: 42%;
-    z-index: 2;
+    z-index: 6;
     width: clamp(6.25rem, 35vw, 8.35rem);
     transform: translate(-50%, -50%);
     animation: member-grade-float 5.2s ease-in-out infinite;
+    pointer-events: auto;
   }
 
   .member-app .member-dashboard--fintech .member-dashboard-hero__badge-img {
@@ -2492,7 +2494,9 @@
     padding: 0;
     margin: 0;
     cursor: pointer;
+    pointer-events: auto;
     -webkit-tap-highlight-color: transparent;
+    touch-action: manipulation;
   }
 
   .member-app .member-dashboard-hero__open-fallback {
