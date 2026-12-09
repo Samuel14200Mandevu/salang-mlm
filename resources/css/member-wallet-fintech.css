@@ -801,59 +801,26 @@
   transform: scale(0.96);
 }
 
-/* ——— Carte bancaire flip (maquette produit vert sapin) ——— */
+/* ——— Carte bancaire flip (plat, couleur grade) ——— */
 .member-app .member-wallet-bankcard {
-  margin: 0.55rem 0 0.45rem;
-  padding: 1.35rem 0.85rem 1.75rem;
-  border-radius: 1.35rem;
-  background:
-    radial-gradient(ellipse 80% 60% at 50% 42%, #f4f5f7 0%, #e4e6ea 62%, #d7dae0 100%);
-  perspective: 1400px;
+  margin: 0.85rem 0.15rem 0.35rem;
+  perspective: 1200px;
 }
 
 .member-app .member-wallet-bankcard__scene {
-  position: relative;
   display: block;
   width: 100%;
-  max-width: 22.5rem;
+  max-width: 24rem;
   margin: 0 auto;
-  padding: 0.35rem 0.2rem 0.85rem;
+  padding: 0;
   border: 0;
   background: transparent;
   cursor: pointer;
   -webkit-tap-highlight-color: transparent;
-  perspective: 1400px;
+  perspective: 1200px;
   font: inherit;
   color: inherit;
   text-align: left;
-}
-
-.member-app .member-wallet-bankcard__shadow {
-  position: absolute;
-  left: 12%;
-  right: 8%;
-  bottom: 0.15rem;
-  height: 1.35rem;
-  border-radius: 50%;
-  background: radial-gradient(ellipse at center, rgba(15, 23, 42, 0.38) 0%, rgba(15, 23, 42, 0.12) 45%, transparent 72%);
-  filter: blur(6px);
-  transform: skewX(-12deg);
-  pointer-events: none;
-  z-index: 0;
-}
-
-.member-app .member-wallet-bankcard__plate {
-  position: relative;
-  z-index: 1;
-  display: block;
-  transform: rotateX(18deg) rotateY(-24deg) rotateZ(6deg);
-  transform-style: preserve-3d;
-  transition: transform 0.55s cubic-bezier(0.22, 1, 0.36, 1);
-}
-
-.member-app .member-wallet-bankcard__scene:hover .member-wallet-bankcard__plate,
-.member-app .member-wallet-bankcard__scene:focus-visible .member-wallet-bankcard__plate {
-  transform: rotateX(14deg) rotateY(-18deg) rotateZ(4deg) translateY(-0.12rem);
 }
 
 .member-app .member-wallet-bankcard__inner {
@@ -882,32 +849,33 @@
   backface-visibility: hidden;
   -webkit-backface-visibility: hidden;
   color: #fff;
-  border: 1px solid rgba(255, 255, 255, 0.14);
+  border: 1px solid color-mix(in srgb, #fff 18%, transparent);
   box-shadow:
-    0 22px 36px rgba(15, 23, 42, 0.28),
-    0 2px 0 rgba(255, 255, 255, 0.12) inset,
-    0 -1px 0 rgba(0, 0, 0, 0.35) inset;
-}
-
-.member-app .member-wallet-bankcard__edge {
-  position: absolute;
-  inset: auto 0 0 0;
-  height: 0.28rem;
-  background: linear-gradient(90deg, #1a332e 0%, #3a5c52 45%, #1a332e 100%);
-  opacity: 0.9;
-  pointer-events: none;
+    0 18px 40px color-mix(in srgb, var(--member-rank-accent, #184f94) 28%, transparent),
+    0 4px 14px rgba(15, 23, 42, 0.22);
 }
 
 .member-app .member-wallet-bankcard__face--front {
   background:
-    linear-gradient(145deg, #2a4b42 0%, #22433b 48%, #1a352f 100%);
+    radial-gradient(ellipse 90% 70% at 12% 0%, color-mix(in srgb, #fff 16%, transparent) 0%, transparent 55%),
+    linear-gradient(
+      135deg,
+      color-mix(in srgb, var(--member-rank-accent, #1e5dad) 72%, #0a2540) 0%,
+      var(--member-rank-accent, #184f94) 48%,
+      color-mix(in srgb, var(--member-rank-accent, #134178) 70%, #000) 100%
+    );
 }
 
 .member-app .member-wallet-bankcard__face--back {
   transform: rotateY(180deg);
   padding-bottom: 0.85rem;
   background:
-    linear-gradient(145deg, #1a352f 0%, #22433b 55%, #2a4b42 100%);
+    linear-gradient(
+      145deg,
+      color-mix(in srgb, var(--member-rank-accent, #134178) 78%, #000) 0%,
+      var(--member-rank-accent, #184f94) 55%,
+      color-mix(in srgb, var(--member-rank-accent, #1e5dad) 55%, #0a2540) 100%
+    );
 }
 
 .member-app .member-wallet-bankcard__guilloche {
@@ -1160,8 +1128,7 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .member-app .member-wallet-bankcard__inner,
-  .member-app .member-wallet-bankcard__plate {
+  .member-app .member-wallet-bankcard__inner {
     transition: none;
   }
 }

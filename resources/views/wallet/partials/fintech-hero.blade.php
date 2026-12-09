@@ -19,79 +19,74 @@
         aria-pressed="false"
         aria-label="Retourner la carte portefeuille"
     >
-        <span class="member-wallet-bankcard__shadow" aria-hidden="true"></span>
-        <span class="member-wallet-bankcard__plate">
-            <span class="member-wallet-bankcard__inner" data-wallet-bankcard-inner>
-                {{-- RECTO — maquette produit vert sapin --}}
-                <span class="member-wallet-bankcard__face member-wallet-bankcard__face--front">
-                    <span class="member-wallet-bankcard__edge" aria-hidden="true"></span>
-                    <span class="member-wallet-bankcard__guilloche" aria-hidden="true"></span>
-                    <span class="member-wallet-bankcard__shine" aria-hidden="true"></span>
+        <span class="member-wallet-bankcard__inner" data-wallet-bankcard-inner>
+            {{-- RECTO --}}
+            <span class="member-wallet-bankcard__face member-wallet-bankcard__face--front">
+                <span class="member-wallet-bankcard__guilloche" aria-hidden="true"></span>
+                <span class="member-wallet-bankcard__shine" aria-hidden="true"></span>
 
-                    <span class="member-wallet-bankcard__row member-wallet-bankcard__row--top">
-                        <span class="member-wallet-bankcard__brand">
-                            <img
-                                class="member-wallet-bankcard__brand-mark"
-                                src="{{ $slMark }}"
-                                alt=""
-                                width="56"
-                                height="36"
-                                decoding="async"
-                            >
-                            <span class="member-wallet-bankcard__brand-text">Salang Group</span>
-                        </span>
-                        <svg class="member-wallet-bankcard__contactless" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true">
-                            <path stroke-linecap="round" d="M8.5 8.5c2.5-2.5 6.5-2.5 9 0M7 12c3.5-3.5 9.5-3.5 13 0M5.5 15.5c4.5-4.5 12.5-4.5 17 0"/>
-                        </svg>
+                <span class="member-wallet-bankcard__row member-wallet-bankcard__row--top">
+                    <span class="member-wallet-bankcard__brand">
+                        <img
+                            class="member-wallet-bankcard__brand-mark"
+                            src="{{ $slMark }}"
+                            alt=""
+                            width="56"
+                            height="36"
+                            decoding="async"
+                        >
+                        <span class="member-wallet-bankcard__brand-text">Salang Group</span>
                     </span>
-
-                    <span class="member-wallet-bankcard__chip" aria-hidden="true">
-                        <span class="member-wallet-bankcard__chip-grid"></span>
-                    </span>
-
-                    <span class="member-wallet-bankcard__number">{{ $cardNumber }}</span>
-
-                    <span class="member-wallet-bankcard__footer">
-                        <span class="member-wallet-bankcard__holder">
-                            <span class="member-wallet-bankcard__holder-name">{{ $holderName }}</span>
-                            <span class="member-wallet-bankcard__member-code">{{ $memberCode }}</span>
-                        </span>
-                        <span class="member-wallet-bankcard__network">
-                            <img
-                                class="member-wallet-bankcard__network-logo"
-                                src="{{ $slMark }}"
-                                alt="Salang"
-                                width="110"
-                                height="70"
-                                decoding="async"
-                            >
-                        </span>
-                    </span>
+                    <svg class="member-wallet-bankcard__contactless" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true">
+                        <path stroke-linecap="round" d="M8.5 8.5c2.5-2.5 6.5-2.5 9 0M7 12c3.5-3.5 9.5-3.5 13 0M5.5 15.5c4.5-4.5 12.5-4.5 17 0"/>
+                    </svg>
                 </span>
 
-                {{-- VERSO --}}
-                <span class="member-wallet-bankcard__face member-wallet-bankcard__face--back">
-                    <span class="member-wallet-bankcard__edge" aria-hidden="true"></span>
-                    <span class="member-wallet-bankcard__guilloche" aria-hidden="true"></span>
-                    <span class="member-wallet-bankcard__magstripe" aria-hidden="true"></span>
-                    <span class="member-wallet-bankcard__back-title">Portefeuille USD</span>
-                    <span class="member-wallet-bankcard__stats">
-                        <span class="member-wallet-bankcard__stat">
-                            <span class="member-wallet-bankcard__stat-label">Solde dispo</span>
-                            <span class="member-wallet-bankcard__stat-value">{{ $balanceFmt }}</span>
-                        </span>
-                        <span class="member-wallet-bankcard__stat">
-                            <span class="member-wallet-bankcard__stat-label">En attente</span>
-                            <span class="member-wallet-bankcard__stat-value">{{ $pendingFmt }}</span>
-                        </span>
-                        <span class="member-wallet-bankcard__stat">
-                            <span class="member-wallet-bankcard__stat-label">Dépôt</span>
-                            <span class="member-wallet-bankcard__stat-value is-up">{{ $depositFmt }}</span>
-                        </span>
-                        <span class="member-wallet-bankcard__stat">
-                            <span class="member-wallet-bankcard__stat-label">Retrait</span>
-                            <span class="member-wallet-bankcard__stat-value">{{ $withdrawnFmt }}</span>
-                        </span>
+                <span class="member-wallet-bankcard__chip" aria-hidden="true">
+                    <span class="member-wallet-bankcard__chip-grid"></span>
+                </span>
+
+                <span class="member-wallet-bankcard__number">{{ $cardNumber }}</span>
+
+                <span class="member-wallet-bankcard__footer">
+                    <span class="member-wallet-bankcard__holder">
+                        <span class="member-wallet-bankcard__holder-name">{{ $holderName }}</span>
+                        <span class="member-wallet-bankcard__member-code">{{ $memberCode }}</span>
+                    </span>
+                    <span class="member-wallet-bankcard__network">
+                        <img
+                            class="member-wallet-bankcard__network-logo"
+                            src="{{ $slMark }}"
+                            alt="Salang"
+                            width="110"
+                            height="70"
+                            decoding="async"
+                        >
+                    </span>
+                </span>
+            </span>
+
+            {{-- VERSO --}}
+            <span class="member-wallet-bankcard__face member-wallet-bankcard__face--back">
+                <span class="member-wallet-bankcard__guilloche" aria-hidden="true"></span>
+                <span class="member-wallet-bankcard__magstripe" aria-hidden="true"></span>
+                <span class="member-wallet-bankcard__back-title">Portefeuille USD</span>
+                <span class="member-wallet-bankcard__stats">
+                    <span class="member-wallet-bankcard__stat">
+                        <span class="member-wallet-bankcard__stat-label">Solde dispo</span>
+                        <span class="member-wallet-bankcard__stat-value">{{ $balanceFmt }}</span>
+                    </span>
+                    <span class="member-wallet-bankcard__stat">
+                        <span class="member-wallet-bankcard__stat-label">En attente</span>
+                        <span class="member-wallet-bankcard__stat-value">{{ $pendingFmt }}</span>
+                    </span>
+                    <span class="member-wallet-bankcard__stat">
+                        <span class="member-wallet-bankcard__stat-label">Dépôt</span>
+                        <span class="member-wallet-bankcard__stat-value is-up">{{ $depositFmt }}</span>
+                    </span>
+                    <span class="member-wallet-bankcard__stat">
+                        <span class="member-wallet-bankcard__stat-label">Retrait</span>
+                        <span class="member-wallet-bankcard__stat-value">{{ $withdrawnFmt }}</span>
                     </span>
                 </span>
             </span>
