@@ -118,9 +118,6 @@
                                     data-count-decimals="2"
                                 >{{ number_format($walletRemaining, 2) }}</span>
                             </p>
-                            <p class="member-fintech-hero__wallet-hint">
-                                Reste disponible · toucher l’insigne pour détails
-                            </p>
                         </div>
                         <button
                             type="button"
