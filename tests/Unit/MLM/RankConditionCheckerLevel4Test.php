@@ -84,6 +84,98 @@ class RankConditionCheckerLevel4Test extends TestCase
         $this->assertFalse($this->checker->checkConditions($sponsor, $this->ranksByLevel[4]));
     }
 
+    public function test_personal_1000_with_filleul_without_pv_qualifies(): void
+    {
+        $sponsor = $this->sponsor(['pv_balance' => 1000, 'team_pv' => 1000]);
+        User::factory()->create([
+            'parrain_id' => $sponsor->id,
+            'rank_id' => $this->ranksByLevel[1]->id,
+            'rank_level' => 1,
+            'is_active' => true,
+            'pv_balance' => 0,
+        ]);
+        $sponsor->refresh();
+
+        $this->assertTrue($this->checker->checkConditions($sponsor, $this->ranksByLevel[4]));
+    }
+
+    public function test_personal_1000_reached_before_filleul_pv_qualifies(): void
+    {
+        $sponsor = $this->sponsor(['pv_balance' => 1000, 'team_pv' => 1500]);
+        $filleul = User::factory()->create([
+            'parrain_id' => $sponsor->id,
+            'rank_id' => $this->ranksByLevel[1]->id,
+            'rank_level' => 1,
+            'is_active' => true,
+            'pv_balance' => 100,
+        ]);
+
+        \Illuminate\Support\Facades\DB::table('pv_history')->insert([
+            [
+                'user_id' => $sponsor->id,
+                'amount' => 1000,
+                'date' => '2024-01-01',
+                'period' => '2024-01',
+                'type' => 'personal',
+                'status' => 'posted',
+                'created_at' => now(),
+                'updated_at' => now(),
+            ],
+            [
+                'user_id' => $filleul->id,
+                'amount' => 100,
+                'date' => '2024-06-01',
+                'period' => '2024-06',
+                'type' => 'personal',
+                'status' => 'posted',
+                'created_at' => now(),
+                'updated_at' => now(),
+            ],
+        ]);
+
+        $sponsor->refresh();
+        $this->assertTrue($this->checker->checkConditions($sponsor, $this->ranksByLevel[4]));
+    }
+
+    public function test_filleul_pv_before_sponsor_1000_blocks_personal_path(): void
+    {
+        $sponsor = $this->sponsor(['pv_balance' => 1000, 'team_pv' => 1500]);
+        $filleul = User::factory()->create([
+            'parrain_id' => $sponsor->id,
+            'rank_id' => $this->ranksByLevel[1]->id,
+            'rank_level' => 1,
+            'is_active' => true,
+            'pv_balance' => 100,
+        ]);
+
+        \Illuminate\Support\Facades\DB::table('pv_history')->insert([
+            [
+                'user_id' => $filleul->id,
+                'amount' => 100,
+                'date' => '2024-01-01',
+                'period' => '2024-01',
+                'type' => 'personal',
+                'status' => 'posted',
+                'created_at' => now(),
+                'updated_at' => now(),
+            ],
+            [
+                'user_id' => $sponsor->id,
+                'amount' => 1000,
+                'date' => '2024-06-01',
+                'period' => '2024-06',
+                'type' => 'personal',
+                'status' => 'posted',
+                'created_at' => now(),
+                'updated_at' => now(),
+            ],
+        ]);
+
+        $sponsor->refresh();
+        // Pas de double cumulatif (team 1500 < 2200, 1 branche) → false
+        $this->assertFalse($this->checker->checkConditions($sponsor, $this->ranksByLevel[4]));
+    }
+
     public function test_one_qualified_branch_with_2200_cumul_qualifies(): void
     {
         $sponsor = $this->sponsor(['team_pv' => 2200]);

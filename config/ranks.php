@@ -236,8 +236,11 @@ return [
     |--------------------------------------------------------------------------
     | Niveau 4 — Directeur (qualification depuis le 10/2026)
     |--------------------------------------------------------------------------
-    | - Sans filleul direct actif : ≥ 1000 PV personnels cumulés (pv_balance, tous mois).
-    | - Avec filleul(s) : voie réseau uniquement (pas la voie solo).
+    | - Voie perso 1000 PV cumulés (pv_balance / pv_history) :
+    |   • sans filleul direct actif, ou
+    |   • avec filleuls si le 1000 PV perso a été atteint AVANT le 1er PV perso
+    |     d’un filleul (ou si aucun filleul n’a encore de PV).
+    | - Voies réseau :
     |   • 3 branches qualifiées (≥ niv. 3) + 1000 PV cumul d'équipe (team_pv)
     |   • 1 à 2 branches qualifiées + 2200 PV cumul (double cumulatif)
     | Les membres déjà niv. 4+ au déploiement : rank4_grandfathered (pas de rétroactivité).

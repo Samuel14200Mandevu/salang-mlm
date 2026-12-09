@@ -256,10 +256,20 @@ class AdvancedRankCalculator
         $nextLevel = (int) $nextRank->level;
         $usesPersonal = in_array($nextLevel, [2, 3], true);
         if ($nextLevel === 4) {
-            $usesPersonal = User::query()
+            $hasFilleulWithPv = User::query()
                 ->where('parrain_id', $user->id)
                 ->where('is_active', true)
-                ->count() === 0;
+                ->where('pv_balance', '>', 0)
+                ->exists();
+            if (! $hasFilleulWithPv) {
+                $usesPersonal = true;
+            } else {
+                $soloTarget = (float) (config('ranks.level_4_qualification.personal_pv_solo')
+                    ?? config('ranks.level_4_qualification.personal_monthly_pv_solo')
+                    ?? 1000);
+                $usesPersonal = $this->conditionChecker
+                    ->qualifiesViaPersonalPvBeforeDownline($user, $soloTarget);
+            }
         }
 
         $progressBase = $usesPersonal ? $personalPV : $cumulPV;

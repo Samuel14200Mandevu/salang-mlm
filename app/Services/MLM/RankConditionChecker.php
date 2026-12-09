@@ -118,11 +118,10 @@ class RankConditionChecker
             return true;
         }
 
-        // Voie solo : PV personnels cumulés (tous mois), pas le seul mois en cours.
+        // Voie perso 1000 : sans filleul, OU avec filleuls si le 1000 PV perso
+        // a été atteint avant que le premier filleul ait du PV.
         $soloPersonalPv = (float) ($rules['personal_pv_solo'] ?? $rules['personal_monthly_pv_solo'] ?? 1000);
-        $personalPv = $this->normalizePV($user->pv_balance);
-
-        if ($directReferrals === 0 && $personalPv >= $soloPersonalPv) {
+        if ($this->qualifiesViaPersonalPvBeforeDownline($user, $soloPersonalPv)) {
             return true;
         }
 
@@ -135,6 +134,137 @@ class RankConditionChecker
             ->where('parrain_id', $user->id)
             ->where('is_active', true)
             ->count();
+    }
+
+    /**
+     * Voie 1000 PV personnels cumulés :
+     * - sans filleul direct actif → OK si pv_balance ≥ seuil ;
+     * - avec filleuls → OK si le seuil a été atteint avant le 1er PV perso d’un filleul
+     *   (ou si aucun filleul n’a encore de PV perso).
+     */
+    public function qualifiesViaPersonalPvBeforeDownline(User $user, float $soloPersonalPv): bool
+    {
+        $personalPv = $this->normalizePV($user->pv_balance);
+        if ($personalPv < $soloPersonalPv) {
+            return false;
+        }
+
+        $directIds = User::query()
+            ->where('parrain_id', $user->id)
+            ->where('is_active', true)
+            ->pluck('id')
+            ->map(fn ($id) => (int) $id)
+            ->all();
+
+        if ($directIds === []) {
+            return true;
+        }
+
+        $anyFilleulHasPv = User::query()
+            ->whereIn('id', $directIds)
+            ->where('pv_balance', '>', 0)
+            ->exists();
+
+        if (! $anyFilleulHasPv) {
+            return true;
+        }
+
+        $sponsorReachedAt = $this->dateWhenCumulativePersonalPvReached((int) $user->id, $soloPersonalPv);
+        $firstFilleulPvAt = $this->earliestPersonalPvDateAmong($directIds);
+
+        if ($sponsorReachedAt === null || $firstFilleulPvAt === null) {
+            return false;
+        }
+
+        return $sponsorReachedAt <= $firstFilleulPvAt;
+    }
+
+    /**
+     * Date (Y-m-d) à laquelle le cumul pv_history du membre atteint le seuil.
+     */
+    private function dateWhenCumulativePersonalPvReached(int $userId, float $threshold): ?string
+    {
+        $rows = DB::table('pv_history')
+            ->where('user_id', $userId)
+            ->where(function ($q) {
+                $q->whereNull('status')->orWhere('status', 'posted');
+            })
+            ->get(['id', 'amount', 'date', 'period']);
+
+        if ($rows->isEmpty()) {
+            return null;
+        }
+
+        $sorted = $rows->sortBy(function ($row) {
+            return $this->pvHistorySortKey($row);
+        })->values();
+
+        $sum = 0.0;
+        foreach ($sorted as $row) {
+            $sum += (float) $row->amount;
+            if ($sum >= $threshold) {
+                return $this->pvHistoryDateString($row);
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * Première date de PV perso parmi les filleuls (pv_history).
+     *
+     * @param  array<int, int>  $userIds
+     */
+    private function earliestPersonalPvDateAmong(array $userIds): ?string
+    {
+        if ($userIds === []) {
+            return null;
+        }
+
+        $rows = DB::table('pv_history')
+            ->whereIn('user_id', $userIds)
+            ->where('amount', '>', 0)
+            ->where(function ($q) {
+                $q->whereNull('status')->orWhere('status', 'posted');
+            })
+            ->get(['id', 'amount', 'date', 'period']);
+
+        if ($rows->isEmpty()) {
+            return null;
+        }
+
+        $earliest = null;
+        foreach ($rows as $row) {
+            $date = $this->pvHistoryDateString($row);
+            if ($date === null) {
+                continue;
+            }
+            if ($earliest === null || $date < $earliest) {
+                $earliest = $date;
+            }
+        }
+
+        return $earliest;
+    }
+
+    private function pvHistoryDateString(object $row): ?string
+    {
+        if (! empty($row->date)) {
+            return substr((string) $row->date, 0, 10);
+        }
+
+        if (! empty($row->period) && preg_match('/^\d{4}-\d{2}$/', (string) $row->period)) {
+            return $row->period.'-01';
+        }
+
+        return null;
+    }
+
+    private function pvHistorySortKey(object $row): string
+    {
+        $date = $this->pvHistoryDateString($row) ?? '9999-12-31';
+
+        return sprintf('%s-%010d', $date, (int) ($row->id ?? 0));
     }
 
     // ============================================================

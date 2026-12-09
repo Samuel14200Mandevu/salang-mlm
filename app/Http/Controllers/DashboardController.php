@@ -485,10 +485,22 @@ class DashboardController extends Controller
         }
 
         if ($level === 4) {
-            return User::query()
+            $hasFilleulWithPv = User::query()
                 ->where('parrain_id', $user->id)
                 ->where('is_active', true)
-                ->count() === 0;
+                ->where('pv_balance', '>', 0)
+                ->exists();
+
+            if (! $hasFilleulWithPv) {
+                return true;
+            }
+
+            $soloTarget = (float) (config('ranks.level_4_qualification.personal_pv_solo')
+                ?? config('ranks.level_4_qualification.personal_monthly_pv_solo')
+                ?? 1000);
+
+            return app(\App\Services\MLM\RankConditionChecker::class)
+                ->qualifiesViaPersonalPvBeforeDownline($user, $soloTarget);
         }
 
         return false;
