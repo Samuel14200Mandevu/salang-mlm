@@ -938,6 +938,14 @@
   min-width: 0;
 }
 
+.member-app .member-wallet-bankcard__brand-logo {
+  width: auto;
+  height: 2.15rem;
+  max-width: 7.5rem;
+  object-fit: contain;
+  opacity: 0.98;
+}
+
 .member-app .member-wallet-bankcard__brand-mark {
   width: auto;
   height: 1.55rem;
