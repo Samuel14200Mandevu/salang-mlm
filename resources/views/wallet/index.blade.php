@@ -55,6 +55,10 @@
             <p class="text-sm sm:text-base text-[var(--text-secondary)] mt-0.5 sm:mt-1">Gérez vos fonds et vos transactions</p>
         </div>
 
+        <div class="member-wallet-bankcard-desktop animate-fadeInUp delay-1">
+            @include('wallet.partials.fintech-hero')
+        </div>
+
         <div class="stats-grid grid grid-cols-1 md:grid-cols-3 gap-3 md:gap-4">
             <div class="card-stats animate-fadeInUp delay-1 rounded-2xl border border-slate-100 dark:border-slate-700/80 md:border-l-0">
                 <p class="text-xs text-[var(--text-secondary)] uppercase tracking-wide">Solde disponible</p>

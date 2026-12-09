@@ -1,125 +1,100 @@
 @php
-    $hour = (int) now()->format('G');
-    if ($hour >= 5 && $hour < 12) {
-        $greeting = 'Bonjour';
-    } elseif ($hour >= 12 && $hour < 18) {
-        $greeting = 'Bon après-midi';
-    } elseif ($hour >= 18 && $hour < 22) {
-        $greeting = 'Bonsoir';
-    } else {
-        $greeting = 'Bonne nuit';
-    }
-    $firstName = explode(' ', trim((string) (Auth::user()?->name ?? 'Membre')))[0];
-
-    $points = $monthlyCommissions ?? collect();
-    $amounts = $points->pluck('total')->map(fn ($v) => (float) $v)->all();
-    $sparkMax = max(1, (float) (count($amounts) ? max($amounts) : 0));
-    $sparkCoords = [];
-    $count = count($points);
-    foreach ($points as $i => $row) {
-        $x = $count <= 1 ? 50 : ($i / max(1, $count - 1)) * 100;
-        $y = 100 - ((float) ($row->total ?? 0) / $sparkMax) * 82 - 8;
-        $sparkCoords[] = round($x, 1) . ',' . round($y, 1);
-    }
-    $sparkLine = count($sparkCoords) > 1 ? implode(' ', $sparkCoords) : '';
+    $holderName = strtoupper((string) (Auth::user()?->name ?? 'Membre'));
+    $memberCode = (string) (Auth::user()?->sponsor_id ?: Auth::user()?->id ?: '000000');
+    $digits = preg_replace('/\D+/', '', $memberCode) ?: '000000';
+    $digits = str_pad(substr($digits, -12), 12, '0', STR_PAD_LEFT);
+    $cardNumber = '5100 '.implode(' ', str_split($digits, 4));
+    $expiry = now()->addYears(3)->format('m/y');
+    $balanceFmt = '$'.number_format((float) ($balance ?? 0), 2);
+    $pendingFmt = '$'.number_format((float) ($pendingBalance ?? 0), 2);
+    $depositFmt = '$'.number_format((float) ($totalDeposited ?? 0), 2);
+    $withdrawnFmt = '$'.number_format((float) ($totalWithdrawn ?? 0), 2);
 @endphp
-<section class="member-fintech-hero member-wallet-hero member-wallet-hero--art member-fintech-animate member-fintech-animate--hero">
-    <div class="member-fintech-hero__mesh" aria-hidden="true"></div>
 
-    <div class="member-fintech-hero__top member-wallet-hero__top">
-        <div class="member-fintech-hero__user">
-            <p class="member-fintech-hero__hello">{{ $greeting }}, {{ strtoupper($firstName) }}</p>
-            <span class="member-wallet-hero__badge">Portefeuille USD</span>
-        </div>
-    </div>
+<section class="member-wallet-bankcard member-fintech-animate member-fintech-animate--hero" data-wallet-bankcard>
+    <button
+        type="button"
+        class="member-wallet-bankcard__scene"
+        data-wallet-bankcard-toggle
+        aria-pressed="false"
+        aria-label="Retourner la carte portefeuille"
+    >
+        <span class="member-wallet-bankcard__inner" data-wallet-bankcard-inner>
+            {{-- RECTO --}}
+            <span class="member-wallet-bankcard__face member-wallet-bankcard__face--front">
+                <span class="member-wallet-bankcard__waves" aria-hidden="true"></span>
+                <span class="member-wallet-bankcard__shine" aria-hidden="true"></span>
 
-    <div class="member-fintech-hero__balance-row member-wallet-hero__balance-row">
-        <div class="member-wallet-hero__balance-main">
-            <p class="member-fintech-hero__label">Solde disponible</p>
-            <p class="member-fintech-hero__balance">
-                <span class="member-fintech-hero__currency">$</span>{{ number_format($balance ?? 0, 2) }}
-            </p>
-            @if($sparkLine)
-                <svg class="member-fintech-hero__spark member-wallet-hero__spark" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
-                    <defs>
-                        <linearGradient id="memberWalletSparkFill" x1="0" y1="0" x2="0" y2="1">
-                            <stop offset="0%" stop-color="currentColor" stop-opacity="0.35"/>
-                            <stop offset="100%" stop-color="currentColor" stop-opacity="0"/>
-                        </linearGradient>
-                    </defs>
-                    <polygon points="0,100 {{ $sparkLine }} 100,100" fill="url(#memberWalletSparkFill)"/>
-                    <polyline points="{{ $sparkLine }}" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" vector-effect="non-scaling-stroke"/>
-                </svg>
-            @endif
-        </div>
-        <div class="member-wallet-hero__stage" aria-hidden="true">
-            <span class="member-wallet-hero__aurora member-wallet-hero__aurora--a"></span>
-            <span class="member-wallet-hero__aurora member-wallet-hero__aurora--b"></span>
-            <span class="member-wallet-hero__aurora member-wallet-hero__aurora--c"></span>
-            <span class="member-wallet-hero__pedestal"></span>
-            <svg class="member-wallet-hero__orbit" viewBox="0 0 200 200" fill="none">
-                <defs>
-                    <linearGradient id="walletOrbitStroke" x1="0%" y1="0%" x2="100%" y2="100%">
-                        <stop offset="0%" stop-color="#f0d878" stop-opacity="0"/>
-                        <stop offset="40%" stop-color="#fbbf24" stop-opacity="0.95"/>
-                        <stop offset="70%" stop-color="#fde68a" stop-opacity="0.8"/>
-                        <stop offset="100%" stop-color="#f59e0b" stop-opacity="0"/>
-                    </linearGradient>
-                </defs>
-                <circle class="member-wallet-hero__orbit-track" cx="100" cy="100" r="78" stroke="currentColor" stroke-opacity="0.14" stroke-width="1"/>
-                <circle class="member-wallet-hero__orbit-arc" cx="100" cy="100" r="78" stroke="url(#walletOrbitStroke)" stroke-width="2.2" stroke-linecap="round"/>
-                <circle class="member-wallet-hero__orbit-arc member-wallet-hero__orbit-arc--inner" cx="100" cy="100" r="58" stroke="url(#walletOrbitStroke)" stroke-width="1.2" stroke-linecap="round"/>
-            </svg>
-            <div class="member-wallet-hero__art">
-                <img
-                    class="member-wallet-hero__art-img"
-                    src="{{ asset('images/portefeuille.png') }}"
-                    alt=""
-                    width="605"
-                    height="501"
-                    loading="eager"
-                    decoding="async"
-                >
-            </div>
-        </div>
-    </div>
+                <span class="member-wallet-bankcard__row member-wallet-bankcard__row--top">
+                    <span class="member-wallet-bankcard__brand">
+                        <img
+                            class="member-wallet-bankcard__brand-logo"
+                            src="{{ asset('images/salang_logo.webp') }}"
+                            alt=""
+                            width="72"
+                            height="24"
+                            decoding="async"
+                        >
+                        <span class="member-wallet-bankcard__brand-text">Salang Group</span>
+                    </span>
+                    <span class="member-wallet-bankcard__chip-wrap" aria-hidden="true">
+                        <span class="member-wallet-bankcard__chip"></span>
+                        <svg class="member-wallet-bankcard__contactless" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+                            <path stroke-linecap="round" d="M8.5 8.5c2.5-2.5 6.5-2.5 9 0M7 12c3.5-3.5 9.5-3.5 13 0M5.5 15.5c4.5-4.5 12.5-4.5 17 0"/>
+                        </svg>
+                    </span>
+                </span>
 
-    <div class="member-wallet-hero__stats-bar">
-        <div class="member-wallet-hero__stat is-pending">
-            <span class="member-wallet-hero__stat-icon" aria-hidden="true">
-                <svg fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
-                    <path d="M5 22h14"/>
-                    <path d="M5 2h14"/>
-                    <path d="M17 22v-4.2a2 2 0 00-.59-1.4L12 12l-4.41 4.4A2 2 0 007 17.8V22"/>
-                    <path d="M7 2v4.2a2 2 0 00.59 1.4L12 12l4.41-4.4A2 2 0 0017 6.2V2"/>
-                </svg>
+                <span class="member-wallet-bankcard__number">{{ $cardNumber }}</span>
+
+                <span class="member-wallet-bankcard__row member-wallet-bankcard__row--bottom">
+                    <span class="member-wallet-bankcard__meta">
+                        <span class="member-wallet-bankcard__meta-label">Titulaire</span>
+                        <span class="member-wallet-bankcard__meta-value">{{ $holderName }}</span>
+                    </span>
+                    <span class="member-wallet-bankcard__meta member-wallet-bankcard__meta--exp">
+                        <span class="member-wallet-bankcard__meta-label">Expire</span>
+                        <span class="member-wallet-bankcard__meta-value">{{ $expiry }}</span>
+                    </span>
+                    <span class="member-wallet-bankcard__network">
+                        <img
+                            class="member-wallet-bankcard__network-logo"
+                            src="{{ asset('images/salang_logo.webp') }}"
+                            alt="Salang"
+                            width="56"
+                            height="20"
+                            decoding="async"
+                        >
+                    </span>
+                </span>
+
+                <span class="member-wallet-bankcard__hint">Toucher pour retourner</span>
             </span>
-            <div class="member-wallet-hero__stat-text">
-                <span class="member-wallet-hero__stat-label">En attente</span>
-                <span class="member-wallet-hero__stat-value">${{ number_format($pendingBalance ?? 0, 2) }}</span>
-            </div>
-        </div>
-        <div class="member-wallet-hero__stat is-deposit">
-            <span class="member-wallet-hero__stat-icon" aria-hidden="true">
-                <svg fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2.25">
-                    <path stroke-linecap="round" stroke-linejoin="round" d="M12 19V5m0 0l-4 4m4-4l4 4"/>
-                </svg>
+
+            {{-- VERSO --}}
+            <span class="member-wallet-bankcard__face member-wallet-bankcard__face--back">
+                <span class="member-wallet-bankcard__magstripe" aria-hidden="true"></span>
+                <span class="member-wallet-bankcard__back-title">Portefeuille USD</span>
+                <span class="member-wallet-bankcard__stats">
+                    <span class="member-wallet-bankcard__stat">
+                        <span class="member-wallet-bankcard__stat-label">Solde dispo</span>
+                        <span class="member-wallet-bankcard__stat-value">{{ $balanceFmt }}</span>
+                    </span>
+                    <span class="member-wallet-bankcard__stat">
+                        <span class="member-wallet-bankcard__stat-label">En attente</span>
+                        <span class="member-wallet-bankcard__stat-value">{{ $pendingFmt }}</span>
+                    </span>
+                    <span class="member-wallet-bankcard__stat">
+                        <span class="member-wallet-bankcard__stat-label">Dépôt</span>
+                        <span class="member-wallet-bankcard__stat-value is-up">{{ $depositFmt }}</span>
+                    </span>
+                    <span class="member-wallet-bankcard__stat">
+                        <span class="member-wallet-bankcard__stat-label">Retrait</span>
+                        <span class="member-wallet-bankcard__stat-value">{{ $withdrawnFmt }}</span>
+                    </span>
+                </span>
+                <span class="member-wallet-bankcard__hint member-wallet-bankcard__hint--back">Toucher pour revenir</span>
             </span>
-            <div class="member-wallet-hero__stat-text">
-                <span class="member-wallet-hero__stat-label">Dépôts</span>
-                <span class="member-wallet-hero__stat-value is-up">${{ number_format($totalDeposited ?? 0, 2) }}</span>
-            </div>
-        </div>
-        <div class="member-wallet-hero__stat is-withdrawn">
-            <span class="member-wallet-hero__stat-icon" aria-hidden="true">
-                <svg fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2.25">
-                    <path stroke-linecap="round" stroke-linejoin="round" d="M12 5v14m0 0l-4-4m4 4l4-4"/>
-                </svg>
-            </span>
-            <div class="member-wallet-hero__stat-text">
-                <span class="member-wallet-hero__stat-label">Retiré</span>
-                <span class="member-wallet-hero__stat-value">${{ number_format($totalWithdrawn ?? 0, 2) }}</span>
-            </div>
-        </div>
-    </div>
+        </span>
+    </button>
 </section>
