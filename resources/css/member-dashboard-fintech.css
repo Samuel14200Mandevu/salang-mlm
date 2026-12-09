@@ -409,10 +409,11 @@
   }
 
   .member-app .member-dashboard--fintech .member-dashboard-hero__balance-row.has-grade-badge {
-    /* static : la scène s’ancre sur la carte pour aligner le rond au détail bonus */
+    /* static : la scène s’ancre sur la carte ; spacer réduit, bas poussé via margin-top auto */
     position: static;
     z-index: 1;
-    min-height: 3.35rem;
+    min-height: 1.25rem;
+    flex: 1 1 auto;
     padding-bottom: 0;
     overflow: visible;
   }
@@ -435,8 +436,8 @@
     position: absolute;
     left: 68%;
     top: auto;
-    /* Bas de la scène (= rond) au niveau du bandeau Direct / Indirect / Leadership */
-    bottom: 4.35rem;
+    /* Insigne descendu vers le bas de carte */
+    bottom: 1.15rem;
     z-index: 1;
     width: clamp(9.25rem, 48vw, 12rem);
     height: clamp(9.25rem, 48vw, 12rem);
@@ -740,7 +741,7 @@
   .member-app .member-dashboard--fintech .member-dashboard-hero__badge-wrap {
     position: absolute;
     left: 50%;
-    top: 42%;
+    top: 52%;
     z-index: 2;
     width: clamp(6.25rem, 35vw, 8.35rem);
     transform: translate(-50%, -50%);
@@ -1348,11 +1349,11 @@
   .member-app .member-fintech-hero__bonus-block {
     position: relative;
     z-index: 2;
-    margin-top: 0.2rem;
+    margin-top: auto;
     margin-bottom: 0;
     margin-inline: 0.2rem;
     padding-top: 0.1rem;
-    padding-bottom: 0.15rem;
+    padding-bottom: 0.05rem;
   }
 
   .member-app .member-fintech-hero__bonus-block-head {
@@ -1362,8 +1363,31 @@
     justify-content: space-between;
     align-items: flex-end;
     gap: 0.55rem;
-    margin: 0 0 0.28rem;
+    margin: 0;
     padding: 0 0.4rem 0 0.1rem;
+  }
+
+  .member-app .member-fintech-hero__bonus-aside {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    justify-content: flex-end;
+    gap: 0.28rem;
+    flex-shrink: 0;
+  }
+
+  .member-app .member-fintech-hero__bonus-aside .member-fintech-hero__month-picker,
+  .member-app .member-fintech-hero__bonus-aside .member-fintech-hero__bonus-month {
+    margin: 0;
+  }
+
+  .member-app .member-fintech-hero__bonus-aside .member-fintech-hero__month-trigger,
+  .member-app .member-fintech-hero__bonus-aside .member-fintech-hero__bonus-month {
+    max-width: 9.5rem;
+  }
+
+  .member-app .member-fintech-hero__bonus-total .member-fintech-hero__bonus-month-bar-label {
+    margin: 0.28rem 0 0;
   }
 
   .member-app .member-fintech-hero__bonus-total {
@@ -2515,6 +2539,7 @@
   z-index: 2;
   -webkit-transform: rotateY(0deg) translateZ(1px);
   transform: rotateY(0deg) translateZ(1px);
+  justify-content: flex-start;
   background:
     radial-gradient(ellipse 90% 70% at 12% 0%, color-mix(in srgb, #fff 16%, transparent) 0%, transparent 55%),
     linear-gradient(
@@ -2523,6 +2548,10 @@
       var(--dashboard-accent, #184f94) 48%,
       color-mix(in srgb, var(--dashboard-accent, #134178) 70%, #000) 100%
     );
+}
+
+.member-app .member-dashboard-hero__face--front .member-fintech-hero__bonus-block {
+  margin-top: auto;
 }
 
 .member-app .member-dashboard-hero__face--back {
@@ -2568,7 +2597,7 @@
   appearance: none;
   position: absolute;
   left: 50%;
-  top: 42%;
+  top: 52%;
   z-index: 6;
   width: clamp(6.25rem, 35vw, 8.35rem);
   padding: 0;
@@ -2706,7 +2735,7 @@
   .member-app .member-dashboard--fintech .member-dashboard-hero__badge-flip.member-dashboard-hero__badge-wrap {
     position: absolute;
     left: 50%;
-    top: 42%;
+    top: 52%;
     z-index: 6;
     width: clamp(6.25rem, 35vw, 8.35rem);
     transform: translate(-50%, -50%);
