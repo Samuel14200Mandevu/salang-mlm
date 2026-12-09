@@ -978,9 +978,19 @@
   flex: 1;
 }
 
+.member-app .member-wallet-bankcard__meta-col {
+  flex: 0 0 auto;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  justify-content: flex-end;
+  gap: 0.35rem;
+  min-width: 5.5rem;
+}
+
 .member-app .member-wallet-bankcard__meta--exp {
   flex: 0 0 auto;
-  text-align: center;
+  text-align: right;
 }
 
 .member-app .member-wallet-bankcard__meta-label {
@@ -1007,10 +1017,9 @@
 }
 
 .member-app .member-wallet-bankcard__network {
-  flex: 0 0 auto;
   display: inline-flex;
   align-items: center;
-  justify-content: center;
+  justify-content: flex-end;
   padding: 0;
   background: transparent;
   box-shadow: none;
@@ -1018,7 +1027,8 @@
 
 .member-app .member-wallet-bankcard__network-logo {
   width: auto;
-  height: 1.45rem;
+  height: 2.15rem;
+  max-width: 6.5rem;
   object-fit: contain;
   filter: brightness(0) invert(1);
   opacity: 0.96;

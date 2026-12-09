@@ -52,19 +52,21 @@
                         <span class="member-wallet-bankcard__meta-label">Titulaire</span>
                         <span class="member-wallet-bankcard__meta-value">{{ $holderName }}</span>
                     </span>
-                    <span class="member-wallet-bankcard__meta member-wallet-bankcard__meta--exp">
-                        <span class="member-wallet-bankcard__meta-label">Expire</span>
-                        <span class="member-wallet-bankcard__meta-value">{{ $expiry }}</span>
-                    </span>
-                    <span class="member-wallet-bankcard__network">
-                        <img
-                            class="member-wallet-bankcard__network-logo"
-                            src="{{ asset('images/salang_logo.webp') }}"
-                            alt="Salang"
-                            width="56"
-                            height="20"
-                            decoding="async"
-                        >
+                    <span class="member-wallet-bankcard__meta-col">
+                        <span class="member-wallet-bankcard__meta member-wallet-bankcard__meta--exp">
+                            <span class="member-wallet-bankcard__meta-label">Expire</span>
+                            <span class="member-wallet-bankcard__meta-value">{{ $expiry }}</span>
+                        </span>
+                        <span class="member-wallet-bankcard__network">
+                            <img
+                                class="member-wallet-bankcard__network-logo"
+                                src="{{ asset('images/salang_logo.webp') }}"
+                                alt="Salang"
+                                width="96"
+                                height="36"
+                                decoding="async"
+                            >
+                        </span>
                     </span>
                 </span>
 
