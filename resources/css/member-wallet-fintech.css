@@ -953,13 +953,26 @@
   flex: 0 0 auto;
 }
 
-.member-app .member-wallet-bankcard__chip {
+.member-app .member-wallet-bankcard__mid {
   position: relative;
   z-index: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 0.5rem;
+  margin-top: 1.15rem;
+  margin-bottom: 0.25rem;
+  align-self: flex-start;
+  width: auto;
+  max-width: 100%;
+}
+
+.member-app .member-wallet-bankcard__chip {
   display: block;
   width: 2.85rem;
   height: auto;
-  margin: 0.85rem 0 0.2rem;
+  margin: 0;
   background: transparent;
   line-height: 0;
   filter: drop-shadow(0 2px 3px rgba(0, 0, 0, 0.35));
@@ -975,9 +988,9 @@
 }
 
 .member-app .member-wallet-bankcard__number {
-  position: relative;
-  z-index: 1;
-  margin: 0.7rem 0 0.15rem;
+  display: block;
+  margin: 0;
+  text-align: left;
   font-family: "Courier New", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
   font-size: clamp(0.98rem, 4vw, 1.2rem);
   font-weight: 700;

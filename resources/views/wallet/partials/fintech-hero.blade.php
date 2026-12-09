@@ -43,19 +43,20 @@
                     </svg>
                 </span>
 
-                <span class="member-wallet-bankcard__chip" aria-hidden="true">
-                    <img
-                        class="member-wallet-bankcard__chip-img"
-                        src="{{ $emvChip }}"
-                        alt=""
-                        width="86"
-                        height="64"
-                        decoding="async"
-                        draggable="false"
-                    >
+                <span class="member-wallet-bankcard__mid">
+                    <span class="member-wallet-bankcard__chip" aria-hidden="true">
+                        <img
+                            class="member-wallet-bankcard__chip-img"
+                            src="{{ $emvChip }}"
+                            alt=""
+                            width="86"
+                            height="64"
+                            decoding="async"
+                            draggable="false"
+                        >
+                    </span>
+                    <span class="member-wallet-bankcard__number">{{ $cardNumber }}</span>
                 </span>
-
-                <span class="member-wallet-bankcard__number">{{ $cardNumber }}</span>
 
                 <span class="member-wallet-bankcard__footer">
                     <span class="member-wallet-bankcard__holder">
