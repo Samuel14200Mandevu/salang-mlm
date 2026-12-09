@@ -47,30 +47,31 @@
 
                 <span class="member-wallet-bankcard__number">{{ $cardNumber }}</span>
 
-                <span class="member-wallet-bankcard__row member-wallet-bankcard__row--bottom">
-                    <span class="member-wallet-bankcard__meta">
-                        <span class="member-wallet-bankcard__meta-label">Titulaire</span>
-                        <span class="member-wallet-bankcard__meta-value">{{ $holderName }}</span>
-                    </span>
-                    <span class="member-wallet-bankcard__meta-col">
-                        <span class="member-wallet-bankcard__meta member-wallet-bankcard__meta--exp">
-                            <span class="member-wallet-bankcard__meta-label">Expire</span>
-                            <span class="member-wallet-bankcard__meta-value">{{ $expiry }}</span>
+                <span class="member-wallet-bankcard__footer">
+                    <span class="member-wallet-bankcard__row member-wallet-bankcard__row--bottom">
+                        <span class="member-wallet-bankcard__meta">
+                            <span class="member-wallet-bankcard__meta-label">Titulaire</span>
+                            <span class="member-wallet-bankcard__meta-value">{{ $holderName }}</span>
                         </span>
-                        <span class="member-wallet-bankcard__network">
-                            <img
-                                class="member-wallet-bankcard__network-logo"
-                                src="{{ asset('images/salang_logo.webp') }}"
-                                alt="Salang"
-                                width="96"
-                                height="36"
-                                decoding="async"
-                            >
+                        <span class="member-wallet-bankcard__meta-col">
+                            <span class="member-wallet-bankcard__meta member-wallet-bankcard__meta--exp">
+                                <span class="member-wallet-bankcard__meta-label">Expire</span>
+                                <span class="member-wallet-bankcard__meta-value">{{ $expiry }}</span>
+                            </span>
+                            <span class="member-wallet-bankcard__network">
+                                <img
+                                    class="member-wallet-bankcard__network-logo"
+                                    src="{{ asset('images/salang_logo.webp') }}"
+                                    alt="Salang"
+                                    width="96"
+                                    height="36"
+                                    decoding="async"
+                                >
+                            </span>
                         </span>
                     </span>
+                    <span class="member-wallet-bankcard__member-code">{{ strtoupper($memberCode) }}</span>
                 </span>
-
-                <span class="member-wallet-bankcard__hint">Toucher pour retourner</span>
             </span>
 
             {{-- VERSO --}}
@@ -95,7 +96,6 @@
                         <span class="member-wallet-bankcard__stat-value">{{ $withdrawnFmt }}</span>
                     </span>
                 </span>
-                <span class="member-wallet-bankcard__hint member-wallet-bankcard__hint--back">Toucher pour revenir</span>
             </span>
         </span>
     </button>

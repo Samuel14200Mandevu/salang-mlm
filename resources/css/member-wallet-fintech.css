@@ -842,8 +842,8 @@
   inset: 0;
   display: flex;
   flex-direction: column;
-  justify-content: space-between;
-  padding: 1rem 1.05rem 0.85rem;
+  justify-content: flex-start;
+  padding: 1rem 1.05rem 0.55rem;
   border-radius: 1.05rem;
   overflow: hidden;
   backface-visibility: hidden;
@@ -868,6 +868,8 @@
 
 .member-app .member-wallet-bankcard__face--back {
   transform: rotateY(180deg);
+  justify-content: flex-start;
+  padding-bottom: 0.85rem;
   background:
     linear-gradient(
       145deg,
@@ -1036,21 +1038,38 @@
   opacity: 0.96;
 }
 
+.member-app .member-wallet-bankcard__footer {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  margin-top: auto;
+  padding-top: 1.1rem;
+}
+
+.member-app .member-wallet-bankcard__member-code {
+  display: block;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 0.8125rem;
+  font-weight: 800;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  background: linear-gradient(180deg, #f8e7a8 0%, #e0b84c 42%, #b8860b 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  filter: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.28));
+}
+
 .member-app .member-wallet-bankcard__row--bottom {
   align-items: flex-start;
-  margin-top: auto;
-  padding-bottom: 0.1rem;
+  margin-top: 0;
+  padding-bottom: 0;
 }
 
 .member-app .member-wallet-bankcard__hint {
-  position: relative;
-  z-index: 1;
-  margin-top: 0.28rem;
-  font-size: 0.5625rem;
-  font-weight: 600;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  color: rgba(255, 255, 255, 0.55);
+  display: none;
 }
 
 .member-app .member-wallet-bankcard__magstripe {
@@ -1107,10 +1126,6 @@
 
 .member-app .member-wallet-bankcard__stat-value.is-up {
   color: #86efac;
-}
-
-.member-app .member-wallet-bankcard__hint--back {
-  margin-top: 0.55rem;
 }
 
 @media (prefers-reduced-motion: reduce) {
