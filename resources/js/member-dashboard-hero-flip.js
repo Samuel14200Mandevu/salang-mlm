@@ -10,12 +10,20 @@ function initDashboardHeroFlip() {
             return;
         }
 
-        toggle.addEventListener('click', function (e) {
+        function flip(e) {
             if (e.target.closest('[data-dashboard-hero-noflip]')) {
                 return;
             }
             const flipped = root.classList.toggle('is-flipped');
             toggle.setAttribute('aria-pressed', flipped ? 'true' : 'false');
+        }
+
+        toggle.addEventListener('click', flip);
+        toggle.addEventListener('keydown', function (e) {
+            if (e.key === 'Enter' || e.key === ' ') {
+                e.preventDefault();
+                flip(e);
+            }
         });
     });
 }
