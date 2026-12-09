@@ -34,7 +34,9 @@
                 }
             });
          "
-         @sidebar-toggle.window="sidebarOpen = !sidebarOpen; if (!isMobile && typeof window.salangPersistSidebarOpen === 'function') window.salangPersistSidebarOpen(sidebarOpen)">
+         @sidebar-toggle.window="sidebarOpen = !sidebarOpen; if (!isMobile && typeof window.salangPersistSidebarOpen === 'function') window.salangPersistSidebarOpen(sidebarOpen)"
+         @shell-open-drawer.window="if (isMobile) sidebarOpen = true"
+         @shell-close-drawer.window="if (isMobile) sidebarOpen = false">
 
         <!-- Overlay mobile -->
         <div x-show="sidebarOpen && isMobile"

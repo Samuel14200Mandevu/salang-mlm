@@ -15,6 +15,7 @@ import './member-wallet-bankcard';
 import './member-assistant';
 import './member-services-featured';
 import './member-count-up';
+import './member-drawer-swipe';
 import './pwa-native-shell';
 import Alpine from 'alpinejs';
 import api from './api';
