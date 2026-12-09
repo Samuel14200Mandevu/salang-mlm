@@ -882,26 +882,11 @@
   position: absolute;
   inset: 0;
   pointer-events: none;
-  opacity: 0.55;
-  background-image:
-    url("/images/wallet/card-guilloche.svg"),
-    repeating-radial-gradient(
-      ellipse 115% 90% at -8% 112%,
-      transparent 0,
-      transparent 5px,
-      rgba(255, 255, 255, 0.12) 5.4px,
-      transparent 6.2px
-    ),
-    repeating-radial-gradient(
-      ellipse 110% 95% at 95% -8%,
-      transparent 0,
-      transparent 5px,
-      rgba(255, 255, 255, 0.1) 5.4px,
-      transparent 6.2px
-    );
-  background-size: cover, auto, auto;
-  background-position: center, center, center;
-  background-repeat: no-repeat, repeat, repeat;
+  opacity: 0.72;
+  background-image: url("/images/wallet/card-guilloche.svg");
+  background-size: 118% 118%;
+  background-position: 42% 58%;
+  background-repeat: no-repeat;
   mix-blend-mode: soft-light;
 }
 
@@ -972,25 +957,21 @@
   position: relative;
   z-index: 1;
   display: block;
-  width: 2.55rem;
-  height: 1.85rem;
-  margin: 0.85rem 0 0.15rem;
-  border-radius: 0.38rem;
+  width: 2.85rem;
+  height: auto;
+  margin: 0.85rem 0 0.2rem;
   background: transparent;
-  box-shadow:
-    0 1px 2px rgba(0, 0, 0, 0.35),
-    0 2px 6px rgba(0, 0, 0, 0.22),
-    inset 0 0 0 1px rgba(255, 255, 255, 0.08);
-  overflow: visible;
   line-height: 0;
+  filter: drop-shadow(0 2px 3px rgba(0, 0, 0, 0.35));
 }
 
-.member-app .member-wallet-bankcard__chip-svg {
+.member-app .member-wallet-bankcard__chip-img {
   display: block;
   width: 100%;
-  height: 100%;
-  overflow: visible;
-  filter: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.28));
+  height: auto;
+  object-fit: contain;
+  user-select: none;
+  -webkit-user-drag: none;
 }
 
 .member-app .member-wallet-bankcard__number {
