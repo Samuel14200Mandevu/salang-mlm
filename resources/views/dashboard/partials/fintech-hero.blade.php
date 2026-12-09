@@ -27,14 +27,7 @@
     data-dashboard-hero-card
     data-bonus-privacy
 >
-    <div
-        class="member-dashboard-hero__scene"
-        data-dashboard-hero-toggle
-        role="button"
-        tabindex="0"
-        aria-pressed="false"
-        aria-label="Retourner la carte bonus"
-    >
+    <div class="member-dashboard-hero__scene">
         <div class="member-dashboard-hero__inner" data-dashboard-hero-inner>
             {{-- RECTO --}}
             <div class="member-dashboard-hero__face member-dashboard-hero__face--front">
@@ -93,7 +86,12 @@
                                 <span class="member-dashboard-hero__pedestal-plate member-dashboard-hero__pedestal-plate--inner"></span>
                                 <span class="member-dashboard-hero__pedestal-shine"></span>
                             </span>
-                            <span class="member-dashboard-hero__badge-wrap">
+                            <button
+                                type="button"
+                                class="member-dashboard-hero__badge-wrap member-dashboard-hero__badge-flip"
+                                data-dashboard-hero-flip
+                                aria-label="Voir le détail des bonus"
+                            >
                                 <img
                                     src="{{ $rankImageUrl }}"
                                     alt=""
@@ -105,7 +103,7 @@
                                     draggable="false"
                                 >
                                 <span class="member-dashboard-hero__badge-sheen" aria-hidden="true"></span>
-                            </span>
+                            </button>
                         </div>
                     @endif
                 </div>
@@ -121,7 +119,7 @@
                                 >{{ number_format($walletRemaining, 2) }}</span>
                             </p>
                             <p class="member-fintech-hero__wallet-hint">
-                                Reste disponible · toucher pour détails
+                                Reste disponible · toucher l’insigne pour détails
                             </p>
                         </div>
                         <button
@@ -202,7 +200,13 @@
                         </a>
                     @endforeach
                 </div>
-                <p class="member-dashboard-hero__back-hint">Toucher pour revenir</p>
+                <button
+                    type="button"
+                    class="member-dashboard-hero__back-hint"
+                    data-dashboard-hero-flip
+                >
+                    Toucher pour revenir
+                </button>
             </div>
         </div>
     </div>

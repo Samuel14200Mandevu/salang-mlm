@@ -1,5 +1,5 @@
 /**
- * Accueil — flip 3D carte bonus (même logique que portefeuille).
+ * Accueil — flip 3D au clic sur l’insigne (même moteur que portefeuille).
  */
 function initDashboardHeroFlip() {
     document.querySelectorAll('[data-dashboard-hero-card]').forEach(function (root) {
@@ -8,32 +8,16 @@ function initDashboardHeroFlip() {
         }
         root.dataset.dashboardHeroFlipInit = '1';
 
-        const toggle = root.querySelector('[data-dashboard-hero-toggle]');
-        if (!toggle) {
-            return;
-        }
-
         function flip() {
-            const flipped = root.classList.toggle('is-flipped');
-            toggle.setAttribute('aria-pressed', flipped ? 'true' : 'false');
+            root.classList.toggle('is-flipped');
         }
 
-        toggle.addEventListener('click', function (e) {
-            if (e.target.closest('a, button, input, select, textarea, label')) {
-                return;
-            }
-            flip();
-        });
-
-        toggle.addEventListener('keydown', function (e) {
-            if (e.key !== 'Enter' && e.key !== ' ') {
-                return;
-            }
-            if (e.target !== toggle) {
-                return;
-            }
-            e.preventDefault();
-            flip();
+        root.querySelectorAll('[data-dashboard-hero-flip]').forEach(function (btn) {
+            btn.addEventListener('click', function (e) {
+                e.preventDefault();
+                e.stopPropagation();
+                flip();
+            });
         });
     });
 }
