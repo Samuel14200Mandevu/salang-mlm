@@ -436,8 +436,8 @@
     position: absolute;
     left: 68%;
     top: auto;
-    /* Insigne descendu vers le bas de carte */
-    bottom: 1.15rem;
+    /* Insigne un peu remonté (évite trop bas) */
+    bottom: 2.55rem;
     z-index: 1;
     width: clamp(9.25rem, 48vw, 12rem);
     height: clamp(9.25rem, 48vw, 12rem);
@@ -741,7 +741,7 @@
   .member-app .member-dashboard--fintech .member-dashboard-hero__badge-wrap {
     position: absolute;
     left: 50%;
-    top: 52%;
+    top: 46%;
     z-index: 2;
     width: clamp(6.25rem, 35vw, 8.35rem);
     transform: translate(-50%, -50%);
@@ -2552,6 +2552,7 @@
 
 .member-app .member-dashboard-hero__face--front .member-fintech-hero__bonus-block {
   margin-top: auto;
+  margin-bottom: 0.35rem;
 }
 
 .member-app .member-dashboard-hero__face--back {
@@ -2597,7 +2598,7 @@
   appearance: none;
   position: absolute;
   left: 50%;
-  top: 52%;
+  top: 46%;
   z-index: 6;
   width: clamp(6.25rem, 35vw, 8.35rem);
   padding: 0;
@@ -2735,7 +2736,7 @@
   .member-app .member-dashboard--fintech .member-dashboard-hero__badge-flip.member-dashboard-hero__badge-wrap {
     position: absolute;
     left: 50%;
-    top: 52%;
+    top: 46%;
     z-index: 6;
     width: clamp(6.25rem, 35vw, 8.35rem);
     transform: translate(-50%, -50%);
