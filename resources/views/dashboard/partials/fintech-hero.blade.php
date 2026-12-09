@@ -46,7 +46,7 @@
                 <div class="member-fintech-hero__top">
                     <div class="member-fintech-hero__user">
                         @if(!empty($currentRankName))
-                            <p class="member-fintech-hero__grade">Grade {{ $currentRankName }}</p>
+                            <p class="member-fintech-hero__grade">{{ $currentRankName }}</p>
                         @endif
                     </div>
                     <div class="member-fintech-hero__tools">

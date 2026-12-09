@@ -1050,10 +1050,14 @@
     margin: 0.2rem 0 0;
     padding: 0;
     font-size: 0.8125rem;
-    font-weight: 650;
-    letter-spacing: 0.01em;
-    color: color-mix(in srgb, var(--dashboard-warm-soft, #f0d878) 78%, #fff);
-    text-shadow: 0 1px 10px color-mix(in srgb, var(--dashboard-accent) 35%, transparent);
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    text-transform: none;
+    background: linear-gradient(180deg, #f8e7a8 0%, #e0b84c 45%, #b8860b 100%);
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+    filter: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.35));
   }
 
   .member-app .member-fintech-hero.has-grade-stage .member-fintech-hero__hello {
@@ -2714,6 +2718,11 @@
 .member-app .member-dashboard-hero__face .member-fintech-hero__grade {
   display: block;
   margin: 0;
+  background: linear-gradient(180deg, #f8e7a8 0%, #e0b84c 45%, #b8860b 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  filter: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.35));
 }
 
 @media (max-width: 767px) {
