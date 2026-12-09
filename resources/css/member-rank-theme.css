@@ -197,16 +197,17 @@ html.dark .member-app.member-rank-theme #sidebar .sidebar-mobile-drawer-head__ba
   }
 
   .member-app.member-rank-theme #sidebar .sidebar-link.active {
-    background: color-mix(in srgb, var(--member-rank-accent) 18%, var(--bg-card)) !important;
-    border-color: color-mix(in srgb, var(--member-rank-accent) 48%, var(--border-light)) !important;
-    color: var(--color-primary-800) !important;
+    background: color-mix(in srgb, var(--member-rank-accent) 22%, var(--bg-card)) !important;
+    border-color: color-mix(in srgb, var(--member-rank-accent) 55%, var(--border-light)) !important;
+    color: color-mix(in srgb, var(--member-rank-accent) 78%, #000) !important;
     box-shadow:
-      0 0 0 1px color-mix(in srgb, var(--member-rank-accent) 18%, transparent),
-      0 8px 20px color-mix(in srgb, var(--member-rank-accent) 16%, transparent) !important;
+      0 0 0 1px color-mix(in srgb, var(--member-rank-accent) 22%, transparent),
+      0 8px 20px color-mix(in srgb, var(--member-rank-accent) 20%, transparent) !important;
+    animation: member-menu-active-in 0.32s cubic-bezier(0.22, 1, 0.36, 1);
   }
 
   .member-app.member-rank-theme #sidebar .sidebar-link.active .label {
-    color: var(--color-primary-800) !important;
+    color: color-mix(in srgb, var(--member-rank-accent) 78%, #000) !important;
   }
 
   .member-app.member-rank-theme #sidebar .sidebar-link-icon,
@@ -215,13 +216,62 @@ html.dark .member-app.member-rank-theme #sidebar .sidebar-mobile-drawer-head__ba
     color: var(--member-rank-accent) !important;
   }
 
+  .member-app.member-rank-theme #sidebar .sidebar-link.active .sidebar-link-icon,
+  .member-app.member-rank-theme #sidebar .sidebar-link.active .sidebar-link-icon svg,
+  .member-app.member-rank-theme #sidebar .sidebar-link.active > svg {
+    animation: member-menu-icon-pop 0.36s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
   html.dark .member-app.member-rank-theme #sidebar .sidebar-link.active {
     color: #fff !important;
-    background: color-mix(in srgb, var(--member-rank-accent) 28%, rgba(255, 255, 255, 0.04)) !important;
+    background: color-mix(in srgb, var(--member-rank-accent) 32%, rgba(255, 255, 255, 0.04)) !important;
   }
 
   html.dark .member-app.member-rank-theme #sidebar .sidebar-link.active .label {
     color: #fff !important;
+  }
+
+  /* Bottom nav : onglet actif = grade + animation */
+  .member-app.member-rank-theme .mobile-bottom-nav--salang .nav-item:not(.nav-item--services-slot) {
+    transition:
+      background 0.22s ease,
+      color 0.22s ease,
+      transform 0.18s cubic-bezier(0.22, 1, 0.36, 1),
+      box-shadow 0.22s ease;
+  }
+
+  .member-app.member-rank-theme .mobile-bottom-nav--salang .nav-item:not(.nav-item--services-slot).active {
+    background: color-mix(in srgb, var(--member-rank-accent) 18%, transparent) !important;
+    color: color-mix(in srgb, var(--member-rank-accent) 78%, #000) !important;
+    font-weight: 700;
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--member-rank-accent) 28%, transparent);
+    animation: member-menu-active-in 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  .member-app.member-rank-theme .mobile-bottom-nav--salang .nav-item:not(.nav-item--services-slot).active svg {
+    color: var(--member-rank-accent) !important;
+    animation: member-menu-icon-pop 0.34s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  .member-app.member-rank-theme .mobile-bottom-nav--salang .nav-item--services-slot.active span:last-child,
+  .member-app.member-rank-theme .mobile-bottom-nav--salang .nav-item--services-slot.is-active span:last-child {
+    color: color-mix(in srgb, var(--member-rank-accent) 78%, #000) !important;
+    font-weight: 700;
+  }
+
+  html.dark .member-app.member-rank-theme .mobile-bottom-nav--salang .nav-item:not(.nav-item--services-slot).active {
+    background: color-mix(in srgb, var(--member-rank-accent) 26%, transparent) !important;
+    color: color-mix(in srgb, var(--member-rank-accent) 55%, #ffffff) !important;
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--member-rank-accent) 32%, transparent);
+  }
+
+  html.dark .member-app.member-rank-theme .mobile-bottom-nav--salang .nav-item:not(.nav-item--services-slot).active svg {
+    color: color-mix(in srgb, var(--member-rank-accent) 62%, #ffffff) !important;
+  }
+
+  html.dark .member-app.member-rank-theme .mobile-bottom-nav--salang .nav-item--services-slot.active span:last-child,
+  html.dark .member-app.member-rank-theme .mobile-bottom-nav--salang .nav-item--services-slot.is-active span:last-child {
+    color: color-mix(in srgb, var(--member-rank-accent) 55%, #ffffff) !important;
   }
 
   /* Entrée staggered à l’ouverture du drawer */
@@ -244,6 +294,29 @@ html.dark .member-app.member-rank-theme #sidebar .sidebar-mobile-drawer-head__ba
   .member-app.member-rank-theme #sidebar.translate-x-0 .sidebar-mobile-drawer-nav > *:nth-child(9) { animation-delay: 0.28s; }
   .member-app.member-rank-theme #sidebar.translate-x-0 .sidebar-mobile-drawer-nav > *:nth-child(10) { animation-delay: 0.31s; }
   .member-app.member-rank-theme #sidebar.translate-x-0 .sidebar-mobile-drawer-nav > *:nth-child(n+11) { animation-delay: 0.34s; }
+}
+
+@keyframes member-menu-icon-pop {
+  0% {
+    transform: scale(0.82);
+  }
+  55% {
+    transform: scale(1.14);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+@keyframes member-menu-active-in {
+  from {
+    background-color: transparent;
+    box-shadow: inset 0 0 0 0 transparent;
+    transform: scale(0.92);
+  }
+  to {
+    transform: scale(1);
+  }
 }
 
 @keyframes member-drawer-glow {
@@ -305,7 +378,13 @@ html.dark .member-app.member-rank-theme #sidebar .sidebar-mobile-drawer-head__ba
   .member-app.member-rank-theme #sidebar .sidebar-mobile-drawer-head__badge-glow,
   .member-app.member-rank-theme #sidebar .sidebar-mobile-drawer-head__badge-img,
   .member-app.member-rank-theme #sidebar.translate-x-0 .sidebar-mobile-drawer-head,
-  .member-app.member-rank-theme #sidebar.translate-x-0 .sidebar-mobile-drawer-nav > * {
+  .member-app.member-rank-theme #sidebar.translate-x-0 .sidebar-mobile-drawer-nav > *,
+  .member-app.member-rank-theme #sidebar .sidebar-link.active,
+  .member-app.member-rank-theme #sidebar .sidebar-link.active .sidebar-link-icon,
+  .member-app.member-rank-theme #sidebar .sidebar-link.active .sidebar-link-icon svg,
+  .member-app.member-rank-theme #sidebar .sidebar-link.active > svg,
+  .member-app.member-rank-theme .mobile-bottom-nav--salang .nav-item.active,
+  .member-app.member-rank-theme .mobile-bottom-nav--salang .nav-item.active svg {
     animation: none !important;
   }
 
