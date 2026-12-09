@@ -198,7 +198,6 @@
                         </a>
                     @endforeach
                 </div>
-                <p class="member-dashboard-hero__back-hint">Toucher pour revenir</p>
             </div>
         </div>
     </div>
