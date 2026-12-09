@@ -804,6 +804,7 @@
 /* ——— Carte bancaire flip (plat, couleur grade) ——— */
 .member-app .member-wallet-bankcard {
   margin: 0.85rem 0.15rem 0.35rem;
+  -webkit-perspective: 1200px;
   perspective: 1200px;
 }
 
@@ -817,6 +818,7 @@
   background: transparent;
   cursor: pointer;
   -webkit-tap-highlight-color: transparent;
+  -webkit-perspective: 1200px;
   perspective: 1200px;
   font: inherit;
   color: inherit;
@@ -829,11 +831,16 @@
   width: 100%;
   aspect-ratio: 1.586 / 1;
   min-height: 11.25rem;
+  -webkit-transform-style: preserve-3d;
   transform-style: preserve-3d;
+  -webkit-transition: -webkit-transform 0.65s cubic-bezier(0.22, 1, 0.36, 1);
   transition: transform 0.65s cubic-bezier(0.22, 1, 0.36, 1);
+  -webkit-transform: translateZ(0);
+  transform: translateZ(0);
 }
 
 .member-app .member-wallet-bankcard.is-flipped .member-wallet-bankcard__inner {
+  -webkit-transform: rotateY(180deg);
   transform: rotateY(180deg);
 }
 
@@ -846,16 +853,23 @@
   padding: 0.95rem 1rem 0.7rem;
   border-radius: 0.95rem;
   overflow: hidden;
-  backface-visibility: hidden;
   -webkit-backface-visibility: hidden;
+  backface-visibility: hidden;
+  -webkit-transform-style: preserve-3d;
+  transform-style: preserve-3d;
   color: #fff;
   border: 1px solid color-mix(in srgb, #fff 18%, transparent);
   box-shadow:
     0 18px 40px color-mix(in srgb, var(--member-rank-accent, #184f94) 28%, transparent),
     0 4px 14px rgba(15, 23, 42, 0.22);
+  /* Fond opaque : évite le fantôme miroir iOS à travers la face */
+  isolation: isolate;
 }
 
 .member-app .member-wallet-bankcard__face--front {
+  z-index: 2;
+  -webkit-transform: rotateY(0deg) translateZ(1px);
+  transform: rotateY(0deg) translateZ(1px);
   background:
     radial-gradient(ellipse 90% 70% at 12% 0%, color-mix(in srgb, #fff 16%, transparent) 0%, transparent 55%),
     linear-gradient(
@@ -867,7 +881,9 @@
 }
 
 .member-app .member-wallet-bankcard__face--back {
-  transform: rotateY(180deg);
+  z-index: 1;
+  -webkit-transform: rotateY(180deg) translateZ(1px);
+  transform: rotateY(180deg) translateZ(1px);
   padding-bottom: 0.85rem;
   background:
     linear-gradient(
@@ -876,6 +892,17 @@
       var(--member-rank-accent, #184f94) 55%,
       color-mix(in srgb, var(--member-rank-accent, #1e5dad) 55%, #0a2540) 100%
     );
+}
+
+/* Contournement iOS/WebKit : backface-visibility échoue avec filter/img → masque net */
+.member-app .member-wallet-bankcard.is-flipped .member-wallet-bankcard__face--front {
+  visibility: hidden;
+  pointer-events: none;
+}
+
+.member-app .member-wallet-bankcard:not(.is-flipped) .member-wallet-bankcard__face--back {
+  visibility: hidden;
+  pointer-events: none;
 }
 
 .member-app .member-wallet-bankcard__guilloche {
