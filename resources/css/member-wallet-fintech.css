@@ -983,10 +983,9 @@
   display: flex;
   flex-direction: column;
   align-items: flex-start;
-  justify-content: flex-end;
+  justify-content: flex-start;
   gap: 0.55rem;
   margin-right: 1.35rem;
-  margin-bottom: -0.15rem;
   min-width: 4.75rem;
 }
 
@@ -1038,7 +1037,7 @@
 }
 
 .member-app .member-wallet-bankcard__row--bottom {
-  align-items: flex-end;
+  align-items: flex-start;
   margin-top: auto;
   padding-bottom: 0.1rem;
 }
