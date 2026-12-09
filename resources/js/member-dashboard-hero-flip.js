@@ -1,5 +1,5 @@
 /**
- * Flip carte accueil — même mécanique 3D que la carte portefeuille.
+ * Accueil — verso détail bonus au clic sur l’insigne.
  */
 function initDashboardHeroFlip() {
     document.querySelectorAll('[data-dashboard-hero-card]').forEach(function (root) {
@@ -8,26 +8,38 @@ function initDashboardHeroFlip() {
         }
         root.dataset.dashboardHeroFlipInit = '1';
 
-        const toggle = root.querySelector('[data-dashboard-hero-toggle]');
-        if (!toggle) {
+        const front = root.querySelector('[data-dashboard-hero-front]');
+        const back = root.querySelector('[data-dashboard-hero-back]');
+        if (!front || !back) {
             return;
         }
 
-        function flipFromEvent(e) {
-            // Ne pas retourner si clic sur lien / bouton (œil, mois, outils, stats)
-            if (e.target.closest('a, button, [data-dashboard-hero-noflip]')) {
-                return;
-            }
-            const flipped = root.classList.toggle('is-flipped');
-            toggle.setAttribute('aria-pressed', flipped ? 'true' : 'false');
+        function showBack() {
+            root.classList.add('is-flipped');
+            front.hidden = true;
+            back.hidden = false;
         }
 
-        toggle.addEventListener('click', flipFromEvent);
-        toggle.addEventListener('keydown', function (e) {
-            if (e.key === 'Enter' || e.key === ' ') {
+        function showFront() {
+            root.classList.remove('is-flipped');
+            back.hidden = true;
+            front.hidden = false;
+        }
+
+        root.querySelectorAll('[data-dashboard-hero-open]').forEach(function (btn) {
+            btn.addEventListener('click', function (e) {
                 e.preventDefault();
-                flipFromEvent(e);
-            }
+                e.stopPropagation();
+                showBack();
+            });
+        });
+
+        root.querySelectorAll('[data-dashboard-hero-close]').forEach(function (btn) {
+            btn.addEventListener('click', function (e) {
+                e.preventDefault();
+                e.stopPropagation();
+                showFront();
+            });
         });
     });
 }
