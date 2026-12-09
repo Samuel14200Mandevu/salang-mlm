@@ -37,6 +37,7 @@
                             height="48"
                             decoding="async"
                         >
+                        <span class="member-wallet-bankcard__brand-text">Salang Group</span>
                     </span>
                     <svg class="member-wallet-bankcard__contactless" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true">
                         <path stroke-linecap="round" d="M8.5 8.5c2.5-2.5 6.5-2.5 9 0M7 12c3.5-3.5 9.5-3.5 13 0M5.5 15.5c4.5-4.5 12.5-4.5 17 0"/>

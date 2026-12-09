@@ -924,10 +924,11 @@
 
 .member-app .member-wallet-bankcard__brand-logo {
   width: auto;
-  height: 2.15rem;
-  max-width: 7.5rem;
+  height: 1.85rem;
+  max-width: 6.75rem;
   object-fit: contain;
   opacity: 0.98;
+  filter: brightness(0) invert(1);
 }
 
 .member-app .member-wallet-bankcard__brand-mark {
@@ -942,7 +943,7 @@
   font-weight: 600;
   letter-spacing: 0.14em;
   text-transform: uppercase;
-  color: rgba(255, 255, 255, 0.88);
+  color: rgba(255, 255, 255, 0.9);
 }
 
 .member-app .member-wallet-bankcard__contactless {
