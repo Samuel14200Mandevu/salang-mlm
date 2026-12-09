@@ -128,13 +128,13 @@
                         <div class="member-fintech-hero__bonus-aside">
                             <button
                                 type="button"
-                                class="member-fintech-hero__privacy-toggle"
+                                class="member-fintech-hero__privacy-toggle is-privacy-on"
                                 data-bonus-privacy-toggle
                                 aria-pressed="true"
                                 aria-label="Afficher les montants"
                                 title="Masquer / afficher"
                             >
-                                <svg class="member-fintech-hero__privacy-icon member-fintech-hero__privacy-icon--open" width="22" height="22" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2" aria-hidden="true" hidden>
+                                <svg class="member-fintech-hero__privacy-icon member-fintech-hero__privacy-icon--open" width="22" height="22" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2" aria-hidden="true">
                                     <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/>
                                     <path stroke-linecap="round" stroke-linejoin="round" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/>
                                 </svg>
@@ -252,17 +252,14 @@
     var btn = root.querySelector('[data-bonus-privacy-toggle]');
     if (!btn) return;
     var key = 'salang_member_bonus_privacy_hidden';
-    var openIcon = btn.querySelector('.member-fintech-hero__privacy-icon--open');
-    var closedIcon = btn.querySelector('.member-fintech-hero__privacy-icon--closed');
     var section = document.querySelector('.member-fintech-hero.member-dashboard-hero') || root;
 
     function apply(hidden) {
         root.classList.toggle('is-amounts-hidden', hidden);
         section.classList.toggle('is-amounts-hidden', hidden);
+        btn.classList.toggle('is-privacy-on', hidden);
         btn.setAttribute('aria-pressed', hidden ? 'true' : 'false');
         btn.setAttribute('aria-label', hidden ? 'Afficher les montants' : 'Masquer les montants');
-        if (openIcon) openIcon.hidden = !!hidden;
-        if (closedIcon) closedIcon.hidden = !hidden;
         try { localStorage.setItem(key, hidden ? '1' : '0'); } catch (e) {}
     }
 
