@@ -1,5 +1,5 @@
 /**
- * Accueil — flip 3D au clic sur l’insigne (même moteur que portefeuille).
+ * Accueil — flip 3D au clic partout sur la carte (comme portefeuille).
  */
 function initDashboardHeroFlip() {
     document.querySelectorAll('[data-dashboard-hero-card]').forEach(function (root) {
@@ -8,16 +8,37 @@ function initDashboardHeroFlip() {
         }
         root.dataset.dashboardHeroFlipInit = '1';
 
-        function flip() {
-            root.classList.toggle('is-flipped');
+        const toggle = root.querySelector('[data-dashboard-hero-toggle]');
+        if (!toggle) {
+            return;
         }
 
-        root.querySelectorAll('[data-dashboard-hero-flip]').forEach(function (btn) {
-            btn.addEventListener('click', function (e) {
-                e.preventDefault();
-                e.stopPropagation();
-                flip();
-            });
+        function flip() {
+            const flipped = root.classList.toggle('is-flipped');
+            toggle.setAttribute('aria-pressed', flipped ? 'true' : 'false');
+        }
+
+        toggle.addEventListener('click', function (e) {
+            // Liens / œil / mois : pas de flip
+            if (
+                e.target.closest(
+                    'a[href], [data-bonus-privacy-toggle], [data-bonus-month-trigger], [data-bonus-month-picker]'
+                )
+            ) {
+                return;
+            }
+            flip();
+        });
+
+        toggle.addEventListener('keydown', function (e) {
+            if (e.key !== 'Enter' && e.key !== ' ') {
+                return;
+            }
+            if (e.target !== toggle) {
+                return;
+            }
+            e.preventDefault();
+            flip();
         });
     });
 }

@@ -2486,12 +2486,14 @@
   padding: 0;
   border: 0;
   background: transparent;
+  cursor: pointer;
   -webkit-tap-highlight-color: transparent;
   -webkit-perspective: 1200px;
   perspective: 1200px;
   font: inherit;
   color: inherit;
   text-align: left;
+  outline: none;
 }
 
 .member-app .member-dashboard-hero__inner {
@@ -2595,7 +2597,6 @@
 }
 
 .member-app .member-dashboard-hero__badge-flip {
-  appearance: none;
   position: absolute;
   left: 50%;
   top: 46%;
@@ -2606,10 +2607,7 @@
   border: 0;
   background: transparent;
   transform: translate(-50%, -50%);
-  cursor: pointer;
-  pointer-events: auto;
-  -webkit-tap-highlight-color: transparent;
-  touch-action: manipulation;
+  pointer-events: none;
   animation: member-grade-float 5.2s ease-in-out infinite;
 }
 
@@ -2689,22 +2687,18 @@
 }
 
 .member-app .member-dashboard-hero__back-hint {
-  appearance: none;
   position: relative;
   z-index: 1;
   display: block;
   width: 100%;
   margin-top: auto;
   padding: 0.55rem 0 0.1rem;
-  border: 0;
-  background: transparent;
   font-size: 0.5625rem;
   font-weight: 600;
   letter-spacing: 0.06em;
   text-transform: uppercase;
   color: rgba(248, 250, 252, 0.55);
   text-align: left;
-  cursor: pointer;
 }
 
 .member-app .member-dashboard-hero__face .member-fintech-hero__top,
@@ -2740,6 +2734,6 @@
     z-index: 6;
     width: clamp(6.25rem, 35vw, 8.35rem);
     transform: translate(-50%, -50%);
-    pointer-events: auto;
+    pointer-events: none;
   }
 }

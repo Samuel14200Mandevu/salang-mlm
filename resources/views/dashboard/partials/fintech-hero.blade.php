@@ -27,7 +27,14 @@
     data-dashboard-hero-card
     data-bonus-privacy
 >
-    <div class="member-dashboard-hero__scene">
+    <div
+        class="member-dashboard-hero__scene"
+        data-dashboard-hero-toggle
+        role="button"
+        tabindex="0"
+        aria-pressed="false"
+        aria-label="Retourner la carte bonus"
+    >
         <div class="member-dashboard-hero__inner" data-dashboard-hero-inner>
             {{-- RECTO --}}
             <div class="member-dashboard-hero__face member-dashboard-hero__face--front">
@@ -86,12 +93,7 @@
                                 <span class="member-dashboard-hero__pedestal-plate member-dashboard-hero__pedestal-plate--inner"></span>
                                 <span class="member-dashboard-hero__pedestal-shine"></span>
                             </span>
-                            <button
-                                type="button"
-                                class="member-dashboard-hero__badge-wrap member-dashboard-hero__badge-flip"
-                                data-dashboard-hero-flip
-                                aria-label="Voir le détail des bonus"
-                            >
+                            <span class="member-dashboard-hero__badge-wrap member-dashboard-hero__badge-flip">
                                 <img
                                     src="{{ $rankImageUrl }}"
                                     alt=""
@@ -103,7 +105,7 @@
                                     draggable="false"
                                 >
                                 <span class="member-dashboard-hero__badge-sheen" aria-hidden="true"></span>
-                            </button>
+                            </span>
                         </div>
                     @endif
                 </div>
@@ -196,13 +198,7 @@
                         </a>
                     @endforeach
                 </div>
-                <button
-                    type="button"
-                    class="member-dashboard-hero__back-hint"
-                    data-dashboard-hero-flip
-                >
-                    Toucher pour revenir
-                </button>
+                <p class="member-dashboard-hero__back-hint">Toucher pour revenir</p>
             </div>
         </div>
     </div>
