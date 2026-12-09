@@ -1,3 +1,6 @@
+/**
+ * Flip carte accueil — même mécanique 3D que la carte portefeuille.
+ */
 function initDashboardHeroFlip() {
     document.querySelectorAll('[data-dashboard-hero-card]').forEach(function (root) {
         if (root.dataset.dashboardHeroFlipInit === '1') {
@@ -10,19 +13,20 @@ function initDashboardHeroFlip() {
             return;
         }
 
-        function flip(e) {
-            if (e.target.closest('[data-dashboard-hero-noflip]')) {
+        function flipFromEvent(e) {
+            // Ne pas retourner si clic sur lien / bouton (œil, mois, outils, stats)
+            if (e.target.closest('a, button, [data-dashboard-hero-noflip]')) {
                 return;
             }
             const flipped = root.classList.toggle('is-flipped');
             toggle.setAttribute('aria-pressed', flipped ? 'true' : 'false');
         }
 
-        toggle.addEventListener('click', flip);
+        toggle.addEventListener('click', flipFromEvent);
         toggle.addEventListener('keydown', function (e) {
             if (e.key === 'Enter' || e.key === ' ') {
                 e.preventDefault();
-                flip(e);
+                flipFromEvent(e);
             }
         });
     });
