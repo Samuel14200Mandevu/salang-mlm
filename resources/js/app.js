@@ -12,6 +12,7 @@ import './member-shop';
 import './member-withdrawal';
 import './member-wallet-tx-sheet';
 import './member-wallet-bankcard';
+import './member-dashboard-hero-flip';
 import './member-assistant';
 import './member-services-featured';
 import './member-count-up';

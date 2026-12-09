@@ -442,9 +442,11 @@ class DashboardController extends Controller
         }
         $request->session()->put('wallet_bonus_month', $bonusMonth);
         $bonusByType = collect($this->commissionBreakdown->paidByType($user->id, $bonusMonth ?: null))
-            ->except('cash_pos')
             ->all();
-        $bonusTotal = (float) collect($bonusByType)->sum('total');
+        // Total « réseau » affiché au verso (hors Cash POS)
+        $bonusTotal = (float) collect($bonusByType)
+            ->only(['direct', 'indirect', 'leadership'])
+            ->sum('total');
 
         // PV mois = PV personnel du mois sélectionné (même période que les bonus)
         $selectedMonthPv = $bonusMonth !== ''

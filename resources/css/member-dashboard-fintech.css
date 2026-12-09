@@ -2437,4 +2437,188 @@
   .member-app .member-classic-shell .member-dashboard-performance-card .member-fintech-performance__legend {
     margin-bottom: 0.65rem;
   }
+
+  /* ——— Accueil hero : flip recto / verso ——— */
+  .member-app .member-dashboard--fintech .member-dashboard-hero[data-dashboard-hero-card] {
+    -webkit-perspective: 1200px;
+    perspective: 1200px;
+    padding: 0;
+    gap: 0;
+  }
+
+  .member-app .member-dashboard-hero__flip-scene {
+    display: block;
+    width: 100%;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+    -webkit-perspective: 1200px;
+    perspective: 1200px;
+  }
+
+  .member-app .member-dashboard-hero__flip-inner {
+    position: relative;
+    display: grid;
+    min-height: 11.5rem;
+    -webkit-transform-style: preserve-3d;
+    transform-style: preserve-3d;
+    -webkit-transition: -webkit-transform 0.65s cubic-bezier(0.22, 1, 0.36, 1);
+    transition: transform 0.65s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  .member-app .member-dashboard-hero.is-flipped .member-dashboard-hero__flip-inner {
+    -webkit-transform: rotateY(180deg);
+    transform: rotateY(180deg);
+  }
+
+  .member-app .member-dashboard-hero__face {
+    grid-area: 1 / 1;
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-start;
+    gap: 0.15rem;
+    padding: 0.5rem 0.8rem 0.5rem;
+    border-radius: inherit;
+    -webkit-backface-visibility: hidden;
+    backface-visibility: hidden;
+    -webkit-transform-style: preserve-3d;
+    transform-style: preserve-3d;
+    isolation: isolate;
+    min-width: 0;
+  }
+
+  .member-app .member-dashboard-hero__face--front {
+    position: relative;
+    z-index: 2;
+    -webkit-transform: rotateY(0deg) translateZ(1px);
+    transform: rotateY(0deg) translateZ(1px);
+  }
+
+  .member-app .member-dashboard-hero__face--back {
+    position: absolute;
+    inset: 0;
+    z-index: 1;
+    -webkit-transform: rotateY(180deg) translateZ(1px);
+    transform: rotateY(180deg) translateZ(1px);
+    justify-content: space-between;
+    background:
+      radial-gradient(
+        ellipse 90% 70% at 64% 38%,
+        color-mix(in srgb, var(--dashboard-accent) 34%, transparent) 0%,
+        transparent 55%
+      ),
+      linear-gradient(
+        158deg,
+        color-mix(in srgb, var(--dashboard-accent) 14%, #050a14) 0%,
+        color-mix(in srgb, var(--dashboard-accent) 28%, #0a1224) 42%,
+        color-mix(in srgb, var(--dashboard-accent) 18%, #071018) 100%
+      );
+  }
+
+  .member-app .member-dashboard-hero.is-flipped .member-dashboard-hero__face--front {
+    visibility: hidden;
+    pointer-events: none;
+  }
+
+  .member-app .member-dashboard-hero:not(.is-flipped) .member-dashboard-hero__face--back {
+    visibility: hidden;
+    pointer-events: none;
+  }
+
+  .member-app .member-dashboard-hero__back-head {
+    display: flex;
+    flex-direction: column;
+    gap: 0.2rem;
+    padding-top: 0.15rem;
+  }
+
+  .member-app .member-dashboard-hero__back-title {
+    font-size: 0.6875rem;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: rgba(248, 250, 252, 0.72);
+  }
+
+  .member-app .member-dashboard-hero__back-sub {
+    font-size: 0.625rem;
+    color: rgba(248, 250, 252, 0.48);
+  }
+
+  .member-app .member-dashboard-hero__back-total {
+    margin-top: 0.2rem;
+    font-size: 1.55rem;
+    font-weight: 800;
+    letter-spacing: -0.03em;
+    color: #f8fafc;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .member-app .member-dashboard-hero__back-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 0.4rem 0.5rem;
+    margin-top: 0.45rem;
+  }
+
+  .member-app .member-dashboard-hero__back-stat {
+    display: flex;
+    flex-direction: column;
+    gap: 0.15rem;
+    padding: 0.45rem 0.5rem;
+    border-radius: 0.55rem;
+    text-decoration: none;
+    color: inherit;
+    background: rgba(255, 255, 255, 0.08);
+    border: 1px solid rgba(255, 255, 255, 0.1);
+  }
+
+  .member-app .member-dashboard-hero__back-stat:active {
+    background: rgba(255, 255, 255, 0.14);
+  }
+
+  .member-app .member-dashboard-hero__back-stat-label {
+    font-size: 0.5625rem;
+    font-weight: 600;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+    color: rgba(248, 250, 252, 0.55);
+  }
+
+  .member-app .member-dashboard-hero__back-stat-value {
+    font-size: 0.875rem;
+    font-weight: 700;
+    color: #86efac;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .member-app .member-dashboard-hero__back-hint {
+    margin-top: 0.45rem;
+    font-size: 0.5625rem;
+    font-weight: 600;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: rgba(248, 250, 252, 0.42);
+  }
+
+  .member-app .member-dashboard-hero__face .member-fintech-hero__top,
+  .member-app .member-dashboard-hero__face .member-fintech-hero__bonus-block {
+    position: relative;
+    z-index: 2;
+  }
+
+  .member-app .member-dashboard-hero__face .member-fintech-hero__user {
+    display: block;
+  }
+
+  .member-app .member-dashboard-hero__face .member-fintech-hero__grade {
+    display: block;
+    margin: 0;
+  }
 }
