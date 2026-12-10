@@ -327,13 +327,13 @@
         startFakeProgress();
 
         const action = form.getAttribute('action') || window.location.href;
-        const method = (form.getAttribute('method') || 'POST').toUpperCase();
+        // Toujours POST : Laravel spoofe PUT via _method dans FormData (évite 405).
         const body = new FormData(form);
 
         const xhr = new XMLHttpRequest();
-        xhr.open(method, action, true);
+        xhr.open('POST', action, true);
         xhr.setRequestHeader('X-Requested-With', 'XMLHttpRequest');
-        xhr.setRequestHeader('Accept', 'text/html,application/xhtml+xml');
+        xhr.setRequestHeader('Accept', 'application/json');
 
         xhr.upload.onprogress = function (ev) {
             if (!ev.lengthComputable || ev.total <= 0) return;
@@ -344,15 +344,36 @@
 
         xhr.onload = function () {
             stopFakeProgress();
-            setProgress(100);
-            const redirectTo = xhr.responseURL || action;
-            if (xhr.status >= 200 && xhr.status < 400) {
-                window.location.href = redirectTo;
+
+            let payload = null;
+            try {
+                payload = JSON.parse(xhr.responseText || '{}');
+            } catch (err) {
+                payload = null;
+            }
+
+            if (xhr.status >= 200 && xhr.status < 300 && payload && payload.redirect) {
+                setProgress(100);
+                window.location.href = payload.redirect;
                 return;
             }
+
             submitting = false;
             lockUi(false);
             if (progressWrap) progressWrap.hidden = true;
+
+            if (xhr.status === 422 && payload && payload.errors) {
+                const first = Object.values(payload.errors)[0];
+                const msg = Array.isArray(first) ? first[0] : 'Données invalides.';
+                window.alert(msg);
+                return;
+            }
+
+            if (xhr.status === 405) {
+                window.alert('Erreur 405 : méthode non autorisée. Rechargez la page puis réessayez.');
+                return;
+            }
+
             window.alert('Échec de la publication (code ' + xhr.status + '). Réessayez.');
         };
 

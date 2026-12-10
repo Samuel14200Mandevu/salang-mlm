@@ -109,9 +109,17 @@ class PublicationController extends Controller
             $this->publicationNotifier->notifyAllMembers($publication);
         }
 
-        return redirect()
-            ->route('publications.show', $publication)
-            ->with('success', 'Publication créée.');
+        $redirectTo = route('publications.show', $publication);
+
+        if ($request->expectsJson() || $request->ajax()) {
+            return response()->json([
+                'ok' => true,
+                'message' => 'Publication créée.',
+                'redirect' => $redirectTo,
+            ]);
+        }
+
+        return redirect($redirectTo)->with('success', 'Publication créée.');
     }
 
     public function show(Publication $publication)
@@ -155,9 +163,17 @@ class PublicationController extends Controller
             $this->publicationNotifier->notifyAllMembers($publication);
         }
 
-        return redirect()
-            ->route('publications.show', $publication)
-            ->with('success', 'Publication mise à jour.');
+        $redirectTo = route('publications.show', $publication);
+
+        if ($request->expectsJson() || $request->ajax()) {
+            return response()->json([
+                'ok' => true,
+                'message' => 'Publication mise à jour.',
+                'redirect' => $redirectTo,
+            ]);
+        }
+
+        return redirect($redirectTo)->with('success', 'Publication mise à jour.');
     }
 
     public function destroy(Publication $publication)
