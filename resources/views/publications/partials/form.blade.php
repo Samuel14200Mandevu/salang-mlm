@@ -319,109 +319,30 @@
     }
 
     form?.addEventListener('submit', function (e) {
-        e.preventDefault();
-        if (submitting) return;
+        // Anti double-clic uniquement — envoi natif (fiable pour titre + médias).
+        if (submitting) {
+            e.preventDefault();
+            return;
+        }
+
+        syncInputFiles();
 
         const titleInput = form.querySelector('#publication_title') || form.querySelector('[name="title"]');
         const titleValue = titleInput ? String(titleInput.value || '').trim() : '';
         if (!titleValue) {
+            e.preventDefault();
             window.alert('Ajoutez un titre avant de publier.');
             if (titleInput) titleInput.focus();
             return;
         }
 
         submitting = true;
-        syncInputFiles();
-        lockUi(true);
         setProgress(1);
         startFakeProgress();
-
-        const action = form.getAttribute('action') || window.location.href;
-
-        // Champs lus explicitement depuis le DOM (évite FormData incomplet sur mobile).
-        const body = new FormData();
-        const csrf = form.querySelector('input[name="_token"]');
-        const methodSpoof = form.querySelector('input[name="_method"]');
-        if (csrf) body.append('_token', csrf.value);
-        if (methodSpoof) body.append('_method', methodSpoof.value);
-        body.append('title', titleValue);
-        const typeChecked = form.querySelector('input[name="type"]:checked');
-        body.append('type', typeChecked ? typeChecked.value : 'event');
-        const descriptionInput = form.querySelector('#publication_description') || form.querySelector('[name="description"]');
-        body.append('description', descriptionInput ? descriptionInput.value : '');
-        const startInput = form.querySelector('#start_date');
-        const endInput = form.querySelector('#end_date');
-        if (startInput && startInput.value) body.append('start_date', startInput.value);
-        if (endInput && endInput.value) body.append('end_date', endInput.value);
-        const publishToggle = form.querySelector('#is_published');
-        body.append('is_published', publishToggle && publishToggle.checked ? '1' : '0');
-        Array.from(dataTransfer.files).forEach(function (file) {
-            body.append('medias[]', file);
-        });
-
-        const xhr = new XMLHttpRequest();
-        xhr.open('POST', action, true);
-        xhr.setRequestHeader('X-Requested-With', 'XMLHttpRequest');
-        xhr.setRequestHeader('Accept', 'application/json');
-
-        xhr.upload.onprogress = function (ev) {
-            if (!ev.lengthComputable || ev.total <= 0) return;
-            stopFakeProgress();
-            const pct = Math.max(1, Math.min(99, Math.round((ev.loaded / ev.total) * 100)));
-            setProgress(pct);
-        };
-
-        xhr.onload = function () {
-            stopFakeProgress();
-
-            let payload = null;
-            const rawText = (xhr.responseText || '').trim();
-            try {
-                payload = rawText ? JSON.parse(rawText) : null;
-            } catch (err) {
-                payload = null;
-            }
-
-            if (xhr.status >= 200 && xhr.status < 300 && payload && payload.redirect) {
-                setProgress(100);
-                window.location.href = payload.redirect;
-                return;
-            }
-
-            submitting = false;
-            lockUi(false);
-            if (progressWrap) progressWrap.hidden = true;
-
-            if (payload && payload.errors) {
-                const messages = Object.values(payload.errors)
-                    .map(function (item) { return Array.isArray(item) ? item[0] : item; })
-                    .filter(Boolean);
-                window.alert(messages[0] || payload.message || 'Données invalides.');
-                return;
-            }
-
-            if (payload && payload.message) {
-                window.alert(payload.message);
-                return;
-            }
-
-            if (xhr.status === 405) {
-                window.alert('Erreur 405 : méthode non autorisée. Rechargez la page puis réessayez.');
-                return;
-            }
-
-            window.alert('Échec de la publication (code ' + xhr.status + '). Réessayez.');
-        };
-
-        xhr.onerror = function () {
-            stopFakeProgress();
-            submitting = false;
-            lockUi(false);
-            if (progressWrap) progressWrap.hidden = true;
-            window.alert('Erreur réseau pendant la publication. Réessayez.');
-        };
-
-        xhr.send(body);
+        // Ne pas disabled le bouton pendant l'événement submit (certains navigateurs annulent l'envoi).
+        window.setTimeout(function () {
+            lockUi(true);
+        }, 0);
     });
 })();
 </script>
