@@ -31,22 +31,23 @@
     @enderror
 
     <div class="publication-social-fields">
-        <label for="title" class="sr-only">Titre</label>
+        <label for="publication_title" class="sr-only">Titre</label>
         <input type="text"
                name="title"
-               id="title"
+               id="publication_title"
                value="{{ old('title', $publication?->title) }}"
                class="publication-composer__title-input"
                required
                maxlength="255"
+               autocomplete="off"
                placeholder="Ajouter un titre…">
         @error('title')
             <p class="publication-form-error">{{ $message }}</p>
         @enderror
 
-        <label for="description" class="sr-only">Description</label>
+        <label for="publication_description" class="sr-only">Description</label>
         <textarea name="description"
-                  id="description"
+                  id="publication_description"
                   rows="4"
                   class="publication-composer__body-input"
                   placeholder="À quoi pensez-vous ?">{{ old('description', $publication?->description) }}</textarea>
@@ -320,6 +321,15 @@
     form?.addEventListener('submit', function (e) {
         e.preventDefault();
         if (submitting) return;
+
+        const titleInput = form.querySelector('#publication_title') || form.querySelector('[name="title"]');
+        const titleValue = titleInput ? String(titleInput.value || '').trim() : '';
+        if (!titleValue) {
+            window.alert('Ajoutez un titre avant de publier.');
+            if (titleInput) titleInput.focus();
+            return;
+        }
+
         submitting = true;
         syncInputFiles();
         lockUi(true);
@@ -327,16 +337,23 @@
         startFakeProgress();
 
         const action = form.getAttribute('action') || window.location.href;
-        // FormData reconstruit : un seul is_published, medias[] uniquement si fichiers réels.
-        const raw = new FormData(form);
+
+        // Champs lus explicitement depuis le DOM (évite FormData incomplet sur mobile).
         const body = new FormData();
-        raw.forEach(function (value, key) {
-            if (key === 'medias' || key === 'medias[]' || key === 'is_published') {
-                return;
-            }
-            body.append(key, value);
-        });
-        const publishToggle = document.getElementById('is_published');
+        const csrf = form.querySelector('input[name="_token"]');
+        const methodSpoof = form.querySelector('input[name="_method"]');
+        if (csrf) body.append('_token', csrf.value);
+        if (methodSpoof) body.append('_method', methodSpoof.value);
+        body.append('title', titleValue);
+        const typeChecked = form.querySelector('input[name="type"]:checked');
+        body.append('type', typeChecked ? typeChecked.value : 'event');
+        const descriptionInput = form.querySelector('#publication_description') || form.querySelector('[name="description"]');
+        body.append('description', descriptionInput ? descriptionInput.value : '');
+        const startInput = form.querySelector('#start_date');
+        const endInput = form.querySelector('#end_date');
+        if (startInput && startInput.value) body.append('start_date', startInput.value);
+        if (endInput && endInput.value) body.append('end_date', endInput.value);
+        const publishToggle = form.querySelector('#is_published');
         body.append('is_published', publishToggle && publishToggle.checked ? '1' : '0');
         Array.from(dataTransfer.files).forEach(function (file) {
             body.append('medias[]', file);
