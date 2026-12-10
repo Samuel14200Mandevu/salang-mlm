@@ -13,16 +13,6 @@
 @endphp
 
 <div class="publication-social-card publication-fb-card">
-    <div id="publication-submit-progress" class="publication-submit-progress" hidden>
-        <div class="publication-submit-progress__track" aria-hidden="true">
-            <div id="publication-submit-progress-bar" class="publication-submit-progress__bar"></div>
-        </div>
-        <p class="publication-submit-progress__label">
-            <span id="publication-submit-progress-pct">1</span>&nbsp;%
-        </p>
-        <p class="publication-submit-progress__hint">Publication en cours… ne cliquez pas une seconde fois.</p>
-    </div>
-
     {{-- Titre dérivé côté serveur ; jamais saisi à part. --}}
     <input type="hidden" name="title" id="publication_title" value="">
     <input type="hidden" name="type" id="publication_type" value="{{ $selectedType }}">
@@ -284,26 +274,12 @@
     }
 
     const form = document.getElementById('publicationComposerForm');
-    const progressWrap = document.getElementById('publication-submit-progress');
-    const progressBar = document.getElementById('publication-submit-progress-bar');
-    const progressPct = document.getElementById('publication-submit-progress-pct');
     let submitting = false;
-    let fakeTimer = null;
 
     function submitButtons() {
         return Array.from(document.querySelectorAll(
             '#publicationComposerForm [type="submit"], button[type="submit"][form="publicationComposerForm"]'
         ));
-    }
-
-    function setProgress(pct) {
-        pct = Math.max(1, Math.min(100, Math.round(pct)));
-        if (progressBar) progressBar.style.width = pct + '%';
-        if (progressPct) progressPct.textContent = String(pct);
-        if (progressWrap) {
-            progressWrap.hidden = false;
-            progressWrap.setAttribute('aria-valuenow', String(pct));
-        }
     }
 
     function lockUi(locked) {
@@ -323,24 +299,6 @@
         typeInputs.forEach(function (btn) {
             btn.disabled = !!locked;
         });
-    }
-
-    function stopFakeProgress() {
-        if (fakeTimer) {
-            clearInterval(fakeTimer);
-            fakeTimer = null;
-        }
-    }
-
-    function startFakeProgress() {
-        stopFakeProgress();
-        let p = 1;
-        setProgress(1);
-        fakeTimer = setInterval(function () {
-            if (p >= 90) return;
-            p += Math.max(1, Math.round((90 - p) / 10));
-            setProgress(Math.min(90, p));
-        }, 220);
     }
 
     form?.addEventListener('submit', function (e) {
@@ -365,8 +323,6 @@
         }
 
         submitting = true;
-        setProgress(1);
-        startFakeProgress();
         window.setTimeout(function () {
             lockUi(true);
         }, 0);
