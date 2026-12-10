@@ -5,11 +5,10 @@ namespace App\Notifications;
 use App\Models\Publication;
 use Carbon\CarbonInterface;
 use Illuminate\Bus\Queueable;
-use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Notifications\Messages\MailMessage;
 use Illuminate\Notifications\Notification;
 
-class PublicationPublishedNotification extends Notification implements ShouldQueue
+class PublicationPublishedNotification extends Notification
 {
     use Queueable;
 
@@ -26,13 +25,9 @@ class PublicationPublishedNotification extends Notification implements ShouldQue
 
     public function via(object $notifiable): array
     {
-        $channels = ['database'];
-
-        if (filled($notifiable->email ?? null)) {
-            $channels[] = 'mail';
-        }
-
-        return $channels;
+        // Cloche in-app seulement : un e-mail × ~2500 membres saturait la queue
+        // et contribuait aux 504 Cloudflare sur la publication.
+        return ['database'];
     }
 
     public function toMail(object $notifiable): MailMessage

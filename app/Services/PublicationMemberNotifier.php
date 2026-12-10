@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Jobs\NotifyPublicationPublished;
 use App\Models\Publication;
 use App\Models\User;
 use App\Notifications\PublicationPublishedNotification;
@@ -10,6 +11,18 @@ use Illuminate\Support\Facades\Notification;
 
 class PublicationMemberNotifier
 {
+    /**
+     * File d’attente après la réponse HTTP : évite le 504 Cloudflare.
+     */
+    public function queueNotifyAllMembers(Publication $publication): void
+    {
+        if (! $publication->is_published) {
+            return;
+        }
+
+        NotifyPublicationPublished::dispatch($publication->id);
+    }
+
     public function notifyAllMembers(Publication $publication): int
     {
         if (! $publication->is_published) {
@@ -25,8 +38,9 @@ class PublicationMemberNotifier
             $this->membersQuery()
                 ->select(['id'])
                 ->orderBy('id')
-                ->chunkById(150, function ($members) use ($notification, &$sent) {
-                    Notification::send($members, $notification);
+                ->chunkById(200, function ($members) use ($notification, &$sent) {
+                    // sendNow + canal database : un seul job worker, pas 2500 jobs mail/queue.
+                    Notification::sendNow($members, $notification);
                     $sent += $members->count();
                 });
         } catch (\Throwable $e) {

@@ -87,7 +87,7 @@ class StorePublicationRequest extends FormRequest
             'medias.*' => [
                 'file',
                 'mimes:jpg,jpeg,png,webp,mp4,mov,pdf',
-                'max:51200',
+                'max:20480',
             ],
         ];
     }
@@ -110,7 +110,7 @@ class StorePublicationRequest extends FormRequest
         return [
             'medias.*.file' => 'Un des fichiers joints est invalide ou incomplet.',
             'medias.*.mimes' => 'Fichiers acceptés : JPG, PNG, WebP, MP4, MOV ou PDF (pas HEIC).',
-            'medias.*.max' => 'Chaque fichier ne doit pas dépasser 50 Mo.',
+            'medias.*.max' => 'Chaque fichier ne doit pas dépasser 20 Mo (évite le délai Cloudflare).',
         ];
     }
 }

@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Jobs\ProcessPublicationVideoMedia;
 use App\Models\Publication;
 use App\Models\PublicationMedia;
 use Illuminate\Http\UploadedFile;
@@ -40,26 +41,51 @@ class PublicationMediaStorage
         $directory = 'publications/'.$publication->id;
         $path = $file->storeAs($directory, $filename, 'public');
 
-        $thumbnailPath = null;
-        $duration = null;
-
-        if ($type === PublicationMedia::TYPE_VIDEO) {
-            $absolutePath = Storage::disk('public')->path($path);
-            $thumbnailPath = $this->generateVideoThumbnail($publication->id, $absolutePath);
-            $duration = $this->probeVideoDuration($absolutePath);
-        }
-
-        return PublicationMedia::create([
+        $media = PublicationMedia::create([
             'publication_id' => $publication->id,
             'type' => $type,
             'path' => $path,
-            'thumbnail_path' => $thumbnailPath,
+            'thumbnail_path' => null,
             'original_name' => $file->getClientOriginalName(),
             'mime_type' => $mime,
             'size' => $file->getSize(),
-            'duration' => $duration,
+            'duration' => null,
             'order' => $order,
         ]);
+
+        // ffmpeg en requête HTTP → 504 Cloudflare ; traitement en file d’attente.
+        if ($type === PublicationMedia::TYPE_VIDEO) {
+            ProcessPublicationVideoMedia::dispatch($media->id);
+        }
+
+        return $media;
+    }
+
+    public function processVideoAsync(PublicationMedia $media): void
+    {
+        if ($media->type !== PublicationMedia::TYPE_VIDEO || ! $media->path) {
+            return;
+        }
+
+        $disk = Storage::disk('public');
+        if (! $disk->exists($media->path)) {
+            return;
+        }
+
+        // path() n’existe que sur les disques locaux ; ignorer sinon.
+        if (! method_exists($disk, 'path')) {
+            return;
+        }
+
+        $absolutePath = $disk->path($media->path);
+        if (! is_file($absolutePath)) {
+            return;
+        }
+
+        $media->forceFill([
+            'thumbnail_path' => $this->generateVideoThumbnail((int) $media->publication_id, $absolutePath),
+            'duration' => $this->probeVideoDuration($absolutePath),
+        ])->save();
     }
 
     public function deleteFiles(PublicationMedia $media): void

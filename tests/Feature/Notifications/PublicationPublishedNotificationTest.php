@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Notifications;
 
+use App\Jobs\NotifyPublicationPublished;
 use App\Models\Publication;
 use App\Models\User;
 use App\Notifications\PublicationPublishedNotification;
@@ -9,6 +10,7 @@ use App\Services\PublicationMemberNotifier;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Notification;
+use Illuminate\Support\Facades\Queue;
 use Tests\TestCase;
 
 class PublicationPublishedNotificationTest extends TestCase
@@ -43,7 +45,7 @@ class PublicationPublishedNotificationTest extends TestCase
         Notification::assertSentTo($member, PublicationPublishedNotification::class, function ($notification, $channels) use ($member) {
             $via = $notification->via($member);
 
-            return in_array('mail', $via, true) && in_array('database', $via, true);
+            return $via === ['database'];
         });
         Notification::assertNotSentTo($inactive, PublicationPublishedNotification::class);
     }
@@ -102,5 +104,28 @@ class PublicationPublishedNotificationTest extends TestCase
 
         $this->assertSame(0, $sent);
         Notification::assertNothingSent();
+    }
+
+    public function test_queue_notify_dispatches_job_for_published(): void
+    {
+        Queue::fake();
+
+        $author = User::factory()->create([
+            'is_active' => true,
+            'user_type' => 'member',
+        ]);
+
+        $publication = Publication::query()->create([
+            'user_id' => $author->id,
+            'type' => Publication::TYPE_EVENT,
+            'title' => 'Live',
+            'is_published' => true,
+        ]);
+
+        app(PublicationMemberNotifier::class)->queueNotifyAllMembers($publication);
+
+        Queue::assertPushed(NotifyPublicationPublished::class, function (NotifyPublicationPublished $job) use ($publication) {
+            return $job->publicationId === $publication->id;
+        });
     }
 }
