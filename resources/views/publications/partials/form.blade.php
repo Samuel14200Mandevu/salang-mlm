@@ -31,26 +31,25 @@
     @enderror
 
     <div class="publication-social-fields">
-        <label for="publication_title" class="sr-only">Titre</label>
+        <label for="publication_title" class="publication-composer-label">Titre <span class="publication-form-hint">(optionnel si vous écrivez un texte)</span></label>
         <input type="text"
                name="title"
                id="publication_title"
                value="{{ old('title', $publication?->title) }}"
                class="publication-composer__title-input"
-               required
                maxlength="255"
                autocomplete="off"
-               placeholder="Ajouter un titre…">
+               placeholder="Titre de la publication">
         @error('title')
             <p class="publication-form-error">{{ $message }}</p>
         @enderror
 
-        <label for="publication_description" class="sr-only">Description</label>
+        <label for="publication_description" class="publication-composer-label">Texte</label>
         <textarea name="description"
                   id="publication_description"
                   rows="4"
                   class="publication-composer__body-input"
-                  placeholder="À quoi pensez-vous ?">{{ old('description', $publication?->description) }}</textarea>
+                  placeholder="Écrivez votre publication…">{{ old('description', $publication?->description) }}</textarea>
         @error('description')
             <p class="publication-form-error">{{ $message }}</p>
         @enderror
@@ -326,15 +325,6 @@
         }
 
         syncInputFiles();
-
-        const titleInput = form.querySelector('#publication_title') || form.querySelector('[name="title"]');
-        const titleValue = titleInput ? String(titleInput.value || '').trim() : '';
-        if (!titleValue) {
-            e.preventDefault();
-            window.alert('Ajoutez un titre avant de publier.');
-            if (titleInput) titleInput.focus();
-            return;
-        }
 
         submitting = true;
         setProgress(1);

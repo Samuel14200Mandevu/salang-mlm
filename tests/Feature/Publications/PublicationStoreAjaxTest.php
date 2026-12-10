@@ -100,19 +100,24 @@ class PublicationStoreAjaxTest extends TestCase
         $response->assertOk();
     }
 
-    public function test_validation_error_shows_fields(): void
+    public function test_empty_title_is_derived_from_description(): void
     {
         $user = $this->admin();
 
-        $response = $this->actingAs($user)->postJson(
+        $response = $this->actingAs($user)->post(
             route('publications.store'),
             [
                 'title' => '',
                 'type' => 'event',
+                'description' => 'Annonce importante pour le réseau Salang',
+                'is_published' => '1',
             ]
         );
 
-        $response->assertStatus(422);
-        $response->assertJsonValidationErrors(['title']);
+        $response->assertRedirect();
+        $this->assertDatabaseHas('publications', [
+            'title' => 'Annonce importante pour le réseau Salang',
+            'user_id' => $user->id,
+        ]);
     }
 }

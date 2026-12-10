@@ -2,11 +2,10 @@
 
 namespace App\Http\Requests;
 
-use Illuminate\Contracts\Validation\Validator;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Arr;
-use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 
 class StorePublicationRequest extends FormRequest
@@ -29,25 +28,30 @@ class StorePublicationRequest extends FormRequest
             ]);
         }
 
+        $this->merge([
+            'title' => $this->resolveTitle(),
+        ]);
+
         $this->sanitizeMediasUpload();
     }
 
-    protected function failedValidation(Validator $validator): void
+    protected function resolveTitle(): string
     {
-        Log::warning('publication.store.validation_failed', [
-            'errors' => $validator->errors()->toArray(),
-            'keys' => array_keys($this->all()),
-            'title' => $this->input('title'),
-            'title_type' => gettype($this->input('title')),
-            'type' => $this->input('type'),
-            'has_medias' => $this->hasFile('medias'),
-            'content_type' => $this->header('Content-Type'),
-            'method' => $this->method(),
-            'ajax' => $this->ajax(),
-            'wants_json' => $this->expectsJson(),
-        ]);
+        $title = trim((string) $this->input('title', ''));
+        if ($title !== '') {
+            return $title;
+        }
 
-        parent::failedValidation($validator);
+        $description = trim(preg_replace('/\s+/u', ' ', strip_tags((string) $this->input('description', ''))) ?? '');
+        if ($description !== '') {
+            return Str::limit($description, 80, '…');
+        }
+
+        if ($this->hasFile('medias')) {
+            return 'Publication média';
+        }
+
+        return 'Publication';
     }
 
     protected function sanitizeMediasUpload(): void
@@ -89,7 +93,6 @@ class StorePublicationRequest extends FormRequest
     public function messages(): array
     {
         return [
-            'title.required' => 'Ajoutez un titre avant de publier.',
             'medias.*.file' => 'Un des fichiers joints est invalide ou incomplet.',
             'medias.*.mimes' => 'Fichiers acceptés : JPG, PNG, WebP, MP4, MOV ou PDF (pas HEIC).',
             'medias.*.max' => 'Chaque fichier ne doit pas dépasser 50 Mo.',
