@@ -236,14 +236,22 @@
                 input.accept = 'application/pdf,.pdf';
             }
             input.dataset.attachKind = kind;
+            // Reset pour pouvoir resélectionner le même fichier ; les fichiers
+            // déjà choisis restent dans dataTransfer et sont resynchronisés après.
+            input.value = '';
             input.click();
         });
     });
 
     input?.addEventListener('change', function () {
         addFiles(input.files, input.dataset.attachKind || 'all');
-        input.value = '';
+        // Ne pas vider l’input ici : ça effaçait medias[] à l’envoi (aperçu OK, upload vide).
         input.accept = 'image/jpeg,image/png,image/webp,video/mp4,video/quicktime,application/pdf,.pdf';
+        syncInputFiles();
+    });
+
+    document.getElementById('publicationComposerForm')?.addEventListener('submit', function () {
+        syncInputFiles();
     });
 })();
 </script>
