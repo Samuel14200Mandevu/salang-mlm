@@ -4,6 +4,16 @@
 @endphp
 
 <div class="publication-social-card">
+    <div id="publication-submit-progress" class="publication-submit-progress" hidden>
+        <div class="publication-submit-progress__track" aria-hidden="true">
+            <div id="publication-submit-progress-bar" class="publication-submit-progress__bar"></div>
+        </div>
+        <p class="publication-submit-progress__label">
+            <span id="publication-submit-progress-pct">1</span>&nbsp;%
+        </p>
+        <p class="publication-submit-progress__hint">Publication en cours… ne cliquez pas une seconde fois.</p>
+    </div>
+
     <div class="publication-social-author">
         <div class="publication-composer__type" role="radiogroup" aria-label="Type de publication">
             <label class="publication-composer__type-opt {{ $selectedType === 'event' ? 'is-selected' : '' }}">
@@ -250,8 +260,111 @@
         syncInputFiles();
     });
 
-    document.getElementById('publicationComposerForm')?.addEventListener('submit', function () {
+    const form = document.getElementById('publicationComposerForm');
+    const progressWrap = document.getElementById('publication-submit-progress');
+    const progressBar = document.getElementById('publication-submit-progress-bar');
+    const progressPct = document.getElementById('publication-submit-progress-pct');
+    let submitting = false;
+    let fakeTimer = null;
+
+    function submitButtons() {
+        return Array.from(document.querySelectorAll(
+            '#publicationComposerForm [type="submit"], button[type="submit"][form="publicationComposerForm"]'
+        ));
+    }
+
+    function setProgress(pct) {
+        pct = Math.max(1, Math.min(100, Math.round(pct)));
+        if (progressBar) progressBar.style.width = pct + '%';
+        if (progressPct) progressPct.textContent = String(pct);
+        if (progressWrap) {
+            progressWrap.hidden = false;
+            progressWrap.setAttribute('aria-valuenow', String(pct));
+        }
+    }
+
+    function lockUi(locked) {
+        submitButtons().forEach(function (btn) {
+            btn.disabled = !!locked;
+            btn.setAttribute('aria-busy', locked ? 'true' : 'false');
+            if (locked) {
+                btn.dataset.originalLabel = btn.dataset.originalLabel || btn.textContent.trim();
+                btn.textContent = 'Publication…';
+            } else if (btn.dataset.originalLabel) {
+                btn.textContent = btn.dataset.originalLabel;
+            }
+        });
+        attachBtns.forEach(function (btn) {
+            btn.disabled = !!locked;
+        });
+    }
+
+    function stopFakeProgress() {
+        if (fakeTimer) {
+            clearInterval(fakeTimer);
+            fakeTimer = null;
+        }
+    }
+
+    function startFakeProgress() {
+        stopFakeProgress();
+        let p = 1;
+        setProgress(1);
+        fakeTimer = setInterval(function () {
+            if (p >= 90) return;
+            p += Math.max(1, Math.round((90 - p) / 10));
+            setProgress(Math.min(90, p));
+        }, 220);
+    }
+
+    form?.addEventListener('submit', function (e) {
+        e.preventDefault();
+        if (submitting) return;
+        submitting = true;
         syncInputFiles();
+        lockUi(true);
+        setProgress(1);
+        startFakeProgress();
+
+        const action = form.getAttribute('action') || window.location.href;
+        const method = (form.getAttribute('method') || 'POST').toUpperCase();
+        const body = new FormData(form);
+
+        const xhr = new XMLHttpRequest();
+        xhr.open(method, action, true);
+        xhr.setRequestHeader('X-Requested-With', 'XMLHttpRequest');
+        xhr.setRequestHeader('Accept', 'text/html,application/xhtml+xml');
+
+        xhr.upload.onprogress = function (ev) {
+            if (!ev.lengthComputable || ev.total <= 0) return;
+            stopFakeProgress();
+            const pct = Math.max(1, Math.min(99, Math.round((ev.loaded / ev.total) * 100)));
+            setProgress(pct);
+        };
+
+        xhr.onload = function () {
+            stopFakeProgress();
+            setProgress(100);
+            const redirectTo = xhr.responseURL || action;
+            if (xhr.status >= 200 && xhr.status < 400) {
+                window.location.href = redirectTo;
+                return;
+            }
+            submitting = false;
+            lockUi(false);
+            if (progressWrap) progressWrap.hidden = true;
+            window.alert('Échec de la publication (code ' + xhr.status + '). Réessayez.');
+        };
+
+        xhr.onerror = function () {
+            stopFakeProgress();
+            submitting = false;
+            lockUi(false);
+            if (progressWrap) progressWrap.hidden = true;
+            window.alert('Erreur réseau pendant la publication. Réessayez.');
+        };
+
+        xhr.send(body);
     });
 })();
 </script>
