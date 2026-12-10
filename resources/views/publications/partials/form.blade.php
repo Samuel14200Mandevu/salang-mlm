@@ -327,8 +327,20 @@
         startFakeProgress();
 
         const action = form.getAttribute('action') || window.location.href;
-        // Toujours POST : Laravel spoofe PUT via _method dans FormData (évite 405).
-        const body = new FormData(form);
+        // FormData reconstruit : un seul is_published, medias[] uniquement si fichiers réels.
+        const raw = new FormData(form);
+        const body = new FormData();
+        raw.forEach(function (value, key) {
+            if (key === 'medias' || key === 'medias[]' || key === 'is_published') {
+                return;
+            }
+            body.append(key, value);
+        });
+        const publishToggle = document.getElementById('is_published');
+        body.append('is_published', publishToggle && publishToggle.checked ? '1' : '0');
+        Array.from(dataTransfer.files).forEach(function (file) {
+            body.append('medias[]', file);
+        });
 
         const xhr = new XMLHttpRequest();
         xhr.open('POST', action, true);
@@ -346,8 +358,9 @@
             stopFakeProgress();
 
             let payload = null;
+            const rawText = (xhr.responseText || '').trim();
             try {
-                payload = JSON.parse(xhr.responseText || '{}');
+                payload = rawText ? JSON.parse(rawText) : null;
             } catch (err) {
                 payload = null;
             }
@@ -362,10 +375,16 @@
             lockUi(false);
             if (progressWrap) progressWrap.hidden = true;
 
-            if (xhr.status === 422 && payload && payload.errors) {
-                const first = Object.values(payload.errors)[0];
-                const msg = Array.isArray(first) ? first[0] : 'Données invalides.';
-                window.alert(msg);
+            if (payload && payload.errors) {
+                const messages = Object.values(payload.errors)
+                    .map(function (item) { return Array.isArray(item) ? item[0] : item; })
+                    .filter(Boolean);
+                window.alert(messages[0] || payload.message || 'Données invalides.');
+                return;
+            }
+
+            if (payload && payload.message) {
+                window.alert(payload.message);
                 return;
             }
 

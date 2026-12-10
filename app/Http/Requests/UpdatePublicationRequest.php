@@ -3,6 +3,8 @@
 namespace App\Http\Requests;
 
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Arr;
 use Illuminate\Validation\Rule;
 
 class UpdatePublicationRequest extends FormRequest
@@ -26,7 +28,7 @@ class UpdatePublicationRequest extends FormRequest
             'medias' => ['nullable', 'array', 'max:10'],
             'medias.*' => [
                 'file',
-                'mimetypes:image/jpeg,image/png,image/webp,video/mp4,video/quicktime,application/pdf',
+                'mimes:jpg,jpeg,png,webp,mp4,mov,pdf',
                 'max:51200',
             ],
         ];
@@ -35,7 +37,9 @@ class UpdatePublicationRequest extends FormRequest
     public function messages(): array
     {
         return [
-            'medias.*.mimetypes' => 'Fichiers acceptés : JPG, PNG, WebP, MP4, MOV ou PDF.',
+            'title.required' => 'Ajoutez un titre avant de publier.',
+            'medias.*.file' => 'Un des fichiers joints est invalide ou incomplet.',
+            'medias.*.mimes' => 'Fichiers acceptés : JPG, PNG, WebP, MP4, MOV ou PDF (pas HEIC).',
             'medias.*.max' => 'Chaque fichier ne doit pas dépasser 50 Mo.',
         ];
     }
@@ -43,9 +47,33 @@ class UpdatePublicationRequest extends FormRequest
     protected function prepareForValidation(): void
     {
         if ($this->has('is_published') && ! is_bool($this->is_published)) {
+            $raw = $this->input('is_published');
+            if (is_array($raw)) {
+                $raw = end($raw);
+            }
             $this->merge([
-                'is_published' => filter_var($this->is_published, FILTER_VALIDATE_BOOLEAN),
+                'is_published' => filter_var($raw, FILTER_VALIDATE_BOOLEAN),
             ]);
         }
+
+        $this->sanitizeMediasUpload();
+    }
+
+    protected function sanitizeMediasUpload(): void
+    {
+        if (! $this->hasFile('medias')) {
+            if ($this->exists('medias')) {
+                $this->request->remove('medias');
+            }
+
+            return;
+        }
+
+        $files = array_values(array_filter(
+            Arr::wrap($this->file('medias')),
+            static fn ($file) => $file instanceof UploadedFile && $file->getError() !== UPLOAD_ERR_NO_FILE
+        ));
+
+        $this->files->set('medias', $files);
     }
 }

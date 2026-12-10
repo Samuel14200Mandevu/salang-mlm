@@ -1,0 +1,118 @@
+<?php
+
+namespace Tests\Feature\Publications;
+
+use App\Models\User;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Storage;
+use Spatie\Permission\Models\Role;
+use Tests\TestCase;
+
+class PublicationStoreAjaxTest extends TestCase
+{
+    use RefreshDatabase;
+
+    private function admin(): User
+    {
+        Role::findOrCreate('admin');
+        $user = User::factory()->create();
+        $user->assignRole('admin');
+
+        return $user;
+    }
+
+    public function test_ajax_store_without_media_returns_json_redirect(): void
+    {
+        $user = $this->admin();
+
+        $response = $this->actingAs($user)->post(
+            route('publications.store'),
+            [
+                'title' => 'Sans media',
+                'type' => 'event',
+                'description' => 'Desc',
+                'is_published' => '1',
+            ],
+            [
+                'HTTP_X-Requested-With' => 'XMLHttpRequest',
+                'HTTP_Accept' => 'application/json',
+            ]
+        );
+
+        $response->assertOk();
+        $response->assertJsonStructure(['ok', 'redirect']);
+    }
+
+    public function test_ajax_store_with_image_ok(): void
+    {
+        Storage::fake('public');
+        $user = $this->admin();
+        $file = UploadedFile::fake()->image('photo.jpg', 400, 300);
+
+        $response = $this->actingAs($user)->post(
+            route('publications.store'),
+            [
+                'title' => 'Avec photo',
+                'type' => 'event',
+                'description' => 'Desc',
+                'is_published' => '1',
+                'medias' => [$file],
+            ],
+            [
+                'HTTP_X-Requested-With' => 'XMLHttpRequest',
+                'HTTP_Accept' => 'application/json',
+            ]
+        );
+
+        if ($response->status() !== 200) {
+            dump($response->status(), $response->json());
+        }
+
+        $response->assertOk();
+        $response->assertJsonPath('ok', true);
+    }
+
+    public function test_ajax_store_empty_dates_ok(): void
+    {
+        $user = $this->admin();
+
+        $response = $this->actingAs($user)->post(
+            route('publications.store'),
+            [
+                'title' => 'Dates vides',
+                'type' => 'promotion',
+                'description' => '',
+                'start_date' => '',
+                'end_date' => '',
+                'is_published' => '0',
+            ],
+            [
+                'HTTP_X-Requested-With' => 'XMLHttpRequest',
+                'HTTP_Accept' => 'application/json',
+            ]
+        );
+
+        if ($response->status() !== 200) {
+            dump($response->status(), $response->json());
+        }
+
+        $response->assertOk();
+    }
+
+    public function test_validation_error_shows_fields(): void
+    {
+        $user = $this->admin();
+
+        $response = $this->actingAs($user)->postJson(
+            route('publications.store'),
+            [
+                'title' => '',
+                'type' => 'event',
+            ]
+        );
+
+        $response->assertStatus(422);
+        $response->assertJsonValidationErrors(['title']);
+    }
+}
