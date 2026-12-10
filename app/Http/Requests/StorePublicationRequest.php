@@ -2,9 +2,11 @@
 
 namespace App\Http\Requests;
 
+use Illuminate\Contracts\Validation\Validator;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Arr;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Validation\Rule;
 
 class StorePublicationRequest extends FormRequest
@@ -28,6 +30,24 @@ class StorePublicationRequest extends FormRequest
         }
 
         $this->sanitizeMediasUpload();
+    }
+
+    protected function failedValidation(Validator $validator): void
+    {
+        Log::warning('publication.store.validation_failed', [
+            'errors' => $validator->errors()->toArray(),
+            'keys' => array_keys($this->all()),
+            'title' => $this->input('title'),
+            'title_type' => gettype($this->input('title')),
+            'type' => $this->input('type'),
+            'has_medias' => $this->hasFile('medias'),
+            'content_type' => $this->header('Content-Type'),
+            'method' => $this->method(),
+            'ajax' => $this->ajax(),
+            'wants_json' => $this->expectsJson(),
+        ]);
+
+        parent::failedValidation($validator);
     }
 
     protected function sanitizeMediasUpload(): void
