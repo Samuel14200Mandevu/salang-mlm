@@ -2,6 +2,8 @@
 
 namespace App\Http\Requests;
 
+use App\Models\Publication;
+use Illuminate\Contracts\Validation\Validator;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Arr;
@@ -33,6 +35,23 @@ class UpdatePublicationRequest extends FormRequest
                 'max:51200',
             ],
         ];
+    }
+
+    public function withValidator(Validator $validator): void
+    {
+        $validator->after(function (Validator $validator): void {
+            $description = trim((string) $this->input('description', ''));
+            /** @var Publication|null $publication */
+            $publication = $this->route('publication');
+            $hasExistingMedia = $publication && $publication->medias()->exists();
+
+            if ($description === '' && ! $this->hasFile('medias') && ! $hasExistingMedia) {
+                $validator->errors()->add(
+                    'description',
+                    'Écrivez un texte ou ajoutez une photo, une vidéo ou un PDF.'
+                );
+            }
+        });
     }
 
     public function messages(): array
@@ -71,14 +90,15 @@ class UpdatePublicationRequest extends FormRequest
 
     protected function resolveTitle(): string
     {
-        $title = trim((string) $this->input('title', ''));
-        if ($title !== '') {
-            return $title;
-        }
-
         $description = trim(preg_replace('/\s+/u', ' ', strip_tags((string) $this->input('description', ''))) ?? '');
         if ($description !== '') {
             return Str::limit($description, 80, '…');
+        }
+
+        /** @var Publication|null $publication */
+        $publication = $this->route('publication');
+        if ($publication && filled($publication->title)) {
+            return (string) $publication->title;
         }
 
         if ($this->hasFile('medias')) {

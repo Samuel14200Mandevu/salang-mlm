@@ -80,9 +80,9 @@ class PublicationStoreAjaxTest extends TestCase
         $response = $this->actingAs($user)->post(
             route('publications.store'),
             [
-                'title' => 'Dates vides',
+                'title' => '',
                 'type' => 'promotion',
-                'description' => '',
+                'description' => 'Dates vides',
                 'start_date' => '',
                 'end_date' => '',
                 'is_published' => '0',
@@ -100,7 +100,7 @@ class PublicationStoreAjaxTest extends TestCase
         $response->assertOk();
     }
 
-    public function test_empty_title_is_derived_from_description(): void
+    public function test_facebook_style_text_derives_title(): void
     {
         $user = $this->admin();
 
@@ -128,17 +128,34 @@ class PublicationStoreAjaxTest extends TestCase
         $response = $this->actingAs($user)->post(
             route('publications.store'),
             [
-                'title' => 'Sans type',
-                'description' => 'Test',
+                'description' => 'Test sans type',
                 'is_published' => '1',
             ]
         );
 
         $response->assertRedirect();
         $this->assertDatabaseHas('publications', [
-            'title' => 'Sans type',
+            'title' => 'Test sans type',
             'type' => 'event',
             'user_id' => $user->id,
         ]);
+    }
+
+    public function test_empty_composer_is_rejected(): void
+    {
+        $user = $this->admin();
+
+        $response = $this->actingAs($user)->from(route('publications.create'))->post(
+            route('publications.store'),
+            [
+                'title' => '',
+                'type' => 'event',
+                'description' => '',
+                'is_published' => '1',
+            ]
+        );
+
+        $response->assertRedirect(route('publications.create'));
+        $response->assertSessionHasErrors('description');
     }
 }

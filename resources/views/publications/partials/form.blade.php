@@ -1,9 +1,18 @@
 @php
     $publication = $publication ?? null;
     $selectedType = old('type', $publication?->type ?? 'event');
+    $composerText = old(
+        'description',
+        $publication?->description
+            ?: ($publication?->title && $publication->title !== 'Publication' && $publication->title !== 'Publication média'
+                ? $publication->title
+                : '')
+    );
+    $authorName = auth()->user()?->name ?? 'Vous';
+    $authorInitial = mb_strtoupper(mb_substr(trim($authorName), 0, 1) ?: 'S');
 @endphp
 
-<div class="publication-social-card">
+<div class="publication-social-card publication-fb-card">
     <div id="publication-submit-progress" class="publication-submit-progress" hidden>
         <div class="publication-submit-progress__track" aria-hidden="true">
             <div id="publication-submit-progress-bar" class="publication-submit-progress__bar"></div>
@@ -14,48 +23,41 @@
         <p class="publication-submit-progress__hint">Publication en cours… ne cliquez pas une seconde fois.</p>
     </div>
 
-    <div class="publication-social-author">
-        {{-- Champ réel : les radios sr-only sont souvent omis par iOS/Safari à l'envoi. --}}
-        <input type="hidden" name="type" id="publication_type" value="{{ $selectedType }}">
-        <div class="publication-composer__type" role="radiogroup" aria-label="Type de publication">
-            <button type="button"
-                    class="publication-composer__type-opt publication-type-input {{ $selectedType === 'event' ? 'is-selected' : '' }}"
-                    data-type="event"
-                    aria-pressed="{{ $selectedType === 'event' ? 'true' : 'false' }}">
-                <span>Événement</span>
-            </button>
-            <button type="button"
-                    class="publication-composer__type-opt publication-type-input {{ $selectedType === 'promotion' ? 'is-selected' : '' }}"
-                    data-type="promotion"
-                    aria-pressed="{{ $selectedType === 'promotion' ? 'true' : 'false' }}">
-                <span>Promotion</span>
-            </button>
+    {{-- Titre dérivé côté serveur ; jamais saisi à part. --}}
+    <input type="hidden" name="title" id="publication_title" value="">
+    <input type="hidden" name="type" id="publication_type" value="{{ $selectedType }}">
+
+    <div class="publication-fb-author">
+        <div class="publication-fb-avatar" aria-hidden="true">{{ $authorInitial }}</div>
+        <div class="publication-fb-author__meta">
+            <p class="publication-fb-author__name">{{ $authorName }}</p>
+            <div class="publication-composer__type" role="radiogroup" aria-label="Type de publication">
+                <button type="button"
+                        class="publication-composer__type-opt publication-type-input {{ $selectedType === 'event' ? 'is-selected' : '' }}"
+                        data-type="event"
+                        aria-pressed="{{ $selectedType === 'event' ? 'true' : 'false' }}">
+                    <span>Événement</span>
+                </button>
+                <button type="button"
+                        class="publication-composer__type-opt publication-type-input {{ $selectedType === 'promotion' ? 'is-selected' : '' }}"
+                        data-type="promotion"
+                        aria-pressed="{{ $selectedType === 'promotion' ? 'true' : 'false' }}">
+                    <span>Promotion</span>
+                </button>
+            </div>
         </div>
     </div>
     @error('type')
         <p class="publication-form-error">{{ $message }}</p>
     @enderror
 
-    <div class="publication-social-fields">
-        <label for="publication_title" class="publication-composer-label">Titre <span class="publication-form-hint">(optionnel si vous écrivez un texte)</span></label>
-        <input type="text"
-               name="title"
-               id="publication_title"
-               value="{{ old('title', $publication?->title) }}"
-               class="publication-composer__title-input"
-               maxlength="255"
-               autocomplete="off"
-               placeholder="Titre de la publication">
-        @error('title')
-            <p class="publication-form-error">{{ $message }}</p>
-        @enderror
-
-        <label for="publication_description" class="publication-composer-label">Texte</label>
+    <div class="publication-fb-compose">
+        <label for="publication_description" class="sr-only">Votre publication</label>
         <textarea name="description"
                   id="publication_description"
-                  rows="4"
-                  class="publication-composer__body-input"
-                  placeholder="Écrivez votre publication…">{{ old('description', $publication?->description) }}</textarea>
+                  rows="5"
+                  class="publication-composer__body-input publication-fb-textarea"
+                  placeholder="À quoi pensez-vous ?">{{ $composerText }}</textarea>
         @error('description')
             <p class="publication-form-error">{{ $message }}</p>
         @enderror
@@ -66,31 +68,34 @@
         <div id="media-preview" class="publication-media-preview"></div>
     </div>
 
-    <div class="publication-social-toolbar" role="toolbar" aria-label="Joindre un fichier">
-        <button type="button" class="publication-social-attach" data-attach="image" aria-label="Photo">
-            <svg fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="1.75" aria-hidden="true">
-                <path stroke-linecap="round" stroke-linejoin="round" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"/>
-            </svg>
-            <span>Photo</span>
-        </button>
-        <button type="button" class="publication-social-attach" data-attach="video" aria-label="Vidéo">
-            <svg fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="1.75" aria-hidden="true">
-                <path stroke-linecap="round" stroke-linejoin="round" d="M15 10l4.553-2.276A1 1 0 0121 8.618v6.764a1 1 0 01-1.447.894L15 14M5 18h8a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v8a2 2 0 002 2z"/>
-            </svg>
-            <span>Vidéo</span>
-        </button>
-        <button type="button" class="publication-social-attach" data-attach="pdf" aria-label="PDF">
-            <svg fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="1.75" aria-hidden="true">
-                <path stroke-linecap="round" stroke-linejoin="round" d="M7 21h10a2 2 0 002-2V9.414a1 1 0 00-.293-.707l-5.414-5.414A1 1 0 0012.586 3H7a2 2 0 00-2 2v14a2 2 0 002 2z"/>
-            </svg>
-            <span>PDF</span>
-        </button>
-        <input type="file"
-               name="medias[]"
-               id="medias"
-               class="sr-only"
-               accept="image/jpeg,image/png,image/webp,video/mp4,video/quicktime,application/pdf,.pdf"
-               multiple>
+    <div class="publication-fb-footer">
+        <p class="publication-fb-footer__label">Ajouter à votre publication</p>
+        <div class="publication-social-toolbar" role="toolbar" aria-label="Joindre un fichier">
+            <button type="button" class="publication-social-attach" data-attach="image" aria-label="Photo">
+                <svg fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="1.75" aria-hidden="true">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"/>
+                </svg>
+                <span>Photo</span>
+            </button>
+            <button type="button" class="publication-social-attach" data-attach="video" aria-label="Vidéo">
+                <svg fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="1.75" aria-hidden="true">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M15 10l4.553-2.276A1 1 0 0121 8.618v6.764a1 1 0 01-1.447.894L15 14M5 18h8a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v8a2 2 0 002 2z"/>
+                </svg>
+                <span>Vidéo</span>
+            </button>
+            <button type="button" class="publication-social-attach" data-attach="pdf" aria-label="PDF">
+                <svg fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="1.75" aria-hidden="true">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M7 21h10a2 2 0 002-2V9.414a1 1 0 00-.293-.707l-5.414-5.414A1 1 0 0012.586 3H7a2 2 0 00-2 2v14a2 2 0 002 2z"/>
+                </svg>
+                <span>PDF</span>
+            </button>
+            <input type="file"
+                   name="medias[]"
+                   id="medias"
+                   class="sr-only"
+                   accept="image/jpeg,image/png,image/webp,video/mp4,video/quicktime,application/pdf,.pdf"
+                   multiple>
+        </div>
     </div>
     @error('medias')
         <p class="publication-form-error px-1">{{ $message }}</p>
@@ -146,6 +151,7 @@
     const typeInputs = document.querySelectorAll('.publication-type-input');
     const typeHidden = document.getElementById('publication_type');
     const endHint = document.querySelector('.publication-end-date-hint');
+    const descriptionInput = document.getElementById('publication_description');
     const input = document.getElementById('medias');
     const preview = document.getElementById('media-preview');
     const previewMeta = document.getElementById('media-preview-meta');
@@ -257,8 +263,6 @@
                 input.accept = 'application/pdf,.pdf';
             }
             input.dataset.attachKind = kind;
-            // Reset pour pouvoir resélectionner le même fichier ; les fichiers
-            // déjà choisis restent dans dataTransfer et sont resynchronisés après.
             input.value = '';
             input.click();
         });
@@ -266,10 +270,18 @@
 
     input?.addEventListener('change', function () {
         addFiles(input.files, input.dataset.attachKind || 'all');
-        // Ne pas vider l’input ici : ça effaçait medias[] à l’envoi (aperçu OK, upload vide).
         input.accept = 'image/jpeg,image/png,image/webp,video/mp4,video/quicktime,application/pdf,.pdf';
         syncInputFiles();
     });
+
+    if (descriptionInput) {
+        const autosize = function () {
+            descriptionInput.style.height = 'auto';
+            descriptionInput.style.height = Math.min(320, Math.max(120, descriptionInput.scrollHeight)) + 'px';
+        };
+        descriptionInput.addEventListener('input', autosize);
+        autosize();
+    }
 
     const form = document.getElementById('publicationComposerForm');
     const progressWrap = document.getElementById('publication-submit-progress');
@@ -308,6 +320,9 @@
         attachBtns.forEach(function (btn) {
             btn.disabled = !!locked;
         });
+        typeInputs.forEach(function (btn) {
+            btn.disabled = !!locked;
+        });
     }
 
     function stopFakeProgress() {
@@ -329,7 +344,6 @@
     }
 
     form?.addEventListener('submit', function (e) {
-        // Anti double-clic uniquement — envoi natif (fiable pour titre + médias).
         if (submitting) {
             e.preventDefault();
             return;
@@ -340,10 +354,19 @@
             typeHidden.value = selectedType();
         }
 
+        const text = descriptionInput ? String(descriptionInput.value || '').trim() : '';
+        const hasMedia = dataTransfer.files.length > 0;
+        const hasExistingMedia = !!document.querySelector('.publication-social-existing .publication-form-existing-media__item');
+        if (!text && !hasMedia && !hasExistingMedia) {
+            e.preventDefault();
+            window.alert('Écrivez un texte ou ajoutez une photo, une vidéo ou un PDF.');
+            if (descriptionInput) descriptionInput.focus();
+            return;
+        }
+
         submitting = true;
         setProgress(1);
         startFakeProgress();
-        // Ne pas disabled le bouton pendant l'événement submit (certains navigateurs annulent l'envoi).
         window.setTimeout(function () {
             lockUi(true);
         }, 0);

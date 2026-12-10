@@ -19,7 +19,7 @@
             </a>
             <div class="publication-social-topbar__title">
                 <p class="publication-social-topbar__eyebrow">Supervision · Salang</p>
-                <h1>Nouvelle publication</h1>
+                <h1>Créer une publication</h1>
             </div>
             <button type="submit" class="publication-social-topbar__post btn btn-primary btn-sm">
                 Publier

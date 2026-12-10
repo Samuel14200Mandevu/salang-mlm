@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests;
 
+use Illuminate\Contracts\Validation\Validator;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Arr;
@@ -43,11 +44,6 @@ class StorePublicationRequest extends FormRequest
 
     protected function resolveTitle(): string
     {
-        $title = trim((string) $this->input('title', ''));
-        if ($title !== '') {
-            return $title;
-        }
-
         $description = trim(preg_replace('/\s+/u', ' ', strip_tags((string) $this->input('description', ''))) ?? '');
         if ($description !== '') {
             return Str::limit($description, 80, '…');
@@ -94,6 +90,19 @@ class StorePublicationRequest extends FormRequest
                 'max:51200',
             ],
         ];
+    }
+
+    public function withValidator(Validator $validator): void
+    {
+        $validator->after(function (Validator $validator): void {
+            $description = trim((string) $this->input('description', ''));
+            if ($description === '' && ! $this->hasFile('medias')) {
+                $validator->errors()->add(
+                    'description',
+                    'Écrivez un texte ou ajoutez une photo, une vidéo ou un PDF.'
+                );
+            }
+        });
     }
 
     public function messages(): array
