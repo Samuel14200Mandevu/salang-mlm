@@ -28,8 +28,14 @@ class StorePublicationRequest extends FormRequest
             ]);
         }
 
+        $type = $this->input('type');
+        if (! in_array($type, ['event', 'promotion'], true)) {
+            $type = 'event';
+        }
+
         $this->merge([
             'title' => $this->resolveTitle(),
+            'type' => $type,
         ]);
 
         $this->sanitizeMediasUpload();

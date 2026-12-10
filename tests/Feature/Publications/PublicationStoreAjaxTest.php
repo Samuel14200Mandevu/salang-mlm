@@ -120,4 +120,25 @@ class PublicationStoreAjaxTest extends TestCase
             'user_id' => $user->id,
         ]);
     }
+
+    public function test_missing_type_defaults_to_event(): void
+    {
+        $user = $this->admin();
+
+        $response = $this->actingAs($user)->post(
+            route('publications.store'),
+            [
+                'title' => 'Sans type',
+                'description' => 'Test',
+                'is_published' => '1',
+            ]
+        );
+
+        $response->assertRedirect();
+        $this->assertDatabaseHas('publications', [
+            'title' => 'Sans type',
+            'type' => 'event',
+            'user_id' => $user->id,
+        ]);
+    }
 }

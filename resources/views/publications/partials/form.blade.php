@@ -15,15 +15,21 @@
     </div>
 
     <div class="publication-social-author">
+        {{-- Champ réel : les radios sr-only sont souvent omis par iOS/Safari à l'envoi. --}}
+        <input type="hidden" name="type" id="publication_type" value="{{ $selectedType }}">
         <div class="publication-composer__type" role="radiogroup" aria-label="Type de publication">
-            <label class="publication-composer__type-opt {{ $selectedType === 'event' ? 'is-selected' : '' }}">
-                <input type="radio" name="type" value="event" class="sr-only publication-type-input" @checked($selectedType === 'event')>
+            <button type="button"
+                    class="publication-composer__type-opt publication-type-input {{ $selectedType === 'event' ? 'is-selected' : '' }}"
+                    data-type="event"
+                    aria-pressed="{{ $selectedType === 'event' ? 'true' : 'false' }}">
                 <span>Événement</span>
-            </label>
-            <label class="publication-composer__type-opt {{ $selectedType === 'promotion' ? 'is-selected' : '' }}">
-                <input type="radio" name="type" value="promotion" class="sr-only publication-type-input" @checked($selectedType === 'promotion')>
+            </button>
+            <button type="button"
+                    class="publication-composer__type-opt publication-type-input {{ $selectedType === 'promotion' ? 'is-selected' : '' }}"
+                    data-type="promotion"
+                    aria-pressed="{{ $selectedType === 'promotion' ? 'true' : 'false' }}">
                 <span>Promotion</span>
-            </label>
+            </button>
         </div>
     </div>
     @error('type')
@@ -138,7 +144,7 @@
 <script>
 (function () {
     const typeInputs = document.querySelectorAll('.publication-type-input');
-    const typeOptions = document.querySelectorAll('.publication-composer__type-opt');
+    const typeHidden = document.getElementById('publication_type');
     const endHint = document.querySelector('.publication-end-date-hint');
     const input = document.getElementById('medias');
     const preview = document.getElementById('media-preview');
@@ -148,15 +154,17 @@
     let dataTransfer = new DataTransfer();
 
     function selectedType() {
-        const checked = document.querySelector('.publication-type-input:checked');
-        return checked ? checked.value : 'event';
+        const value = typeHidden ? String(typeHidden.value || '').trim() : '';
+        return value === 'promotion' ? 'promotion' : 'event';
     }
 
     function syncTypePickerVisual() {
         const value = selectedType();
-        typeOptions.forEach(function (option) {
-            const radio = option.querySelector('.publication-type-input');
-            option.classList.toggle('is-selected', radio && radio.value === value);
+        if (typeHidden) typeHidden.value = value;
+        typeInputs.forEach(function (btn) {
+            const isSelected = btn.getAttribute('data-type') === value;
+            btn.classList.toggle('is-selected', isSelected);
+            btn.setAttribute('aria-pressed', isSelected ? 'true' : 'false');
         });
         if (endHint) {
             endHint.textContent = value === 'promotion'
@@ -165,8 +173,11 @@
         }
     }
 
-    typeInputs.forEach(function (radio) {
-        radio.addEventListener('change', syncTypePickerVisual);
+    typeInputs.forEach(function (btn) {
+        btn.addEventListener('click', function () {
+            if (typeHidden) typeHidden.value = btn.getAttribute('data-type') || 'event';
+            syncTypePickerVisual();
+        });
     });
     syncTypePickerVisual();
 
@@ -325,6 +336,9 @@
         }
 
         syncInputFiles();
+        if (typeHidden) {
+            typeHidden.value = selectedType();
+        }
 
         submitting = true;
         setProgress(1);
