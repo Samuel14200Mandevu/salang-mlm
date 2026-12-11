@@ -1,4 +1,4 @@
-{{-- resources/views/products/show.blade.php --}}
+{{-- resources/views/products/show.blade.php — fiche type marketplace --}}
 @extends('layouts.app')
 
 @section('title', $product->name)
@@ -14,21 +14,28 @@
         ? 'En stock'
         : ($product->stock > 0 ? $product->stock.' restants' : 'Rupture de stock');
     $stockClass = $product->stock > 10 ? 'is-ok' : ($product->stock > 0 ? 'is-low' : 'is-out');
+    $imageUrl = ($product->image && file_exists(storage_path('app/public/products/' . $product->image)))
+        ? asset('storage/products/' . $product->image)
+        : null;
 @endphp
 
 @section('content')
-<div class="member-shop member-shop--detail space-y-4 sm:space-y-6">
+<div class="member-shop member-shop--detail shop-pdp">
 
-    <nav class="text-xs sm:text-sm text-[var(--text-secondary)] member-shop-animate member-shop-animate--1">
-        <a href="{{ route('products.index') }}" class="hover:text-primary-500 transition">Produits</a>
-        <span class="mx-1 sm:mx-2">/</span>
-        <span class="text-[var(--text-primary)] font-medium">{{ $product->name }}</span>
+    <nav class="shop-pdp__crumb member-shop-animate member-shop-animate--1" aria-label="Fil d'Ariane">
+        <a href="{{ route('products.index') }}">Boutique</a>
+        @if($product->category)
+            <span class="shop-pdp__crumb-sep" aria-hidden="true">›</span>
+            <span>{{ $product->category }}</span>
+        @endif
+        <span class="shop-pdp__crumb-sep" aria-hidden="true">›</span>
+        <span class="shop-pdp__crumb-current">{{ $product->name }}</span>
     </nav>
 
-    <div class="product-details-grid grid grid-cols-1 lg:grid-cols-2 gap-4 sm:gap-6">
-
-        <div class="card product-gallery shop-gallery p-3 sm:p-4 md:p-6">
-            <div class="flex items-center justify-center min-h-[200px] sm:min-h-[300px] md:min-h-[400px] relative">
+    <div class="shop-pdp__layout member-shop-animate member-shop-animate--2">
+        {{-- Galerie --}}
+        <div class="shop-pdp__gallery shop-gallery">
+            <div class="shop-pdp__gallery-stage">
                 @auth
                     <button type="button"
                             onclick="toggleWishlist({{ $product->id }})"
@@ -40,189 +47,184 @@
                         </svg>
                     </button>
                 @endauth
-                @if($product->image && file_exists(storage_path('app/public/products/' . $product->image)))
-                    <img src="{{ asset('storage/products/' . $product->image) }}"
+
+                @if($imageUrl)
+                    <img src="{{ $imageUrl }}"
                          alt="{{ $product->name }}"
-                         class="max-h-[200px] sm:max-h-[300px] md:max-h-[400px] w-auto object-contain">
+                         class="shop-pdp__gallery-img"
+                         id="shopPdpMainImg">
                 @else
-                    <svg class="w-24 h-24 sm:w-32 sm:h-32 md:w-48 md:h-48 text-[var(--text-tertiary)]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7l8 4"/>
-                    </svg>
+                    <div class="shop-pdp__gallery-empty" aria-hidden="true">
+                        <svg fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7l8 4"/>
+                        </svg>
+                    </div>
                 @endif
 
                 @if($product->is_featured)
-                    <span class="absolute top-2 sm:top-4 right-2 sm:right-4 badge badge-warning text-[10px] sm:text-xs">
-                        En vedette
-                    </span>
+                    <span class="shop-pdp__badge">En vedette</span>
                 @endif
                 @if(! $inStock)
-                    <div class="absolute inset-0 bg-black/50 flex items-center justify-center rounded-xl">
-                        <span class="badge badge-danger text-sm sm:text-xl py-2 sm:py-4 px-4 sm:px-8 transform -rotate-12">
-                            RUPTURE DE STOCK
-                        </span>
+                    <div class="shop-pdp__soldout">
+                        <span>Rupture de stock</span>
                     </div>
                 @endif
             </div>
         </div>
 
-        <div class="card member-shop-detail-info p-3 sm:p-4 md:p-6">
-            <p class="text-xs sm:text-sm text-[var(--text-secondary)]">{{ $product->category ?? 'Général' }}</p>
-            <h1 class="text-xl sm:text-2xl md:text-3xl font-bold text-[var(--text-primary)] mt-0.5 sm:mt-1">{{ $product->name }}</h1>
+        {{-- Infos produit --}}
+        <div class="shop-pdp__info">
+            <p class="shop-pdp__brand">Salang · {{ $product->category ?? 'Produit' }}</p>
+            <h1 class="shop-pdp__title">{{ $product->name }}</h1>
 
-            <div class="mt-2 flex flex-wrap items-center gap-2">
+            <div class="shop-pdp__meta-row">
                 @if($flaconPv > 0)
                     <span class="pv-badge" id="detailPvBadge">{{ $flaconPv }} PV</span>
                 @endif
                 @if($product->bv_value)
                     <span class="bv-badge">{{ $product->bv_value }} BV</span>
                 @endif
-                <span class="shop-detail-stock shop-detail-stock--{{ $stockClass }}">{{ $stockLabel }}</span>
+                @if($product->sku)
+                    <span class="shop-pdp__sku">SKU {{ $product->sku }}</span>
+                @endif
             </div>
 
-            <div class="shop-detail-hero-price mt-3 sm:mt-4"
+            <div class="shop-pdp__price-block"
                  data-full-price="{{ number_format($flaconPrice, 2, '.', '') }}"
-                 data-half-price="{{ $hasHalf ? number_format($halfPrice, 2, '.', '') : '' }}"
-                 data-full-pv="{{ $flaconPv }}"
-                 data-half-pv="{{ $halfPv ?? 0 }}">
-                <span class="shop-detail-hero-price__value" id="detailHeroPrice">${{ number_format($flaconPrice, 2) }}</span>
-                <span class="shop-detail-hero-price__hint" id="detailHeroHint">Flacon</span>
+                 data-half-price="{{ $hasHalf ? number_format($halfPrice, 2, '.', '') : '' }}">
+                <span class="shop-pdp__price" id="detailHeroPrice">${{ number_format($flaconPrice, 2) }}</span>
+                <span class="shop-pdp__price-note" id="detailHeroHint">Prix flacon</span>
             </div>
 
             @if($hasHalf)
-                <div class="shop-portion-picker mt-3 sm:mt-4" role="group" aria-label="Format">
-                    <button type="button"
-                            class="shop-portion-opt is-active"
-                            data-portion="full"
-                            data-price="{{ number_format($flaconPrice, 2, '.', '') }}"
-                            data-pv="{{ $flaconPv }}">
-                        <span class="shop-portion-opt__label">Flacon</span>
-                        <span class="shop-portion-opt__price">${{ number_format($flaconPrice, 2) }}</span>
-                        @if($flaconPv > 0)
-                            <span class="shop-portion-opt__meta">{{ $flaconPv }} PV</span>
-                        @endif
-                    </button>
-                    <button type="button"
-                            class="shop-portion-opt"
-                            data-portion="half"
-                            data-price="{{ number_format($halfPrice, 2, '.', '') }}"
-                            data-pv="{{ $halfPv }}">
-                        <span class="shop-portion-opt__label">½ flacon</span>
-                        <span class="shop-portion-opt__price">${{ number_format($halfPrice, 2) }}</span>
-                        @if($halfPv > 0)
-                            <span class="shop-portion-opt__meta">{{ $halfPv }} PV</span>
-                        @endif
-                    </button>
+                <div class="shop-pdp__options">
+                    <p class="shop-pdp__options-label">Format</p>
+                    <div class="shop-portion-picker" role="group" aria-label="Format">
+                        <button type="button"
+                                class="shop-portion-opt is-active"
+                                data-portion="full"
+                                data-price="{{ number_format($flaconPrice, 2, '.', '') }}"
+                                data-pv="{{ $flaconPv }}">
+                            <span class="shop-portion-opt__label">Flacon</span>
+                            <span class="shop-portion-opt__price">${{ number_format($flaconPrice, 2) }}</span>
+                            @if($flaconPv > 0)
+                                <span class="shop-portion-opt__meta">{{ $flaconPv }} PV</span>
+                            @endif
+                        </button>
+                        <button type="button"
+                                class="shop-portion-opt"
+                                data-portion="half"
+                                data-price="{{ number_format($halfPrice, 2, '.', '') }}"
+                                data-pv="{{ $halfPv }}">
+                            <span class="shop-portion-opt__label">½ flacon</span>
+                            <span class="shop-portion-opt__price">${{ number_format($halfPrice, 2) }}</span>
+                            @if($halfPv > 0)
+                                <span class="shop-portion-opt__meta">{{ $halfPv }} PV</span>
+                            @endif
+                        </button>
+                    </div>
                 </div>
             @endif
 
-            <div class="mt-4 sm:mt-6 pt-4 sm:pt-6 border-t border-[var(--border-color)]">
-                <h3 class="font-semibold text-[var(--text-primary)] text-sm sm:text-base mb-1 sm:mb-2">Description</h3>
-                <p class="text-xs sm:text-sm text-[var(--text-secondary)] leading-relaxed">
-                    {{ $product->description ?? 'Aucune description disponible pour ce produit.' }}
+            <div class="shop-pdp__about">
+                <h2 class="shop-pdp__about-title">À propos de cet article</h2>
+                <p class="shop-pdp__about-text">
+                    {{ $product->description ?: 'Produit officiel Salang. Commandez via votre portefeuille membre.' }}
                 </p>
+                <ul class="shop-pdp__bullets">
+                    <li>Paiement sécurisé par portefeuille Salang</li>
+                    <li>PV crédités à la validation de commande</li>
+                    <li>Livraison / retrait selon votre agence</li>
+                </ul>
             </div>
 
-            @if($inStock)
-                <div class="shop-buy-panel mt-4 sm:mt-6">
-                    <p class="shop-buy-panel__label">Quantité</p>
-                    <form action="{{ route('cart.add') }}" method="POST" id="productAddForm" class="shop-buy-panel__form">
-                        @csrf
-                        <input type="hidden" name="product_id" value="{{ $product->id }}">
-                        <input type="hidden" name="portion" id="portionInput" value="full">
-                        <div class="shop-qty-row">
-                            <div class="shop-qty-stepper">
-                                <button type="button" class="shop-qty-btn" onclick="decrementQty()" aria-label="Diminuer">−</button>
-                                <input type="number" id="qty" name="quantity" value="1" min="1" max="{{ $product->stock }}"
-                                       class="shop-qty-input" aria-label="Quantité">
-                                <button type="button" class="shop-qty-btn" onclick="incrementQty()" aria-label="Augmenter">+</button>
-                            </div>
-                            <span class="shop-qty-hint">{{ $product->stock }} disponible(s)</span>
-                        </div>
-                        <div class="shop-cta-row">
-                            <button type="submit" class="shop-cta shop-cta--primary btn-shop-add" id="productAddBtn">
-                                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2">
-                                    <path stroke-linecap="round" stroke-linejoin="round" d="M3 3h2l.4 2M7 13h10l4-8H5.4M7 13L5.4 5M7 13l-2.4 8M17 13l2.4 8M9 21a2 2 0 11-4 0 2 2 0 014 0zm8 0a2 2 0 11-4 0 2 2 0 014 0z"/>
-                                </svg>
-                                Ajouter au panier
-                            </button>
-                            <a href="{{ route('cart.index') }}" class="shop-cta shop-cta--secondary">
-                                Voir le panier
-                            </a>
-                        </div>
-                    </form>
-                </div>
-            @else
-                <button type="button" class="shop-cta shop-cta--disabled w-full mt-4 sm:mt-6" disabled>
-                    Rupture de stock
-                </button>
-            @endif
-
-            <div class="shop-social-bar mt-4 sm:mt-5" role="group" aria-label="Interactions">
+            <div class="shop-pdp__links" role="group" aria-label="Actions">
                 @auth
                     <button type="button"
                             onclick="toggleWishlist({{ $product->id }})"
-                            class="shop-social-btn shop-social-btn--like {{ $isInWishlist ? 'is-active' : '' }}"
+                            class="shop-pdp__link {{ $isInWishlist ? 'is-active' : '' }}"
                             id="wishlistBtn">
-                        <svg class="shop-social-btn__icon" fill="{{ $isInWishlist ? 'currentColor' : 'none' }}" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2">
-                            <path stroke-linecap="round" stroke-linejoin="round" d="M4.318 6.318a4.5 4.5 0 000 6.364L12 20.364l7.682-7.682a4.5 4.5 0 00-6.364-6.364L12 7.636l-1.318-1.318a4.5 4.5 0 00-6.364 0z"/>
-                        </svg>
-                        <span id="wishlistText">{{ $isInWishlist ? 'Aimé' : 'J\'aime' }}</span>
+                        <span id="wishlistText">{{ $isInWishlist ? 'Dans vos favoris' : 'Ajouter aux favoris' }}</span>
                     </button>
-                @else
-                    <a href="{{ route('login') }}" class="shop-social-btn shop-social-btn--like">
-                        <svg class="shop-social-btn__icon" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2">
-                            <path stroke-linecap="round" stroke-linejoin="round" d="M4.318 6.318a4.5 4.5 0 000 6.364L12 20.364l7.682-7.682a4.5 4.5 0 00-6.364-6.364L12 7.636l-1.318-1.318a4.5 4.5 0 00-6.364 0z"/>
-                        </svg>
-                        <span>J'aime</span>
-                    </a>
                 @endauth
                 <button type="button"
-                        class="shop-social-btn shop-social-btn--share"
+                        class="shop-pdp__link"
                         data-shop-share-url="{{ url()->current() }}"
                         data-shop-share-title="{{ $product->name }}">
-                    <svg class="shop-social-btn__icon" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2">
-                        <path stroke-linecap="round" stroke-linejoin="round" d="M8.684 13.342C8.886 12.938 9 12.482 9 12c0-.482-.114-.938-.316-1.342m0 2.684a3 3 0 110-2.684m0 2.684l6.632 3.316m-6.632-6l6.632-3.316m0 0a3 3 0 105.367-2.684 3 3 0 00-5.367 2.684zm0 9.316a3 3 0 105.368 2.684 3 3 0 00-5.368-2.684z"/>
-                    </svg>
-                    <span>Partager</span>
+                    Partager
                 </button>
-                <button type="button" class="shop-social-btn" onclick="copyLink()">
-                    <svg class="shop-social-btn__icon" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2">
-                        <path stroke-linecap="round" stroke-linejoin="round" d="M13.828 10.172a4 4 0 00-5.656 0l-4 4a4 4 0 105.656 5.656l1.102-1.101m-.758-4.899a4 4 0 005.656 0l4-4a4 4 0 00-5.656-5.656l-1.1 1.1"/>
-                    </svg>
-                    <span>Copier</span>
-                </button>
+                <button type="button" class="shop-pdp__link" onclick="copyLink()">Copier le lien</button>
             </div>
         </div>
+
+        {{-- Buy box --}}
+        <aside class="shop-buybox">
+            <div class="shop-buybox__price" id="buyBoxPrice">${{ number_format($flaconPrice, 2) }}</div>
+            <p class="shop-buybox__ship">
+                <span class="shop-buybox__ship-free">Livraison gratuite</span>
+                · Paiement portefeuille
+            </p>
+            <p class="shop-buybox__stock shop-buybox__stock--{{ $stockClass }}">{{ $stockLabel }}</p>
+
+            @if($inStock)
+                <form action="{{ route('cart.add') }}" method="POST" id="productAddForm" class="shop-buybox__form">
+                    @csrf
+                    <input type="hidden" name="product_id" value="{{ $product->id }}">
+                    <input type="hidden" name="portion" id="portionInput" value="full">
+
+                    <label class="shop-buybox__qty-label" for="qty">Quantité</label>
+                    <div class="shop-qty-stepper shop-buybox__qty">
+                        <button type="button" class="shop-qty-btn" onclick="decrementQty()" aria-label="Diminuer">−</button>
+                        <input type="number" id="qty" name="quantity" value="1" min="1" max="{{ max(1, (int) $product->stock) }}"
+                               class="shop-qty-input" aria-label="Quantité">
+                        <button type="button" class="shop-qty-btn" onclick="incrementQty()" aria-label="Augmenter">+</button>
+                    </div>
+
+                    <button type="submit" class="shop-cta shop-cta--primary btn-shop-add shop-buybox__add" id="productAddBtn">
+                        Ajouter au panier
+                    </button>
+                    <a href="{{ route('cart.index') }}" class="shop-cta shop-cta--secondary shop-buybox__cart">
+                        Voir le panier
+                    </a>
+                </form>
+            @else
+                <button type="button" class="shop-cta shop-cta--disabled" disabled>Indisponible</button>
+            @endif
+
+            <div class="shop-buybox__secure">
+                <svg fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"/>
+                </svg>
+                <span>Transaction sécurisée · Solde portefeuille</span>
+            </div>
+        </aside>
     </div>
 
     @if($relatedProducts->count() > 0)
-        <div class="member-shop-related member-shop-animate member-shop-animate--3">
-            <h2 class="text-base sm:text-xl font-bold text-[var(--text-primary)] mb-3 sm:mb-4">Produits similaires</h2>
-            <div class="related-grid product-grid grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-2 sm:gap-3">
+        <section class="shop-pdp__related member-shop-animate member-shop-animate--3">
+            <div class="shop-pdp__related-head">
+                <h2>Produits similaires</h2>
+                <a href="{{ route('products.index') }}">Voir toute la boutique</a>
+            </div>
+            <div class="shop-pdp__related-track">
                 @foreach($relatedProducts as $related)
-                    <div class="product-card member-shop-card">
-                        <a href="{{ route('products.show', $related->slug) }}" class="block">
-                            <div class="aspect-square bg-[var(--bg-secondary)] rounded-lg overflow-hidden flex items-center justify-center">
-                                @if($related->image && file_exists(storage_path('app/public/products/' . $related->image)))
-                                    <img src="{{ asset('storage/products/' . $related->image) }}"
-                                         alt="{{ $related->name }}"
-                                         class="w-full h-full object-cover">
-                                @else
-                                    <svg class="w-8 h-8 sm:w-12 sm:h-12 text-[var(--text-tertiary)]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7l8 4"/>
-                                    </svg>
-                                @endif
-                            </div>
-                            <p class="font-medium text-[var(--text-primary)] mt-1 sm:mt-2 text-xs sm:text-sm truncate">{{ $related->name }}</p>
-                            <p class="text-xs sm:text-sm font-bold text-primary-500">${{ number_format($related->display_price, 2) }}</p>
-                            @if($related->display_pv)
-                                <span class="pv-badge text-[8px] sm:text-[10px]">{{ $related->display_pv }} PV</span>
+                    <a href="{{ route('products.show', $related->slug) }}" class="shop-pdp__related-card">
+                        <div class="shop-pdp__related-media">
+                            @if($related->image && file_exists(storage_path('app/public/products/' . $related->image)))
+                                <img src="{{ asset('storage/products/' . $related->image) }}" alt="{{ $related->name }}" loading="lazy">
+                            @else
+                                <span class="shop-pdp__related-ph" aria-hidden="true"></span>
                             @endif
-                        </a>
-                    </div>
+                        </div>
+                        <p class="shop-pdp__related-name">{{ $related->name }}</p>
+                        <p class="shop-pdp__related-price">${{ number_format($related->display_price, 2) }}</p>
+                        @if($related->display_pv)
+                            <span class="pv-badge text-[10px]">{{ $related->display_pv }} PV</span>
+                        @endif
+                    </a>
                 @endforeach
             </div>
-        </div>
+        </section>
     @endif
 </div>
 
@@ -230,10 +232,10 @@
     <div class="shop-sticky-bar md:hidden" aria-hidden="false">
         <div class="shop-sticky-bar__meta">
             <span class="shop-sticky-bar__price" id="stickyPrice">${{ number_format($flaconPrice, 2) }}</span>
-            <span class="shop-sticky-bar__stock text-green-600" id="stickyHint">Flacon · {{ $stockLabel }}</span>
+            <span class="shop-sticky-bar__stock text-green-600" id="stickyHint">{{ $stockLabel }}</span>
         </div>
         <button type="submit" form="productAddForm" class="shop-sticky-bar__cta">
-            Ajouter
+            Ajouter au panier
         </button>
     </div>
 @endif
@@ -267,17 +269,20 @@ function selectPortion(portion, price, pv) {
 
     var heroPrice = document.getElementById('detailHeroPrice');
     var heroHint = document.getElementById('detailHeroHint');
+    var buyBoxPrice = document.getElementById('buyBoxPrice');
     var stickyPrice = document.getElementById('stickyPrice');
     var stickyHint = document.getElementById('stickyHint');
     var pvBadge = document.getElementById('detailPvBadge');
+    var label = portion === 'half' ? 'Prix ½ flacon' : 'Prix flacon';
 
     if (heroPrice) heroPrice.textContent = formatMoney(price);
-    if (heroHint) heroHint.textContent = portion === 'half' ? '½ flacon' : 'Flacon';
+    if (heroHint) heroHint.textContent = label;
+    if (buyBoxPrice) buyBoxPrice.textContent = formatMoney(price);
     if (stickyPrice) stickyPrice.textContent = formatMoney(price);
-    if (stickyHint) {
-        var stockPart = stickyHint.textContent.split('·').slice(1).join('·').trim();
-        stickyHint.textContent = (portion === 'half' ? '½ flacon' : 'Flacon') + (stockPart ? ' · ' + stockPart : '');
+    if (stickyHint && stickyHint.dataset.baseStock) {
+        stickyHint.textContent = stickyHint.dataset.baseStock;
     }
+
     if (pvBadge) {
         var pvNum = parseInt(pv, 10) || 0;
         if (pvNum > 0) {
@@ -296,6 +301,8 @@ function selectPortion(portion, price, pv) {
 document.addEventListener('DOMContentLoaded', function() {
     var qtyInput = document.getElementById('qty');
     var form = document.getElementById('productAddForm');
+    var stickyHint = document.getElementById('stickyHint');
+    if (stickyHint) stickyHint.dataset.baseStock = stickyHint.textContent.trim();
 
     document.querySelectorAll('.shop-portion-opt').forEach(function(btn) {
         btn.addEventListener('click', function() {
@@ -361,18 +368,22 @@ function submitProductAddForm(form) {
         }
         if (sticky) {
             sticky.disabled = false;
-            sticky.textContent = 'Ajouter';
+            sticky.textContent = 'Ajouter au panier';
         }
         if (data.success) {
             if (btn) {
                 btn.classList.add('is-success');
-                setTimeout(function() { btn.classList.remove('is-success'); }, 600);
+                btn.textContent = 'Ajouté ✓';
+                setTimeout(function() {
+                    btn.classList.remove('is-success');
+                    btn.innerHTML = original;
+                }, 1400);
             }
             if (typeof updateCartCount === 'function') {
                 updateCartCount();
             } else if (data.count != null) {
-                document.querySelectorAll('[data-cart-count], .shop-banner-icon-btn__badge, #cart-count').forEach(function(el) {
-                    el.textContent = data.count;
+                document.querySelectorAll('#cartCount, [data-cart-count]').forEach(function(el) {
+                    el.textContent = data.count > 99 ? '99+' : data.count;
                     el.classList.remove('hidden');
                 });
             }
@@ -389,7 +400,7 @@ function submitProductAddForm(form) {
         }
         if (sticky) {
             sticky.disabled = false;
-            sticky.textContent = 'Ajouter';
+            sticky.textContent = 'Ajouter au panier';
         }
         showToast('Erreur lors de l\'ajout au panier', 'error');
     });
@@ -446,18 +457,9 @@ function toggleWishlist(productId) {
     const floatBtn = document.getElementById('wishlistBtnFloat');
     const text = document.getElementById('wishlistText');
     const icons = [];
-    if (btn) {
-        icons.push(btn.querySelector('.shop-social-btn__icon'));
-    }
     if (floatBtn) {
         icons.push(floatBtn.querySelector('.shop-gallery-fav__icon'));
     }
-    icons.forEach(function(icon) {
-        if (icon) {
-            icon.classList.add('shop-like-pop');
-            setTimeout(function() { icon.classList.remove('shop-like-pop'); }, 450);
-        }
-    });
 
     fetch(`/wishlist/toggle/${productId}`, {
         method: 'POST',
@@ -470,28 +472,19 @@ function toggleWishlist(productId) {
     .then(data => {
         if (data.success) {
             var active = !!data.added;
-            if (btn) {
-                btn.classList.toggle('is-active', active);
-            }
-            if (floatBtn) {
-                floatBtn.classList.toggle('is-active', active);
-            }
+            if (btn) btn.classList.toggle('is-active', active);
+            if (floatBtn) floatBtn.classList.toggle('is-active', active);
             icons.forEach(function(icon) {
-                if (icon) {
-                    icon.setAttribute('fill', active ? 'currentColor' : 'none');
-                }
+                if (icon) icon.setAttribute('fill', active ? 'currentColor' : 'none');
             });
-            if (text) {
-                text.textContent = active ? 'Aimé' : 'J\'aime';
-            }
+            if (text) text.textContent = active ? 'Dans vos favoris' : 'Ajouter aux favoris';
             showToast(data.message, 'success');
         } else {
             showToast(data.message, 'error');
         }
     })
-    .catch(error => {
-        console.error('Error:', error);
-        showToast(' Une erreur est survenue', 'error');
+    .catch(function() {
+        showToast('Une erreur est survenue', 'error');
     });
 }
 </script>

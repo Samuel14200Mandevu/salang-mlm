@@ -19,56 +19,36 @@
 @endphp
 
 @section('content')
-<div class="cart-page space-y-4 sm:space-y-6">
+<div class="cart-page cart-page--amazon space-y-4 sm:space-y-5">
 
     <div class="cart-page-header-desktop member-list-header animate-fadeInUp">
         <div class="member-page-intro min-w-0">
-            <h1 class="text-xl sm:text-2xl md:text-3xl font-bold text-[var(--text-primary)]">Mon panier</h1>
+            <h1 class="text-xl sm:text-2xl md:text-3xl font-bold text-[var(--text-primary)]">Panier</h1>
             <p class="text-sm sm:text-base text-[var(--text-secondary)] mt-0.5 sm:mt-1">
                 @if($cartCount > 0)
-                    {{ $cartUnits }} article{{ $cartUnits > 1 ? 's' : '' }} · ${{ number_format($pageTotal, 2) }}
+                    {{ $cartUnits }} article{{ $cartUnits > 1 ? 's' : '' }} · Sous-total ${{ number_format($pageTotal, 2) }}
                 @else
-                    Vérifiez vos articles avant de commander
+                    Votre panier Salang est vide
                 @endif
             </p>
         </div>
         <div class="member-header-actions cart-header-actions">
+            <a href="{{ route('products.index') }}" class="cart-header-btn cart-header-btn--ghost">
+                Continuer vos achats
+            </a>
             <a href="{{ route('wallet.index') }}" class="cart-header-btn cart-header-btn--primary">
-                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2" aria-hidden="true">
-                    <path stroke-linecap="round" stroke-linejoin="round" d="M3 10h18M7 15h1m4 0h1m-7 4h12a3 3 0 003-3V8a3 3 0 00-3-3H6a3 3 0 00-3 3v8a3 3 0 003 3z"/>
-                </svg>
-                <span>Portefeuille</span>
+                Portefeuille
             </a>
         </div>
     </div>
 
     @include('cart.partials.catalog-head', ['cart' => $cartItems, 'walletBalance' => $balance])
 
-    <div class="cart-wallet-strip cart-balance-desktop animate-fadeInUp delay-1">
-        <div class="cart-wallet-strip__main">
-            <p class="cart-wallet-strip__label">Solde portefeuille</p>
-            <p class="cart-wallet-strip__value">${{ number_format($balance, 2) }}</p>
-        </div>
-        <div class="cart-wallet-strip__meta">
-            @if($cartCount > 0)
-                <span class="cart-wallet-pill {{ $canAfford ? 'is-ok' : 'is-warn' }}">
-                    {{ $canAfford ? 'Solde suffisant' : 'Manque $' . number_format($missing, 2) }}
-                </span>
-            @endif
-            <a href="{{ route('wallet.deposit') }}" class="btn btn-primary btn-sm">Alimenter</a>
-        </div>
-    </div>
-
     @if(session('success'))
-        <div class="cart-page-flash cart-flash cart-flash--ok animate-fadeIn">
-            {{ session('success') }}
-        </div>
+        <div class="cart-page-flash cart-flash cart-flash--ok animate-fadeIn">{{ session('success') }}</div>
     @endif
-
     @if(session('error'))
-        <div class="cart-page-flash cart-flash cart-flash--err animate-fadeIn">
-            {{ session('error') }}
-        </div>
+        <div class="cart-page-flash cart-flash cart-flash--err animate-fadeIn">{{ session('error') }}</div>
     @endif
 
     @if($cartCount === 0)
@@ -79,25 +59,24 @@
                 </svg>
             </div>
             <h3 class="cart-empty-card__title">Votre panier est vide</h3>
-            <p class="cart-empty-card__sub">Ajoutez des produits ou un package pour continuer.</p>
+            <p class="cart-empty-card__sub">Parcourez la boutique et ajoutez des produits avec le bouton +.</p>
             <div class="cart-empty-card__actions">
-                <a href="{{ route('products.index') }}" class="btn btn-primary">Voir les produits</a>
-                <a href="{{ route('subscriptions.index') }}" class="btn btn-outline">Voir les abonnements</a>
+                <a href="{{ route('products.index') }}" class="btn btn-primary">Retour à la boutique</a>
             </div>
         </div>
     @else
-        <div class="cart-grid grid grid-cols-1 lg:grid-cols-3 gap-4 sm:gap-6">
-            <div class="lg:col-span-2 animate-fadeInLeft cart-items-col">
+        <div class="cart-grid cart-grid--amazon">
+            <div class="cart-items-col animate-fadeInLeft">
                 <div class="cart-items-panel">
                     <div class="cart-items-panel__head">
                         <div class="cart-items-panel__head-left">
-                            <h2 class="cart-items-panel__title">Articles</h2>
-                            <span class="badge badge-neutral text-[10px] sm:text-xs">{{ $cartUnits }}</span>
+                            <h2 class="cart-items-panel__title">
+                                Panier
+                                <span class="cart-items-panel__count">({{ $cartUnits }})</span>
+                            </h2>
                         </div>
-                        <button type="button"
-                                onclick="openClearCartModal()"
-                                class="cart-items-panel__clear">
-                            Vider
+                        <button type="button" onclick="openClearCartModal()" class="cart-items-panel__clear">
+                            Tout supprimer
                         </button>
                     </div>
 
@@ -108,27 +87,22 @@
                                 $unit = (float) ($item['price'] ?? 0);
                                 $lineTotal = $unit * $qty;
                                 $isPackage = ($item['type'] ?? '') === 'package';
+                                $portion = $item['portion'] ?? 'full';
                                 $pv = (float) ($item['pv_value'] ?? 0);
                                 $image = $item['image'] ?? null;
                                 $imageUrl = ($image && !$isPackage)
                                     ? asset('storage/products/' . $image)
                                     : null;
                             @endphp
-                            <article class="cart-line">
+                            <article class="cart-line cart-line--amazon">
                                 <div class="cart-line__media" aria-hidden="true">
                                     @if($imageUrl)
                                         <img src="{{ $imageUrl }}" alt="" class="cart-line__img" loading="lazy">
                                     @else
                                         <span class="cart-line__fallback {{ $isPackage ? 'is-package' : 'is-product' }}">
-                                            @if($isPackage)
-                                                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="1.75">
-                                                    <path stroke-linecap="round" stroke-linejoin="round" d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7l8 4"/>
-                                                </svg>
-                                            @else
-                                                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="1.75">
-                                                    <path stroke-linecap="round" stroke-linejoin="round" d="M16 11V7a4 4 0 00-8 0v4M5 9h14l1 12H4L5 9z"/>
-                                                </svg>
-                                            @endif
+                                            <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="1.75">
+                                                <path stroke-linecap="round" stroke-linejoin="round" d="M16 11V7a4 4 0 00-8 0v4M5 9h14l1 12H4L5 9z"/>
+                                            </svg>
                                         </span>
                                     @endif
                                 </div>
@@ -137,17 +111,21 @@
                                     <div class="cart-line__top">
                                         <div class="min-w-0">
                                             <h3 class="cart-line__name">{{ $item['name'] }}</h3>
+                                            <p class="cart-line__stock is-ok">En stock</p>
                                             <p class="cart-line__meta">
-                                                <span class="cart-line__type">{{ $isPackage ? 'Abonnement' : 'Produit' }}</span>
-                                                <span class="cart-line__dot" aria-hidden="true">·</span>
-                                                <span>${{ number_format($unit, 2) }} / u.</span>
+                                                <span class="cart-line__type">{{ $isPackage ? 'Abonnement' : ($portion === 'half' ? '½ flacon' : 'Flacon') }}</span>
                                                 @if($pv > 0)
                                                     <span class="cart-line__dot" aria-hidden="true">·</span>
                                                     <span class="cart-line__pv">{{ number_format($pv * $qty, 0) }} PV</span>
                                                 @endif
                                             </p>
                                         </div>
-                                        <p class="cart-line__total">${{ number_format($lineTotal, 2) }}</p>
+                                        <div class="cart-line__price-col">
+                                            <p class="cart-line__total">${{ number_format($lineTotal, 2) }}</p>
+                                            @if($qty > 1)
+                                                <p class="cart-line__unit">${{ number_format($unit, 2) }} / u.</p>
+                                            @endif
+                                        </div>
                                     </div>
 
                                     <div class="cart-line__actions">
@@ -163,67 +141,58 @@
                                                         value="{{ max(1, $qty - 1) }}"
                                                         class="cart-qty__btn"
                                                         @disabled($qty <= 1)
-                                                        aria-label="Diminuer la quantité">−</button>
+                                                        aria-label="Diminuer">−</button>
                                                 <span class="cart-qty__value" aria-live="polite">{{ $qty }}</span>
                                                 <button type="submit"
                                                         name="quantity"
                                                         value="{{ $qty + 1 }}"
                                                         class="cart-qty__btn"
-                                                        aria-label="Augmenter la quantité">+</button>
+                                                        aria-label="Augmenter">+</button>
                                             </form>
                                         @endif
+
+                                        <span class="cart-line__sep" aria-hidden="true">|</span>
 
                                         <form action="{{ route('cart.remove', $key) }}" method="POST" class="inline">
                                             @csrf
                                             @method('DELETE')
-                                            <button type="submit" class="cart-line__remove">
-                                                Supprimer
-                                            </button>
+                                            <button type="submit" class="cart-line__remove">Supprimer</button>
                                         </form>
                                     </div>
                                 </div>
                             </article>
                         @endforeach
                     </div>
+
+                    <div class="cart-items-panel__foot">
+                        <p class="cart-items-panel__subtotal">
+                            Sous-total ({{ $cartUnits }} article{{ $cartUnits > 1 ? 's' : '' }}) :
+                            <strong>${{ number_format($pageTotal, 2) }}</strong>
+                        </p>
+                    </div>
                 </div>
 
-                <div class="mt-3 sm:mt-4 flex flex-wrap gap-2 sm:gap-3 cart-actions-bar">
+                <div class="mt-3 cart-actions-bar hidden md:flex">
                     <a href="{{ route('products.index') }}" class="btn btn-outline btn-sm">
-                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2" aria-hidden="true">
-                            <path stroke-linecap="round" stroke-linejoin="round" d="M10 19l-7-7m0 0l7-7m-7 7h18"/>
-                        </svg>
-                        Continuer mes achats
+                        ← Continuer vos achats
                     </a>
-                    <button type="button" onclick="openClearCartModal()" class="btn btn-danger btn-sm md:hidden">
-                        Vider le panier
-                    </button>
                 </div>
             </div>
 
-            <div class="lg:col-span-1 animate-fadeInRight cart-summary-col">
-                <aside class="cart-summary-panel sticky-top">
-                    <h3 class="cart-summary-panel__title">Résumé</h3>
+            <div class="cart-summary-col animate-fadeInRight">
+                <aside class="cart-summary-panel cart-summary-panel--amazon sticky-top">
+                    <p class="cart-summary-panel__subtotal">
+                        Sous-total ({{ $cartUnits }} article{{ $cartUnits > 1 ? 's' : '' }}) :
+                        <strong>${{ number_format($pageTotal, 2) }}</strong>
+                    </p>
 
-                    <dl class="cart-summary-rows">
-                        <div class="cart-summary-row">
-                            <dt>Sous-total</dt>
-                            <dd>${{ number_format($pageTotal, 2) }}</dd>
-                        </div>
-                        <div class="cart-summary-row">
-                            <dt>Livraison</dt>
-                            <dd class="is-free">Gratuite</dd>
-                        </div>
-                        @if($pagePv > 0)
-                            <div class="cart-summary-row">
-                                <dt>PV gagnés</dt>
-                                <dd class="is-pv">{{ number_format($pagePv, 0) }} PV</dd>
-                            </div>
-                        @endif
-                        <div class="cart-summary-row is-total">
-                            <dt>Total</dt>
-                            <dd>${{ number_format($pageTotal, 2) }}</dd>
-                        </div>
-                    </dl>
+                    @if($pagePv > 0)
+                        <p class="cart-summary-panel__pv">Vous gagnez <strong>{{ number_format($pagePv, 0) }} PV</strong></p>
+                    @endif
+
+                    <p class="cart-summary-panel__ship">
+                        <span class="is-free">Livraison gratuite</span> sur cette commande
+                    </p>
 
                     <div class="cart-summary-balance {{ $canAfford ? 'is-ok' : 'is-warn' }}">
                         <div>
@@ -232,9 +201,9 @@
                         </div>
                         <p class="cart-summary-balance__hint">
                             @if($canAfford)
-                                Prêt à commander
+                                Solde suffisant
                             @else
-                                Manque ${{ number_format($missing, 2) }}
+                                Il manque ${{ number_format($missing, 2) }}
                             @endif
                         </p>
                     </div>
@@ -243,21 +212,37 @@
                         @if($canAfford)
                             <form action="{{ route('cart.checkout') }}" method="POST">
                                 @csrf
-                                <button type="submit" class="btn btn-primary w-full">
+                                <button type="submit" class="cart-checkout-btn">
                                     Passer la commande
                                 </button>
                             </form>
                         @else
-                            <button type="button" class="btn btn-primary w-full opacity-50 cursor-not-allowed" disabled>
+                            <button type="button" class="cart-checkout-btn is-disabled" disabled>
                                 Solde insuffisant
                             </button>
-                            <a href="{{ route('wallet.deposit') }}" class="btn btn-outline w-full mt-2">
-                                Alimenter mon portefeuille
+                            <a href="{{ route('wallet.deposit') }}" class="cart-checkout-secondary">
+                                Alimenter le portefeuille
                             </a>
                         @endif
                     </div>
                 </aside>
             </div>
+        </div>
+
+        {{-- Barre checkout mobile type Amazon --}}
+        <div class="cart-sticky-checkout md:hidden">
+            <div class="cart-sticky-checkout__meta">
+                <span class="cart-sticky-checkout__label">Sous-total</span>
+                <span class="cart-sticky-checkout__total">${{ number_format($pageTotal, 2) }}</span>
+            </div>
+            @if($canAfford)
+                <form action="{{ route('cart.checkout') }}" method="POST" class="cart-sticky-checkout__form">
+                    @csrf
+                    <button type="submit" class="cart-checkout-btn">Commander</button>
+                </form>
+            @else
+                <a href="{{ route('wallet.deposit') }}" class="cart-checkout-btn">Alimenter</a>
+            @endif
         </div>
     @endif
 </div>
@@ -271,20 +256,16 @@
         </div>
         <h3 class="modal-title">Vider le panier ?</h3>
         <p class="modal-text">
-            Êtes-vous sûr de vouloir <strong class="text-warning">vider votre panier</strong> ?
+            Supprimer tous les articles du panier ?
             <br>
             <span class="text-xs text-[var(--text-tertiary)]">Cette action est irréversible.</span>
         </p>
         <div class="modal-actions">
-            <button type="button" onclick="closeClearCartModal()" class="btn btn-outline btn-sm">
-                Annuler
-            </button>
+            <button type="button" onclick="closeClearCartModal()" class="btn btn-outline btn-sm">Annuler</button>
             <form id="clearCartForm" action="{{ route('cart.clear') }}" method="POST">
                 @csrf
                 @method('DELETE')
-                <button type="submit" class="btn btn-danger btn-sm" id="confirmClearBtn">
-                    Vider le panier
-                </button>
+                <button type="submit" class="btn btn-danger btn-sm" id="confirmClearBtn">Tout supprimer</button>
             </form>
         </div>
     </div>
@@ -296,12 +277,10 @@ function openClearCartModal() {
     document.getElementById('clearCartModal').classList.add('active');
     document.body.style.overflow = 'hidden';
 }
-
 function closeClearCartModal() {
     document.getElementById('clearCartModal').classList.remove('active');
     document.body.style.overflow = '';
 }
-
 document.querySelectorAll('.modal-overlay').forEach(function (modal) {
     modal.addEventListener('click', function (e) {
         if (e.target === this) {
@@ -310,7 +289,6 @@ document.querySelectorAll('.modal-overlay').forEach(function (modal) {
         }
     });
 });
-
 document.addEventListener('keydown', function (e) {
     if (e.key === 'Escape') {
         document.querySelectorAll('.modal-overlay.active').forEach(function (modal) {
@@ -319,7 +297,6 @@ document.addEventListener('keydown', function (e) {
         });
     }
 });
-
 document.addEventListener('DOMContentLoaded', function () {
     var form = document.getElementById('clearCartForm');
     if (form) {
