@@ -3,22 +3,55 @@
             $isMemberHomeTopbar = $isItManagerShell
                 ? request()->routeIs('it-manager.dashboard')
                 : request()->routeIs('dashboard');
+            // Titre topbar = libellé du menu (pas le titre de la page visualisée).
             $memberTopTabs = $isItManagerShell
                 ? [
-                    ['label' => 'Accueil', 'route' => 'it-manager.dashboard', 'match' => 'it-manager.dashboard', 'params' => []],
-                    ['label' => 'Registre', 'route' => 'it-manager.activity-register.show', 'match' => 'it-manager.activity-register.*', 'params' => []],
-                    ['label' => 'Suivi', 'route' => 'it-manager.follow-up.index', 'match' => 'it-manager.follow-up.*', 'params' => []],
-                    ['label' => 'Messages', 'route' => 'site-management.contacts.index', 'match' => 'site-management.contacts*', 'params' => []],
-                    ['label' => 'Annonces', 'route' => 'it-manager.announcements.create', 'match' => 'it-manager.announcements.*', 'params' => []],
+                    ['label' => 'Accueil', 'route' => 'it-manager.dashboard', 'match' => ['it-manager.dashboard'], 'params' => []],
+                    ['label' => 'Registre', 'route' => 'it-manager.activity-register.show', 'match' => ['it-manager.activity-register.*'], 'params' => []],
+                    ['label' => 'Suivi', 'route' => 'it-manager.follow-up.index', 'match' => ['it-manager.follow-up.*'], 'params' => []],
+                    ['label' => 'Messages', 'route' => 'site-management.contacts.index', 'match' => ['site-management.contacts*'], 'params' => []],
+                    ['label' => 'Annonces', 'route' => 'it-manager.announcements.create', 'match' => ['it-manager.announcements.*'], 'params' => []],
                 ]
                 : [
-                    ['label' => 'Accueil', 'route' => 'dashboard', 'match' => 'dashboard', 'params' => []],
-                    ['label' => 'Services', 'route' => 'services.index', 'match' => 'services.*', 'params' => []],
-                    ['label' => 'Boutique', 'route' => 'products.index', 'match' => 'products.*', 'params' => []],
-                    ['label' => 'Réseau', 'route' => 'network.index', 'match' => 'network.*', 'params' => []],
-                    ['label' => 'Portefeuille', 'route' => 'wallet.index', 'match' => 'wallet.*', 'params' => []],
+                    ['label' => 'Accueil', 'route' => 'dashboard', 'match' => ['dashboard', 'rank.*'], 'params' => []],
+                    [
+                        'label' => 'Services',
+                        'route' => 'services.index',
+                        'match' => ['services.*', 'publications.*', 'questions.*', 'report.*'],
+                        'params' => [],
+                    ],
+                    [
+                        'label' => 'Boutique',
+                        'route' => 'products.index',
+                        'match' => ['products.*', 'cart.*', 'orders.*', 'subscriptions.*'],
+                        'params' => [],
+                    ],
+                    ['label' => 'Réseau', 'route' => 'network.index', 'match' => ['network.*'], 'params' => []],
+                    [
+                        'label' => 'Portefeuille',
+                        'route' => 'wallet.index',
+                        'match' => ['wallet.*', 'commissions.*', 'withdrawal.*', 'my-pv.*'],
+                        'params' => [],
+                    ],
                 ];
             $topbarBrandRoute = $isItManagerShell ? 'it-manager.dashboard' : 'dashboard';
+            $memberTopbarTitle = 'Espace membre';
+            foreach ($memberTopTabs as $tab) {
+                if (request()->routeIs(...$tab['match'])) {
+                    $memberTopbarTitle = $tab['label'];
+                    break;
+                }
+            }
+            if ($memberTopbarTitle === 'Espace membre' && ! $isItManagerShell
+                && request()->routeIs('profile.*', 'kyc.*', 'notifications.*')) {
+                $memberTopbarTitle = 'Compte';
+            }
+            if ($memberTopbarTitle === 'Espace membre' && $isItManagerShell
+                && request()->routeIs('publications.*', 'it-manager.media.*', 'site-management.*')) {
+                $memberTopbarTitle = request()->routeIs('publications.*') ? 'Publications' : (
+                    request()->routeIs('it-manager.media.*') ? 'Médias' : 'Messages'
+                );
+            }
         @endphp
         <div class="main-wrapper {{ $isMemberHomeTopbar ? 'main-wrapper--member-home' : '' }}"
              :style="{
@@ -56,13 +89,9 @@
                             </button>
 
                             <div class="min-w-0 flex-1 member-mobile-topbar__title">
-                                @if(isset($header) && $header)
-                                    <div class="truncate text-base sm:text-lg font-semibold text-[var(--text-primary)]">{{ $header }}</div>
-                                @else
-                                    <h1 id="pageTitle" class="text-base sm:text-lg lg:text-xl font-semibold text-[var(--text-primary)] truncate">
-                                        @yield('title', 'Espace membre')
-                                    </h1>
-                                @endif
+                                <h1 id="pageTitle" class="text-base sm:text-lg lg:text-xl font-semibold text-[var(--text-primary)] truncate">
+                                    {{ $memberTopbarTitle }}
+                                </h1>
                             </div>
                         </div>
 
@@ -72,7 +101,7 @@
                             <div class="admin-quixotic-tabs flex items-center gap-1">
                                 @foreach($memberTopTabs as $tab)
                                     @php
-                                        $tabActive = request()->routeIs($tab['match']);
+                                        $tabActive = request()->routeIs(...$tab['match']);
                                         try {
                                             $tabHref = route($tab['route'], $tab['params']);
                                         } catch (\Throwable $e) {
