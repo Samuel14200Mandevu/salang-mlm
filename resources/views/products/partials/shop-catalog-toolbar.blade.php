@@ -7,7 +7,7 @@
     <div class="shop-catalog-banner">
         <div class="shop-catalog-banner__text">
             <p class="shop-catalog-banner__eyebrow">Boutique Salang</p>
-            <p class="shop-catalog-banner__title"><span id="shopCatalogTotal">{{ $products->total() }}</span> article(s)</p>
+            <p class="shop-catalog-banner__title"><span id="shopCatalogTotal">{{ $products->count() }}</span> article(s)</p>
             <p class="shop-catalog-banner__sub">Catalogue MLM · PV &amp; commandes</p>
         </div>
         <div class="shop-catalog-banner__tools">
@@ -66,9 +66,6 @@
 
         <div class="shop-catalog-meta">
             <span id="shopVisibleCount">{{ $totalOnPage }}</span> affiché(s)
-            @if($products->total() > $totalOnPage)
-                · {{ $products->total() }} au catalogue
-            @endif
             @if($activeCategory)
                 · <span class="shop-catalog-meta__active">{{ $activeCategory }}</span>
             @endif
