@@ -8,7 +8,8 @@
           method="POST"
           enctype="multipart/form-data"
           id="publicationComposerForm"
-          class="publication-social-composer">
+          class="publication-social-composer"
+          data-publication-mode="create">
         @csrf
 
         <header class="publication-social-topbar">

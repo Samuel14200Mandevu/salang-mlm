@@ -66,13 +66,13 @@
         </section>
     @endif
 
-    <form action="{{ route('publications.update', $publication) }}"
+    <form action="{{ route('publications.update.post', $publication) }}"
           method="POST"
           enctype="multipart/form-data"
           id="publicationComposerForm"
-          class="publication-social-composer">
+          class="publication-social-composer"
+          data-publication-mode="edit">
         @csrf
-        @method('PUT')
         @include('publications.partials.form', ['publication' => $publication])
     </form>
 

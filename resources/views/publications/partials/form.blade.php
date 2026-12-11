@@ -434,12 +434,15 @@
         lockUi(false);
     });
 
+    function isEditMode() {
+        return form && form.getAttribute('data-publication-mode') === 'edit';
+    }
+
     function buildBody() {
         const body = new FormData();
         const csrf = form.querySelector('input[name="_token"]');
-        const methodSpoof = form.querySelector('input[name="_method"]');
         if (csrf) body.append('_token', csrf.value);
-        if (methodSpoof) body.append('_method', methodSpoof.value);
+        // Pas de spoof PUT : l’édition passe par POST /publications/{id}/update.
         body.append('title', '');
         body.append('type', selectedType());
         body.append('description', descriptionInput ? descriptionInput.value : '');
@@ -475,7 +478,7 @@
         lockUi(true);
         openProgressSheet();
 
-        const action = form.getAttribute('action') || window.location.href;
+        const action = form.action || form.getAttribute('action') || window.location.href;
         const body = buildBody();
         const xhr = new XMLHttpRequest();
         xhr.open('POST', action, true);
@@ -505,7 +508,7 @@
                     card.classList.add('member-pay-result--success');
                 }
                 setIcon('check');
-                if (titleEl) titleEl.textContent = 'Publié';
+                if (titleEl) titleEl.textContent = isEditMode() ? 'Enregistré' : 'Publié';
                 if (subEl) subEl.textContent = payload.message || 'Redirection…';
                 window.setTimeout(function () {
                     window.location.href = payload.redirect;

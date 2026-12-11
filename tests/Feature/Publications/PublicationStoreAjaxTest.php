@@ -158,4 +158,47 @@ class PublicationStoreAjaxTest extends TestCase
         $response->assertRedirect(route('publications.create'));
         $response->assertSessionHasErrors('description');
     }
+
+    public function test_edit_post_updates_same_publication_not_create(): void
+    {
+        $user = $this->admin();
+
+        $publication = \App\Models\Publication::query()->create([
+            'user_id' => $user->id,
+            'type' => 'event',
+            'title' => 'Ancien titre',
+            'description' => 'Ancienne description',
+            'is_published' => true,
+        ]);
+
+        $before = \App\Models\Publication::query()->count();
+
+        $response = $this->actingAs($user)->post(
+            route('publications.update.post', $publication),
+            [
+                'title' => '',
+                'type' => 'promotion',
+                'description' => 'Description modifiée sans doublon',
+                'is_published' => '1',
+            ],
+            [
+                'HTTP_X-Requested-With' => 'XMLHttpRequest',
+                'HTTP_Accept' => 'application/json',
+            ]
+        );
+
+        $response->assertOk();
+        $response->assertJsonPath('ok', true);
+        $this->assertSame($before, \App\Models\Publication::query()->count());
+        $this->assertDatabaseHas('publications', [
+            'id' => $publication->id,
+            'type' => 'promotion',
+            'title' => 'Description modifiée sans doublon',
+            'description' => 'Description modifiée sans doublon',
+        ]);
+        $this->assertDatabaseMissing('publications', [
+            'title' => 'Ancien titre',
+            'description' => 'Ancienne description',
+        ]);
+    }
 }

@@ -296,6 +296,9 @@ Route::middleware(['auth', 'active'])->group(function () {
         ->name('questions.messages.store');
 
     Route::resource('publications', PublicationController::class);
+    // POST dédié pour l’édition en XHR/multipart (évite un _method PUT perdu → store).
+    Route::post('publications/{publication}/update', [PublicationController::class, 'update'])
+        ->name('publications.update.post');
     Route::delete('publications/media/{media}', [PublicationController::class, 'deleteMedia'])
         ->name('publications.media.destroy');
 
