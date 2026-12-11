@@ -1045,6 +1045,78 @@ html.salang-reduce-motion .member-app .services-featured__track {
   pointer-events: none;
 }
 
+/* Overlay progression publication (même chrome que le sheet historique portefeuille) */
+.publication-progress-sheet {
+  z-index: 220;
+}
+
+.publication-progress-sheet.is-open {
+  display: flex !important;
+}
+
+body.publication-progress-sheet-open {
+  overflow: hidden;
+}
+
+.publication-progress-sheet__meter {
+  margin: 1.1rem 0 0.35rem;
+  text-align: left;
+}
+
+.publication-progress-sheet__track {
+  height: 0.55rem;
+  border-radius: 999px;
+  overflow: hidden;
+  background: rgba(15, 23, 42, 0.08);
+}
+
+html.dark .publication-progress-sheet__track {
+  background: rgba(248, 250, 252, 0.14);
+}
+
+.publication-progress-sheet__bar {
+  height: 100%;
+  width: 1%;
+  border-radius: inherit;
+  background: linear-gradient(
+    90deg,
+    var(--color-primary-500, #1e5dad),
+    color-mix(in srgb, var(--color-primary-400, #3b82f6) 65%, #38bdf8)
+  );
+  transition: width 0.2s ease-out;
+  position: relative;
+  overflow: hidden;
+}
+
+.publication-progress-sheet__bar::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    90deg,
+    transparent,
+    rgba(255, 255, 255, 0.45),
+    transparent
+  );
+  transform: translateX(-100%);
+  animation: publication-progress-shimmer 1.1s ease-in-out infinite;
+}
+
+@keyframes publication-progress-shimmer {
+  to {
+    transform: translateX(100%);
+  }
+}
+
+.publication-progress-sheet__pct {
+  margin: 0.45rem 0 0;
+  font-size: 0.8125rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-primary, #0f172a);
+  text-align: center;
+}
+
 .member-app .publication-social-topbar__post {
   min-width: 5.5rem;
   justify-content: center;

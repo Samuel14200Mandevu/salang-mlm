@@ -106,7 +106,7 @@ class PublicationController extends Controller
         }
 
         if ($publication->is_published) {
-            $this->publicationNotifier->notifyAllMembers($publication);
+            $this->publicationNotifier->queueNotifyAllMembers($publication);
         }
 
         $redirectTo = route('publications.show', $publication);
@@ -160,7 +160,7 @@ class PublicationController extends Controller
         }
 
         if (! $wasPublished && $publication->is_published) {
-            $this->publicationNotifier->notifyAllMembers($publication);
+            $this->publicationNotifier->queueNotifyAllMembers($publication);
         }
 
         $redirectTo = route('publications.show', $publication);

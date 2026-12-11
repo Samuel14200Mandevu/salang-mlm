@@ -135,6 +135,49 @@
     </details>
 </div>
 
+{{-- Overlay progression (même logique visuelle que le détail historique portefeuille) --}}
+<div
+    id="publicationProgressSheet"
+    class="member-pay-result-overlay publication-progress-sheet"
+    hidden
+    role="dialog"
+    aria-modal="true"
+    aria-labelledby="publicationProgressTitle"
+    data-publication-progress-sheet
+>
+    <div class="member-pay-result member-pay-result--processing" data-pub-progress-card>
+        <div class="member-pay-result__icon" aria-hidden="true" data-pub-progress-icon>
+            <svg data-icon="clock" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/>
+            </svg>
+            <svg data-icon="check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" hidden>
+                <path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/>
+            </svg>
+            <svg data-icon="x" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" hidden>
+                <path stroke-linecap="round" d="M6 6l12 12M18 6L6 18"/>
+            </svg>
+        </div>
+
+        <h2 id="publicationProgressTitle" class="member-pay-result__title" data-pub-progress-title>
+            Publication en cours
+        </h2>
+        <p class="member-pay-result__sub" data-pub-progress-sub>Envoi de votre publication…</p>
+
+        <div class="publication-progress-sheet__meter" data-pub-progress-meter>
+            <div class="publication-progress-sheet__track" aria-hidden="true">
+                <div class="publication-progress-sheet__bar" data-pub-progress-bar></div>
+            </div>
+            <p class="publication-progress-sheet__pct">
+                <span data-pub-progress-pct>1</span>&nbsp;%
+            </p>
+        </div>
+
+        <button type="button" class="member-pay-result__btn" data-pub-progress-close hidden>
+            Fermer
+        </button>
+    </div>
+</div>
+
 @push('scripts')
 <script>
 (function () {
@@ -274,7 +317,21 @@
     }
 
     const form = document.getElementById('publicationComposerForm');
+    const sheet = document.querySelector('[data-publication-progress-sheet]');
+    const card = sheet ? sheet.querySelector('[data-pub-progress-card]') : null;
+    const titleEl = sheet ? sheet.querySelector('[data-pub-progress-title]') : null;
+    const subEl = sheet ? sheet.querySelector('[data-pub-progress-sub]') : null;
+    const barEl = sheet ? sheet.querySelector('[data-pub-progress-bar]') : null;
+    const pctEl = sheet ? sheet.querySelector('[data-pub-progress-pct]') : null;
+    const meterEl = sheet ? sheet.querySelector('[data-pub-progress-meter]') : null;
+    const closeBtn = sheet ? sheet.querySelector('[data-pub-progress-close]') : null;
+    const iconRoot = sheet ? sheet.querySelector('[data-pub-progress-icon]') : null;
     let submitting = false;
+    let fakeTimer = null;
+
+    if (sheet && sheet.parentElement !== document.body) {
+        document.body.appendChild(sheet);
+    }
 
     function submitButtons() {
         return Array.from(document.querySelectorAll(
@@ -301,31 +358,188 @@
         });
     }
 
-    form?.addEventListener('submit', function (e) {
-        if (submitting) {
-            e.preventDefault();
+    function setIcon(name) {
+        if (!iconRoot) return;
+        iconRoot.querySelectorAll('[data-icon]').forEach(function (svg) {
+            svg.hidden = svg.getAttribute('data-icon') !== name;
+        });
+    }
+
+    function setProgress(pct) {
+        pct = Math.max(1, Math.min(100, Math.round(pct)));
+        if (barEl) barEl.style.width = pct + '%';
+        if (pctEl) pctEl.textContent = String(pct);
+    }
+
+    function stopFakeProgress() {
+        if (fakeTimer) {
+            clearInterval(fakeTimer);
+            fakeTimer = null;
+        }
+    }
+
+    function startFakeProgress() {
+        stopFakeProgress();
+        let p = 1;
+        setProgress(1);
+        fakeTimer = setInterval(function () {
+            if (p >= 90) return;
+            p += Math.max(1, Math.round((90 - p) / 12));
+            setProgress(Math.min(90, p));
+        }, 240);
+    }
+
+    function openProgressSheet() {
+        if (!sheet || !card) return;
+        card.classList.remove('member-pay-result--failed', 'member-pay-result--success');
+        card.classList.add('member-pay-result--processing');
+        setIcon('clock');
+        if (titleEl) titleEl.textContent = 'Publication en cours';
+        if (subEl) subEl.textContent = 'Envoi de votre publication…';
+        if (meterEl) meterEl.hidden = false;
+        if (closeBtn) closeBtn.hidden = true;
+        setProgress(1);
+        sheet.hidden = false;
+        sheet.classList.add('is-open');
+        document.body.classList.add('overflow-hidden', 'publication-progress-sheet-open');
+        startFakeProgress();
+    }
+
+    function showProgressError(message) {
+        stopFakeProgress();
+        if (!sheet || !card) {
+            window.alert(message || 'Échec de la publication.');
             return;
         }
+        card.classList.remove('member-pay-result--processing', 'member-pay-result--success');
+        card.classList.add('member-pay-result--failed');
+        setIcon('x');
+        if (titleEl) titleEl.textContent = 'Publication impossible';
+        if (subEl) subEl.textContent = message || 'Une erreur est survenue. Réessayez.';
+        if (meterEl) meterEl.hidden = true;
+        if (closeBtn) closeBtn.hidden = false;
+    }
+
+    function closeProgressSheet() {
+        stopFakeProgress();
+        if (!sheet) return;
+        sheet.hidden = true;
+        sheet.classList.remove('is-open');
+        document.body.classList.remove('overflow-hidden', 'publication-progress-sheet-open');
+    }
+
+    closeBtn?.addEventListener('click', function () {
+        closeProgressSheet();
+        submitting = false;
+        lockUi(false);
+    });
+
+    function buildBody() {
+        const body = new FormData();
+        const csrf = form.querySelector('input[name="_token"]');
+        const methodSpoof = form.querySelector('input[name="_method"]');
+        if (csrf) body.append('_token', csrf.value);
+        if (methodSpoof) body.append('_method', methodSpoof.value);
+        body.append('title', '');
+        body.append('type', selectedType());
+        body.append('description', descriptionInput ? descriptionInput.value : '');
+        const startInput = form.querySelector('#start_date');
+        const endInput = form.querySelector('#end_date');
+        if (startInput && startInput.value) body.append('start_date', startInput.value);
+        if (endInput && endInput.value) body.append('end_date', endInput.value);
+        const publishToggle = form.querySelector('#is_published');
+        body.append('is_published', publishToggle && publishToggle.checked ? '1' : '0');
+        Array.from(dataTransfer.files).forEach(function (file) {
+            body.append('medias[]', file);
+        });
+        return body;
+    }
+
+    form?.addEventListener('submit', function (e) {
+        e.preventDefault();
+        if (submitting) return;
 
         syncInputFiles();
-        if (typeHidden) {
-            typeHidden.value = selectedType();
-        }
+        if (typeHidden) typeHidden.value = selectedType();
 
         const text = descriptionInput ? String(descriptionInput.value || '').trim() : '';
         const hasMedia = dataTransfer.files.length > 0;
         const hasExistingMedia = !!document.querySelector('.publication-social-existing .publication-form-existing-media__item');
         if (!text && !hasMedia && !hasExistingMedia) {
-            e.preventDefault();
             window.alert('Écrivez un texte ou ajoutez une photo, une vidéo ou un PDF.');
             if (descriptionInput) descriptionInput.focus();
             return;
         }
 
         submitting = true;
-        window.setTimeout(function () {
-            lockUi(true);
-        }, 0);
+        lockUi(true);
+        openProgressSheet();
+
+        const action = form.getAttribute('action') || window.location.href;
+        const body = buildBody();
+        const xhr = new XMLHttpRequest();
+        xhr.open('POST', action, true);
+        xhr.setRequestHeader('X-Requested-With', 'XMLHttpRequest');
+        xhr.setRequestHeader('Accept', 'application/json');
+
+        xhr.upload.onprogress = function (ev) {
+            if (!ev.lengthComputable || ev.total <= 0) return;
+            stopFakeProgress();
+            setProgress(Math.max(1, Math.min(99, Math.round((ev.loaded / ev.total) * 100))));
+            if (subEl) subEl.textContent = 'Envoi des fichiers…';
+        };
+
+        xhr.onload = function () {
+            stopFakeProgress();
+            let payload = null;
+            try {
+                payload = JSON.parse((xhr.responseText || '').trim() || '{}');
+            } catch (err) {
+                payload = null;
+            }
+
+            if (xhr.status >= 200 && xhr.status < 300 && payload && payload.redirect) {
+                setProgress(100);
+                if (card) {
+                    card.classList.remove('member-pay-result--processing', 'member-pay-result--failed');
+                    card.classList.add('member-pay-result--success');
+                }
+                setIcon('check');
+                if (titleEl) titleEl.textContent = 'Publié';
+                if (subEl) subEl.textContent = payload.message || 'Redirection…';
+                window.setTimeout(function () {
+                    window.location.href = payload.redirect;
+                }, 350);
+                return;
+            }
+
+            submitting = false;
+            lockUi(false);
+
+            if (payload && payload.errors) {
+                const messages = Object.values(payload.errors)
+                    .map(function (item) { return Array.isArray(item) ? item[0] : item; })
+                    .filter(Boolean);
+                showProgressError(messages[0] || payload.message || 'Données invalides.');
+                return;
+            }
+
+            if (payload && payload.message) {
+                showProgressError(payload.message);
+                return;
+            }
+
+            showProgressError('Échec de la publication (code ' + xhr.status + '). Réessayez.');
+        };
+
+        xhr.onerror = function () {
+            stopFakeProgress();
+            submitting = false;
+            lockUi(false);
+            showProgressError('Erreur réseau pendant la publication. Réessayez.');
+        };
+
+        xhr.send(body);
     });
 })();
 </script>
