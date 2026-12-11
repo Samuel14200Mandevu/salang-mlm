@@ -42,7 +42,7 @@
                     <path stroke-linecap="round" stroke-linejoin="round" d="M16 11V7a4 4 0 00-8 0v4M5 9h14l1 12H4L5 9z"/>
                 </svg>
             </span>
-            <span class="member-wallet-action-card__title">Boutique</span>
+            <span class="member-wallet-action-card__title">Pharmacie</span>
             <span class="member-wallet-action-card__subtitle">Nos produits</span>
         </div>
     </a>

@@ -6,9 +6,9 @@
 <div class="shop-catalog-head member-shop-animate member-shop-animate--1">
     <div class="shop-catalog-banner">
         <div class="shop-catalog-banner__text">
-            <p class="shop-catalog-banner__eyebrow">Boutique Salang</p>
+            <p class="shop-catalog-banner__eyebrow">Pharmacie Salang</p>
             <p class="shop-catalog-banner__title"><span id="shopCatalogTotal">{{ $products->count() }}</span> article(s)</p>
-            <p class="shop-catalog-banner__sub">Catalogue MLM · PV &amp; commandes</p>
+            <p class="shop-catalog-banner__sub">Médicaments · PV &amp; commandes</p>
         </div>
         <div class="shop-catalog-banner__tools">
             <button type="button"

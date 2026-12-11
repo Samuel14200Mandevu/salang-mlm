@@ -32,7 +32,7 @@
             </svg>
             <p class="font-semibold text-[var(--text-primary)]">Aucune commande</p>
             <p class="text-sm text-[var(--text-secondary)] mt-1">Commencez à magasiner pour passer votre première commande</p>
-            <a href="{{ route('products.index') }}" class="btn btn-primary btn-sm mt-3 inline-flex w-auto">Voir la boutique</a>
+            <a href="{{ route('products.index') }}" class="btn btn-primary btn-sm mt-3 inline-flex w-auto">Voir la pharmacie</a>
         </li>
     @endforelse
 </ul>

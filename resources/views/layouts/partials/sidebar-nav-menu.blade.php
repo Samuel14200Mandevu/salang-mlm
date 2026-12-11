@@ -38,18 +38,18 @@
         </a>
     </li>
     <li>
-        <div class="sidebar-section transition-opacity duration-200" :class="!sidebarOpen ? 'hidden' : ''">Boutique</div>
+        <div class="sidebar-section transition-opacity duration-200" :class="!sidebarOpen ? 'hidden' : ''">Pharmacie</div>
     </li>
     <li>
         <a href="{{ route('products.index') }}"
            class="sidebar-link {{ request()->routeIs('products.*') ? 'active' : '' }}"
-           data-title="Boutique">
+           data-title="Pharmacie">
             <x-ui.sidebar-link-icon tone="sky">
                 <svg fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2">
                     <path stroke-linecap="round" stroke-linejoin="round" d="M16 11V7a4 4 0 00-8 0v4M5 9h14l1 12H4L5 9z"/>
                 </svg>
             </x-ui.sidebar-link-icon>
-            <span class="label transition-opacity duration-200" :class="!sidebarOpen ? 'hidden' : ''">Boutique</span>
+            <span class="label transition-opacity duration-200" :class="!sidebarOpen ? 'hidden' : ''">Pharmacie</span>
         </a>
     </li>
     <li>

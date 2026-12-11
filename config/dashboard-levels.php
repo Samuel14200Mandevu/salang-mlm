@@ -11,7 +11,7 @@ return [
         'gradient' => '#64748b', // insigne / neutre
         'badge_color' => 'slate',
         'welcome_title' => 'Bienvenue chez Salang',
-        'welcome_message' => 'Activez votre compte, découvrez la boutique et votre parcours membre.',
+        'welcome_message' => 'Activez votre compte, découvrez la pharmacie et votre parcours membre.',
         'show_chart' => false,
         'show_leaders' => false,
         'show_max_banner' => false,

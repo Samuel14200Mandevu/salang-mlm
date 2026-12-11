@@ -37,7 +37,7 @@
         </div>
         <div class="card profile-about-pillar p-3 sm:p-4">
             <p class="text-xs sm:text-sm font-bold text-[var(--text-primary)]">Outils membre</p>
-            <p class="text-[11px] sm:text-xs text-[var(--text-secondary)] mt-1 leading-snug">Boutique, PV, commissions, portefeuille</p>
+            <p class="text-[11px] sm:text-xs text-[var(--text-secondary)] mt-1 leading-snug">Pharmacie, PV, commissions, portefeuille</p>
         </div>
         <div class="card profile-about-pillar p-3 sm:p-4">
             <p class="text-xs sm:text-sm font-bold text-[var(--text-primary)]">Transparence</p>
@@ -56,7 +56,7 @@
         <h2 class="profile-about-block__title">Dans l’application</h2>
         <ul class="profile-about-list text-sm text-[var(--text-secondary)] mt-2 space-y-1.5">
             <li>Accueil et suivi de votre activité (PV, rang, réseau)</li>
-            <li>Boutique et packages pour développer votre volume</li>
+            <li>Pharmacie et packages pour développer votre volume</li>
             <li>Commissions détaillées par type</li>
             <li>Portefeuille, retraits et vérification KYC</li>
         </ul>

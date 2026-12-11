@@ -21,7 +21,7 @@
                         'params' => [],
                     ],
                     [
-                        'label' => 'Boutique',
+                        'label' => 'Pharmacie',
                         'route' => 'products.index',
                         'match' => ['products.*', 'cart.*', 'orders.*', 'subscriptions.*'],
                         'params' => [],

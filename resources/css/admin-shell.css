@@ -25,7 +25,7 @@
   border: 2px solid var(--bg-navbar);
 }
 
-/* Recherche — même rendu que boutique (member-shop-search) */
+/* Recherche — même rendu que pharmacie (member-shop-search) */
 .admin-app .admin-search-panel {
   display: none;
   width: 100%;
@@ -688,7 +688,7 @@ html.dark .admin-app .badge-admin {
     .cashier-app #sidebar li:has(> .sidebar-link[data-title="Membres"]),
     .cashier-app #sidebar li:has(> .sidebar-link[data-title="Rapports journaliers"]),
     .member-app #sidebar li:has(> .sidebar-link[data-title="Services"]),
-    .member-app #sidebar li:has(> .sidebar-link[data-title="Boutique"]),
+    .member-app #sidebar li:has(> .sidebar-link[data-title="Pharmacie"]),
     .member-app #sidebar li:has(> .sidebar-link[data-title="Réseau"]),
     .member-app #sidebar li:has(> .sidebar-link[data-title="Portefeuille"]),
     .member-app #sidebar .sidebar-user,

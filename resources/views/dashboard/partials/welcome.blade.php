@@ -1,7 +1,7 @@
 @php
     $ctaKeys = $dashboardLevel['welcome_ctas'] ?? array_slice($dashboardLevel['quick_actions'] ?? [], 0, 2);
     $ctaDefinitions = [
-        'products' => ['route' => 'products.index', 'label' => 'Boutique', 'primary' => true],
+        'products' => ['route' => 'products.index', 'label' => 'Pharmacie', 'primary' => true],
         'packages' => ['route' => 'subscriptions.index', 'label' => 'Mon package', 'primary' => true],
         'team' => ['route' => 'network.index', 'label' => 'Mon équipe', 'primary' => false],
         'network' => ['route' => 'network.index', 'label' => 'Mon réseau', 'primary' => false],

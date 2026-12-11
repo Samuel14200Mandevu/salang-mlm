@@ -31,7 +31,7 @@
             Vos PV apparaîtront ici après vos premières ventes ou bonus réseau.
         </p>
         <div class="member-fintech-performance__empty-actions">
-            <a href="{{ route('products.index') }}" class="member-fintech-performance__empty-link">Boutique</a>
+            <a href="{{ route('products.index') }}" class="member-fintech-performance__empty-link">Pharmacie</a>
             <a href="{{ route('my-pv.index') }}" class="member-fintech-performance__empty-link">Mes PV</a>
         </div>
     @endif

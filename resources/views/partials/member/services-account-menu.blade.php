@@ -45,8 +45,8 @@
         ])
     </nav>
 
-    <p class="profile-account-section-title">Commandes & boutique</p>
-    <nav class="profile-account-menu" aria-label="Commandes et boutique">
+    <p class="profile-account-section-title">Commandes & pharmacie</p>
+    <nav class="profile-account-menu" aria-label="Commandes et pharmacie">
         @include('profile.partials.account-menu-row', [
             'href' => route('orders.index'),
             'label' => 'Mes commandes',

@@ -1,13 +1,13 @@
 @extends('layouts.app')
 
-@section('title', 'Produits')
+@section('title', 'Pharmacie')
 
 @section('content')
 <div class="member-shop member-shop--catalog space-y-3 sm:space-y-4">
     <div class="member-page-intro member-shop-intro-desktop hidden md:block animate-fadeInUp">
-        <h1 class="text-xl sm:text-2xl md:text-3xl font-bold text-[var(--text-primary)]">Boutique</h1>
+        <h1 class="text-xl sm:text-2xl md:text-3xl font-bold text-[var(--text-primary)]">Pharmacie</h1>
         <p class="text-sm sm:text-base text-[var(--text-secondary)] mt-0.5 sm:mt-1">
-            Produits Salang · PV et commandes en ligne
+            Médicaments Salang · PV et commandes en ligne
         </p>
     </div>
 

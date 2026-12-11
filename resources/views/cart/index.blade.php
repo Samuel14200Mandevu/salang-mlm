@@ -59,9 +59,9 @@
                 </svg>
             </div>
             <h3 class="cart-empty-card__title">Votre panier est vide</h3>
-            <p class="cart-empty-card__sub">Parcourez la boutique et ajoutez des produits avec le bouton +.</p>
+            <p class="cart-empty-card__sub">Parcourez la pharmacie et ajoutez des produits avec le bouton +.</p>
             <div class="cart-empty-card__actions">
-                <a href="{{ route('products.index') }}" class="btn btn-primary">Retour à la boutique</a>
+                <a href="{{ route('products.index') }}" class="btn btn-primary">Retour à la pharmacie</a>
             </div>
         </div>
     @else

@@ -23,7 +23,7 @@
 <div class="member-shop member-shop--detail shop-pdp">
 
     <nav class="shop-pdp__crumb member-shop-animate member-shop-animate--1" aria-label="Fil d'Ariane">
-        <a href="{{ route('products.index') }}">Boutique</a>
+        <a href="{{ route('products.index') }}">Pharmacie</a>
         @if($product->category)
             <span class="shop-pdp__crumb-sep" aria-hidden="true">›</span>
             <span>{{ $product->category }}</span>
@@ -204,7 +204,7 @@
         <section class="shop-pdp__related member-shop-animate member-shop-animate--3">
             <div class="shop-pdp__related-head">
                 <h2>Produits similaires</h2>
-                <a href="{{ route('products.index') }}">Voir toute la boutique</a>
+                <a href="{{ route('products.index') }}">Voir toute la pharmacie</a>
             </div>
             <div class="shop-pdp__related-track">
                 @foreach($relatedProducts as $related)
