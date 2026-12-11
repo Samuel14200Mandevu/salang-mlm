@@ -47,14 +47,14 @@ class NotificationController extends Controller
             $query->where('data', 'like', $like);
         }
 
-        $notifications = $query->paginate(20)->withQueryString();
+        $notifications = $query->get();
 
         if ($category !== 'all') {
-            $notifications->setCollection(
-                $notifications->getCollection()->filter(function ($notification) use ($category) {
+            $notifications = $notifications
+                ->filter(function ($notification) use ($category) {
                     return NotificationPresenter::make($notification)->category() === $category;
-                })->values()
-            );
+                })
+                ->values();
         }
 
         $unreadCount = $user->unreadNotifications()->count();
@@ -143,15 +143,8 @@ class NotificationController extends Controller
             return redirect()->route('publications.show', $publication);
         }
 
-        $url = $presenter->actionUrl();
-
-        if ($url) {
-            return redirect()->to($url);
-        }
-
-        return redirect()
-            ->route('notifications.show', $id)
-            ->with('notification_link_missing', $presenter->isPublicationAnnouncement());
+        // Hors annonces : pas de redirection depuis open
+        return redirect()->route('notifications.show', $id);
     }
 
     public function markAsRead(Request $request, $id)

@@ -117,15 +117,15 @@ class NotificationPresenter
     }
 
     /**
-     * URL sûre pour ouvrir le lien (vérifie existence publication côté serveur).
+     * Lien d’ouverture réservé aux annonces (publication Services).
      */
     public function openUrl(): ?string
     {
-        if ($this->publicationId() !== null || $this->actionUrl() !== null) {
-            return route('notifications.open', $this->notification->id);
+        if (! $this->isPublicationAnnouncement()) {
+            return null;
         }
 
-        return null;
+        return route('notifications.open', $this->notification->id);
     }
 
     public function actionLabel(): string

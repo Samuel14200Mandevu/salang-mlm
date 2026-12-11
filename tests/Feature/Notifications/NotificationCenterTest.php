@@ -37,7 +37,22 @@ class NotificationCenterTest extends TestCase
         $this->actingAs($user)
             ->get(route('notifications.index'))
             ->assertOk()
-            ->assertSee('Centre de notifications');
+            ->assertSee('Notifications');
+    }
+
+    public function test_member_index_has_no_pagination_and_lists_all(): void
+    {
+        $user = User::factory()->create(['is_active' => true]);
+
+        for ($i = 0; $i < 3; $i++) {
+            $this->seedContactNotification($user);
+        }
+
+        $response = $this->actingAs($user)->get(route('notifications.index'));
+
+        $response->assertOk();
+        $this->assertStringNotContainsString('salang-pagination', $response->getContent());
+        $this->assertSame(3, substr_count($response->getContent(), 'Nouveau message contact'));
     }
 
     public function test_user_can_view_notification_details_and_mark_read(): void

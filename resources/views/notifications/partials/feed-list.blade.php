@@ -1,5 +1,6 @@
 @php
     use App\Support\NotificationPresenter;
+    use Illuminate\Contracts\Pagination\Paginator;
     use Illuminate\Support\Carbon;
 
     $showRouteName = $showRouteName ?? 'notifications.show';
@@ -8,8 +9,13 @@
     $emptyFilteredHint = $emptyFilteredHint ?? 'Aucun résultat pour ces filtres.';
     $isFiltered = (bool) ($isFiltered ?? false);
     $selectable = (bool) ($selectable ?? false);
+    $onlyAnnouncementLinks = (bool) ($onlyAnnouncementLinks ?? false);
 
-    $grouped = collect($notifications->items())->groupBy(function ($notification) {
+    $items = $notifications instanceof Paginator
+        ? collect($notifications->items())
+        : collect($notifications);
+
+    $grouped = $items->groupBy(function ($notification) {
         return $notification->created_at->timezone(config('app.timezone'))->toDateString();
     });
 @endphp
@@ -27,9 +33,17 @@
         </div>
 
         @foreach($dayNotifications as $notification)
-            @php $p = NotificationPresenter::make($notification); @endphp
-            <a href="{{ route($showRouteName, $notification->id) }}"
-               class="notifications-feed__card notifications-feed__card--{{ $p->tone() }} {{ $p->isUnread() ? 'is-unread' : '' }}"
+            @php
+                $p = NotificationPresenter::make($notification);
+                $isAnnouncement = $p->isPublicationAnnouncement();
+                $href = (! $onlyAnnouncementLinks || $isAnnouncement)
+                    ? route($showRouteName, $notification->id)
+                    : null;
+                $tag = $href ? 'a' : 'div';
+            @endphp
+            <{{ $tag }}
+               @if($href) href="{{ $href }}" @endif
+               class="notifications-feed__card notifications-feed__card--{{ $p->tone() }} {{ $p->isUnread() ? 'is-unread' : '' }} {{ $href ? '' : 'is-static' }}"
                data-notif-id="{{ $notification->id }}"
                @if($selectable) data-notif-selectable="1" @endif>
                 @if($selectable)
@@ -58,7 +72,7 @@
                         </time>
                     </div>
                 </div>
-            </a>
+            </{{ $tag }}>
         @endforeach
     @empty
         <div class="notifications-feed__empty card p-8 text-center">

@@ -30,7 +30,7 @@
         <div class="member-page-intro">
             <h1 class="text-xl sm:text-2xl md:text-3xl font-bold text-[var(--text-primary)]">Centre de notifications</h1>
             <p class="text-sm sm:text-base text-[var(--text-secondary)] mt-0.5 sm:mt-1">
-                {{ $unreadCount ?? 0 }} non lue(s) · {{ $totalCount ?? $notifications->total() }} au total
+                {{ $unreadCount ?? 0 }} non lue(s) · {{ $totalCount ?? $notifications->count() }} au total
                 @if(filled($q ?? null))
                     <span class="text-xs text-[var(--text-tertiary)]">· « {{ $q }} »</span>
                 @endif
@@ -153,14 +153,9 @@
             'showRouteName' => 'notifications.show',
             'isFiltered' => filled($q ?? null) || $filtersActive,
             'selectable' => true,
+            'onlyAnnouncementLinks' => true,
         ])
     </div>
-
-    @if($notifications->hasPages())
-        <div class="mt-2 notifications-pagination-wrap">
-            <x-salang-pagination :paginator="$notifications" />
-        </div>
-    @endif
 
     {{-- Barre de sélection (longue pression / bouton Sélectionner) --}}
     <div class="notifications-select-bar" id="notificationsSelectBar" hidden aria-live="polite">
