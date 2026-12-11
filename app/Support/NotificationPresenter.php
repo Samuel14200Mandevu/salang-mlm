@@ -3,6 +3,7 @@
 namespace App\Support;
 
 use App\Helpers\NotificationHelper;
+use Carbon\Carbon;
 use Illuminate\Notifications\DatabaseNotification;
 use Illuminate\Support\Str;
 
@@ -95,6 +96,29 @@ class NotificationPresenter
         return $url;
     }
 
+    public function actionLabel(): string
+    {
+        $type = Str::lower($this->type());
+
+        if (Str::contains($type, 'publication')) {
+            return 'Voir la publication';
+        }
+        if (Str::contains($type, ['withdrawal', 'retrait'])) {
+            return 'Voir le retrait';
+        }
+        if (Str::contains($type, ['deposit', 'depot', 'wallet'])) {
+            return 'Voir le portefeuille';
+        }
+        if (Str::contains($type, ['order', 'package', 'purchase'])) {
+            return 'Voir la commande';
+        }
+        if (Str::contains($type, ['commission'])) {
+            return 'Voir les commissions';
+        }
+
+        return 'Ouvrir';
+    }
+
     public function isUnread(): bool
     {
         return $this->notification->read_at === null;
@@ -129,7 +153,10 @@ class NotificationPresenter
         $data = $this->data();
         $hidden = [
             'type', 'category', 'title', 'message', 'url', 'action_url',
-            'ui_type', 'tone', 'action', 'icon',
+            'ui_type', 'ui', 'tone', 'action', 'icon',
+            // Métadonnées internes / techniques (jamais affichées au membre)
+            'publication_id', 'expires_at', 'notifiable_type', 'notifiable_id',
+            'uuid', 'id', 'mail', 'channels',
         ];
 
         $labels = [
@@ -160,6 +187,10 @@ class NotificationPresenter
             if (in_array($key, $hidden, true)) {
                 continue;
             }
+            // Clés techniques (*_id sauf contact_message_id déjà labellé)
+            if (Str::endsWith($key, '_id') && $key !== 'contact_message_id' && $key !== 'transaction_id' && $key !== 'member_id') {
+                continue;
+            }
             if (is_array($value) || is_object($value) || $value === null || $value === '') {
                 continue;
             }
@@ -170,6 +201,15 @@ class NotificationPresenter
 
             if (in_array($key, ['amount', 'price'], true) && is_numeric($value)) {
                 $display = NotificationHelper::formatAmount((float) $value);
+            } elseif (is_string($value) && $this->looksLikeIsoDate($value)) {
+                try {
+                    $display = Carbon::parse($value)
+                        ->timezone(config('app.timezone'))
+                        ->locale(app()->getLocale())
+                        ->isoFormat('D MMM YYYY · HH:mm');
+                } catch (\Throwable) {
+                    // garder la valeur brute si parse échoue
+                }
             }
 
             $rows[] = [
@@ -179,5 +219,13 @@ class NotificationPresenter
         }
 
         return $rows;
+    }
+
+    protected function looksLikeIsoDate(string $value): bool
+    {
+        return (bool) preg_match(
+            '/^\d{4}-\d{2}-\d{2}([T ]\d{2}:\d{2}(:\d{2})?([+-]\d{2}:?\d{2}|Z)?)?$/',
+            $value
+        );
     }
 }
