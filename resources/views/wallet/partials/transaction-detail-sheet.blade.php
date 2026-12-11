@@ -36,14 +36,14 @@
         <p class="member-pay-result__sub" data-wallet-tx-subtitle></p>
 
         <div class="member-pay-result__details">
-            <h3 class="member-pay-result__details-title">Détails de la transaction</h3>
+            <h3 class="member-pay-result__details-title" data-wallet-tx-details-title>Détails de la transaction</h3>
             <dl class="member-pay-result__rows">
                 <div class="member-pay-result__row">
-                    <dt>Montant</dt>
+                    <dt data-wallet-tx-amount-label>Montant</dt>
                     <dd data-wallet-tx-amount>—</dd>
                 </div>
                 <div class="member-pay-result__row">
-                    <dt>Type</dt>
+                    <dt data-wallet-tx-type-label>Type</dt>
                     <dd data-wallet-tx-type>—</dd>
                 </div>
                 <div class="member-pay-result__row">
@@ -55,7 +55,7 @@
                     <dd data-wallet-tx-reference>—</dd>
                 </div>
                 <div class="member-pay-result__row">
-                    <dt>Statut</dt>
+                    <dt data-wallet-tx-status-label>Statut</dt>
                     <dd data-wallet-tx-status>—</dd>
                 </div>
             </dl>

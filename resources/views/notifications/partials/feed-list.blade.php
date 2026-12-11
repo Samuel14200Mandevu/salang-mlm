@@ -11,6 +11,7 @@
     $selectable = (bool) ($selectable ?? false);
     $onlyAnnouncementLinks = (bool) ($onlyAnnouncementLinks ?? false);
     $financeSheetInline = (bool) ($financeSheetInline ?? false);
+    $accountSheetInline = (bool) ($accountSheetInline ?? $financeSheetInline);
 
     $items = $notifications instanceof Paginator
         ? collect($notifications->items())
@@ -37,9 +38,14 @@
             @php
                 $p = NotificationPresenter::make($notification);
                 $isAnnouncement = $p->isPublicationAnnouncement();
-                $financePayload = ($financeSheetInline && $p->isFinance()) ? $p->financeSheetPayload() : null;
+                $sheetPayload = null;
+                if ($financeSheetInline && $p->isFinance()) {
+                    $sheetPayload = $p->financeSheetPayload();
+                } elseif ($accountSheetInline && $p->isAccount()) {
+                    $sheetPayload = $p->accountSheetPayload();
+                }
 
-                if ($financePayload) {
+                if ($sheetPayload) {
                     $tag = 'button';
                     $href = null;
                 } elseif ($onlyAnnouncementLinks) {
@@ -53,11 +59,11 @@
             <{{ $tag }}
                @if($tag === 'a' && $href) href="{{ $href }}" @endif
                @if($tag === 'button') type="button" @endif
-               @if($financePayload)
-                   data-wallet-tx-open="{{ base64_encode(json_encode($financePayload, JSON_UNESCAPED_UNICODE)) }}"
+               @if($sheetPayload)
+                   data-wallet-tx-open="{{ base64_encode(json_encode($sheetPayload, JSON_UNESCAPED_UNICODE)) }}"
                    data-notif-mark-read="{{ route('notifications.mark-read', $notification->id) }}"
                @endif
-               class="notifications-feed__card notifications-feed__card--{{ $p->tone() }} {{ $p->isUnread() ? 'is-unread' : '' }} {{ ($href || $financePayload) ? '' : 'is-static' }}"
+               class="notifications-feed__card notifications-feed__card--{{ $p->tone() }} {{ $p->isUnread() ? 'is-unread' : '' }} {{ ($href || $sheetPayload) ? '' : 'is-static' }}"
                data-notif-id="{{ $notification->id }}"
                @if($selectable) data-notif-selectable="1" @endif>
                 @if($selectable)

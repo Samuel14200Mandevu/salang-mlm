@@ -62,6 +62,11 @@ class NotificationPresenter
             return $category;
         }
 
+        // Feedback cloche stocké en category=action → Compte
+        if ($category === 'action') {
+            return 'account';
+        }
+
         if (Str::contains($type, ['staff_announcement', 'announcement'])) {
             return 'announcement';
         }
@@ -135,6 +140,29 @@ class NotificationPresenter
         return $this->category() === 'finance';
     }
 
+    public function isAccount(): bool
+    {
+        return $this->category() === 'account';
+    }
+
+    /**
+     * Payload feuille inline (finances ou compte) — même UI que l’historique.
+     *
+     * @return array<string, mixed>|null
+     */
+    public function inlineSheetPayload(): ?array
+    {
+        if ($this->isFinance()) {
+            return $this->financeSheetPayload();
+        }
+
+        if ($this->isAccount()) {
+            return $this->accountSheetPayload();
+        }
+
+        return null;
+    }
+
     /**
      * Payload pour la feuille détail (même format que l’historique portefeuille).
      *
@@ -148,7 +176,11 @@ class NotificationPresenter
      *     type: string,
      *     date: string,
      *     reference: string,
-     *     status: string
+     *     status: string,
+     *     detailsTitle?: string,
+     *     amountLabel?: string,
+     *     typeLabel?: string,
+     *     statusLabel?: string
      * }|null
      */
     public function financeSheetPayload(): ?array
@@ -263,6 +295,92 @@ class NotificationPresenter
                 ->translatedFormat('d M Y, H:i') ?? '—',
             'reference' => is_scalar($reference) ? (string) $reference : '—',
             'status' => $status,
+            'detailsTitle' => 'Détails de la transaction',
+        ];
+    }
+
+    /**
+     * @return array{
+     *     id: int|string,
+     *     variant: string,
+     *     title: string,
+     *     subtitle: string,
+     *     icon: string,
+     *     amount: string,
+     *     type: string,
+     *     date: string,
+     *     reference: string,
+     *     status: string,
+     *     detailsTitle: string,
+     *     amountLabel: string,
+     *     typeLabel: string,
+     *     statusLabel: string
+     * }|null
+     */
+    public function accountSheetPayload(): ?array
+    {
+        if (! $this->isAccount()) {
+            return null;
+        }
+
+        $data = $this->data();
+        $type = Str::lower($this->type());
+        $tone = $this->tone();
+
+        $variant = match (true) {
+            $tone === 'danger', Str::contains($type, ['reject', 'fail', 'error']) => 'failed',
+            $tone === 'warning', Str::contains($type, ['pending', 'request']) => 'pending',
+            $tone === 'success', Str::contains($type, ['verif', 'welcome', 'approved']) => 'success',
+            default => 'approved',
+        };
+
+        $icon = match ($variant) {
+            'failed', 'cancelled' => 'x',
+            'pending', 'processing' => 'clock',
+            default => 'check',
+        };
+
+        $typeLabel = match (true) {
+            Str::contains($type, 'kyc') => 'KYC',
+            Str::contains($type, 'activation') => 'Activation',
+            Str::contains($type, 'welcome') => 'Bienvenue',
+            Str::contains($type, 'password') => 'Sécurité',
+            Str::contains($type, 'action_feedback') => 'Action',
+            default => 'Compte',
+        };
+
+        $status = match (true) {
+            Str::contains($type, 'kyc_verified') => 'Vérifié',
+            Str::contains($type, 'kyc_rejected') => 'Rejeté',
+            Str::contains($type, 'pending') || Str::contains($type, 'request') => 'En attente',
+            $variant === 'failed' => 'Erreur',
+            $variant === 'success' => 'Confirmé',
+            $variant === 'pending' => 'En attente',
+            default => 'Information',
+        };
+
+        $reference = (string) ($data['code']
+            ?? $data['activation_code']
+            ?? $data['member_id']
+            ?? '—');
+
+        return [
+            'id' => $this->notification->id,
+            'variant' => $variant,
+            'title' => $this->title(),
+            'subtitle' => $this->message(),
+            'icon' => $icon,
+            'amount' => '—',
+            'type' => $typeLabel,
+            'date' => $this->notification->created_at
+                ?->locale(app()->getLocale())
+                ->translatedFormat('d M Y, H:i') ?? '—',
+            'reference' => $reference !== '' ? $reference : '—',
+            'status' => $status,
+            'detailsTitle' => 'Détails',
+            'amountLabel' => 'Info',
+            'typeLabel' => 'Catégorie',
+            'statusLabel' => 'Statut',
         ];
     }
 

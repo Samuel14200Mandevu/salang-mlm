@@ -155,6 +155,7 @@
             'selectable' => true,
             'onlyAnnouncementLinks' => true,
             'financeSheetInline' => true,
+            'accountSheetInline' => true,
         ])
     </div>
 

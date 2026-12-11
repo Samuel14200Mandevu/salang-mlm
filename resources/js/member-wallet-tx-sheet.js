@@ -53,6 +53,10 @@ function initWalletTxSheet() {
     const card = sheet.querySelector('[data-wallet-tx-card]');
     const titleEl = sheet.querySelector('[data-wallet-tx-title]');
     const subtitleEl = sheet.querySelector('[data-wallet-tx-subtitle]');
+    const detailsTitleEl = sheet.querySelector('[data-wallet-tx-details-title]');
+    const amountLabelEl = sheet.querySelector('[data-wallet-tx-amount-label]');
+    const typeLabelEl = sheet.querySelector('[data-wallet-tx-type-label]');
+    const statusLabelEl = sheet.querySelector('[data-wallet-tx-status-label]');
     const amountEl = sheet.querySelector('[data-wallet-tx-amount]');
     const typeEl = sheet.querySelector('[data-wallet-tx-type]');
     const dateEl = sheet.querySelector('[data-wallet-tx-date]');
@@ -90,6 +94,12 @@ function initWalletTxSheet() {
 
         if (titleEl) titleEl.textContent = payload.title || 'Détail';
         if (subtitleEl) subtitleEl.textContent = payload.subtitle || '';
+        if (detailsTitleEl) {
+            detailsTitleEl.textContent = payload.detailsTitle || 'Détails de la transaction';
+        }
+        if (amountLabelEl) amountLabelEl.textContent = payload.amountLabel || 'Montant';
+        if (typeLabelEl) typeLabelEl.textContent = payload.typeLabel || 'Type';
+        if (statusLabelEl) statusLabelEl.textContent = payload.statusLabel || 'Statut';
         if (amountEl) amountEl.textContent = payload.amount || '—';
         if (typeEl) typeEl.textContent = payload.type || '—';
         if (dateEl) dateEl.textContent = payload.date || '—';
