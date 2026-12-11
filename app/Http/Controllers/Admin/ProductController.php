@@ -7,6 +7,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Product;
 use App\Models\StockMovement;
 use App\Services\ProductBarcodeService;
+use App\Services\ProductImageStorage;
 use App\Services\ProductStockService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -18,6 +19,7 @@ class ProductController extends Controller
     public function __construct(
         protected ProductStockService $stockService,
         protected ProductBarcodeService $barcodeService,
+        protected ProductImageStorage $imageStorage,
     ) {
     }
 
@@ -36,7 +38,7 @@ class ProductController extends Controller
             return redirect()
                 ->back()
                 ->withInput()
-                ->with('error', 'Aucune donnée reçue. Si vous avez changé l’image, utilisez un fichier JPG/PNG/WEBP de moins de 2 Mo, puis réessayez.');
+                ->with('error', 'Aucune donnée reçue. Si vous avez changé la photo, utilisez un JPG/PNG/WEBP de moins de 5 Mo (sur iPhone, la photo est convertie automatiquement), puis réessayez.');
         }
 
         $price = $request->input('price');
@@ -91,7 +93,7 @@ class ProductController extends Controller
             'unit' => 'nullable|string|max:255',
             'packaging' => 'nullable|string|max:255',
             'dosage' => 'nullable|string|max:255',
-            'image' => 'nullable|image|mimes:jpeg,png,jpg,gif,webp|max:2048',
+            'image' => 'nullable|file|max:5120|mimes:jpeg,png,jpg,gif,webp,heic,heif',
             'is_active' => 'nullable|boolean',
             'is_featured' => 'nullable|boolean',
         ];
@@ -210,12 +212,11 @@ class ProductController extends Controller
         $data['expires_at'] = $request->filled('expires_at') ? $request->expires_at : null;
         $data['member_price'] = $request->filled('member_price') ? $request->input('member_price') : null;
         
-        // Gestion de l'image
         if ($request->hasFile('image')) {
-            $file = $request->file('image');
-            $filename = time() . '_' . Str::slug($request->name) . '.' . $file->getClientOriginalExtension();
-            $file->storeAs('public/products', $filename);
-            $data['image'] = $filename;
+            $data['image'] = $this->imageStorage->store(
+                $request->file('image'),
+                (string) $request->input('name', 'product')
+            );
         }
 
         $data['is_active'] = $request->has('is_active');
@@ -275,23 +276,15 @@ class ProductController extends Controller
         $data['expires_at'] = $request->filled('expires_at') ? $request->expires_at : null;
         $data['member_price'] = $request->filled('member_price') ? $request->input('member_price') : null;
 
-        // Gestion de l'image
         if ($request->hasFile('image')) {
-            // Supprimer l'ancienne image
-            if ($product->image && Storage::disk('public')->exists('products/' . $product->image)) {
-                Storage::disk('public')->delete('products/' . $product->image);
-            }
-            $file = $request->file('image');
-            $filename = time() . '_' . Str::slug($request->name) . '.' . $file->getClientOriginalExtension();
-            $file->storeAs('public/products', $filename);
-            $data['image'] = $filename;
+            $data['image'] = $this->imageStorage->replace($product, $request->file('image'));
         }
 
         $data['is_active'] = $request->has('is_active');
         $data['is_featured'] = $request->has('is_featured');
 
-        $oldStock = (int) $product->stock;
-        $newStock = (int) $request->input('stock', $oldStock);
+        $oldStock = (float) $product->stock;
+        $newStock = (float) $request->input('stock', $oldStock);
         unset($data['stock']);
 
         $product->update($data);
@@ -583,10 +576,7 @@ class ProductController extends Controller
     {
         $product = Product::findOrFail($id);
 
-        // Supprimer l'image
-        if ($product->image && Storage::disk('public')->exists('products/' . $product->image)) {
-            Storage::disk('public')->delete('products/' . $product->image);
-        }
+        $this->imageStorage->delete($product->image);
 
         $this->barcodeService->deleteFiles($product);
 

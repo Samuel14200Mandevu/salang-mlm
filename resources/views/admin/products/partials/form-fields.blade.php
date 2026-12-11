@@ -21,9 +21,7 @@
             $stockInput = '0';
         }
     }
-    $currentImage = $isEdit && $product->image && file_exists(storage_path('app/public/products/'.$product->image))
-        ? asset('storage/products/'.$product->image)
-        : null;
+    $currentImage = $isEdit && $product->hasDisplayImage() ? $product->image_url : null;
 @endphp
 
 <div class="product-form-layout">
@@ -320,10 +318,10 @@
     <aside class="product-form-side space-y-4">
         <section class="product-form-section">
             <div class="product-form-section__head">
-                <h3>Image</h3>
-                <p>JPG, PNG, GIF, WEBP · max 2 Mo</p>
+                <h3>Photo produit</h3>
+                <p>Visible en pharmacie · JPG/PNG/WEBP · iPhone OK · max 5 Mo</p>
             </div>
-            <div class="image-dropzone" id="imagePreview" onclick="document.getElementById('imageInput').click()" role="button" tabindex="0">
+            <label class="image-dropzone" id="imagePreview" for="imageInput">
                 @if($currentImage)
                     <img src="{{ $currentImage }}" alt="{{ $isEdit ? $product->name : 'Aperçu' }}" id="imagePreviewImg">
                 @else
@@ -331,11 +329,22 @@
                         <svg class="w-8 h-8 text-[var(--text-tertiary)]" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="1.5" aria-hidden="true">
                             <path stroke-linecap="round" stroke-linejoin="round" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"/>
                         </svg>
-                        <span>{{ $isEdit ? 'Changer l’image' : 'Ajouter une image' }}</span>
+                        <span>{{ $isEdit ? 'Toucher pour changer la photo' : 'Toucher pour ajouter une photo' }}</span>
                     </div>
                 @endif
-            </div>
-            <input type="file" id="imageInput" name="image" accept="image/*" class="hidden" onchange="previewProductImage(this)">
+            </label>
+            {{-- sr-only (pas display:none) : requis pour iOS/Android --}}
+            <input type="file"
+                   id="imageInput"
+                   name="image"
+                   class="sr-only"
+                   accept="image/*,image/heic,image/heif,.heic,.heif,image/jpeg,image/png,image/webp,image/gif,.jpg,.jpeg,.png,.webp,.gif">
+            <button type="button" class="btn btn-outline w-full mt-2" id="imagePickBtn">
+                {{ $isEdit && $currentImage ? 'Changer la photo' : 'Choisir une photo' }}
+            </button>
+            @error('image')
+                <p class="field-error">{{ $message }}</p>
+            @enderror
             @if($isEdit && $product->image)
                 <p class="help-text truncate mt-2">{{ $product->image }}</p>
             @endif

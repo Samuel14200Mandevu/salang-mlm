@@ -13,12 +13,17 @@
          data-in-stock="{{ $inStock ? '1' : '0' }}">
 
     <a href="{{ route('products.show', $product->slug) }}" class="shop-product-card__media image-container">
-        @if($product->image && file_exists(storage_path('app/public/products/' . $product->image)))
-            <img src="{{ asset('storage/products/' . $product->image) }}"
+        @if($product->hasDisplayImage())
+            <img src="{{ $product->image_url }}"
                  alt="{{ $product->name }}"
                  loading="lazy"
                  class="shop-product-card__img"
-                 onerror="this.onerror=null; this.src='{{ asset('images/no-image.png') }}'">
+                 onerror="this.onerror=null; this.style.display='none'; this.nextElementSibling?.classList.remove('hidden');">
+            <div class="shop-product-card__placeholder hidden">
+                <svg class="w-10 h-10 sm:w-12 sm:h-12" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7l8 4"/>
+                </svg>
+            </div>
         @else
             <div class="shop-product-card__placeholder">
                 <svg class="w-10 h-10 sm:w-12 sm:h-12" fill="none" stroke="currentColor" viewBox="0 0 24 24">

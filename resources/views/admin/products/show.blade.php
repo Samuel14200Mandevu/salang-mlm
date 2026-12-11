@@ -291,7 +291,8 @@
 
 @section('content')
 @php
-    $hasImage = $product->image && file_exists(storage_path('app/public/products/'.$product->image));
+    $hasImage = $product->hasDisplayImage();
+    $productImageUrl = $hasImage ? $product->image_url : null;
     $hasHalf = $product->hasHalfOption();
 
     $stockTone = match (true) {
@@ -460,7 +461,7 @@
         <div class="card animate-fadeInUp delay-2">
             <div class="flex items-start gap-3 mb-4">
                 @if($hasImage)
-                    <img src="{{ asset('storage/products/'.$product->image) }}"
+                    <img src="{{ $productImageUrl }}"
                          alt="{{ $product->name }}"
                          class="product-thumb">
                 @else

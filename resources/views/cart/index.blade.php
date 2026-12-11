@@ -89,10 +89,13 @@
                                 $isPackage = ($item['type'] ?? '') === 'package';
                                 $portion = $item['portion'] ?? 'full';
                                 $pv = (float) ($item['pv_value'] ?? 0);
-                                $image = $item['image'] ?? null;
-                                $imageUrl = ($image && !$isPackage)
-                                    ? asset('storage/products/' . $image)
-                                    : null;
+                                $imageUrl = null;
+                                if (! $isPackage) {
+                                    $imageUrl = $item['image_url']
+                                        ?? (! empty($item['image'])
+                                            ? app(\App\Services\ProductImageStorage::class)->url($item['image'])
+                                            : null);
+                                }
                             @endphp
                             <article class="cart-line cart-line--amazon">
                                 <div class="cart-line__media" aria-hidden="true">

@@ -12,20 +12,12 @@ class ImageHelper
     public static function getProductImage($image, $default = null)
     {
         if (empty($image)) {
-            return self::getDefaultImage();
+            return $default ?: self::getDefaultImage();
         }
 
-        // Vérifier si l'image existe dans storage
-        if (Storage::disk('public')->exists('products/' . $image)) {
-            return asset('storage/products/' . $image);
-        }
+        $url = app(\App\Services\ProductImageStorage::class)->url($image);
 
-        // Vérifier si l'image existe dans public
-        if (file_exists(public_path('storage/products/' . $image))) {
-            return asset('storage/products/' . $image);
-        }
-
-        return self::getDefaultImage();
+        return $url ?: ($default ?: self::getDefaultImage());
     }
 
     /**

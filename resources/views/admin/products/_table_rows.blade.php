@@ -10,7 +10,7 @@
             $product->stock <= 5 => 'Bas',
             default => null,
         };
-        $hasImage = $product->image && file_exists(storage_path('app/public/products/'.$product->image));
+        $hasImage = $product->hasDisplayImage();
         $flaconPrice = (float) ($product->display_price ?? $product->full_price ?? $product->price);
         $memberPrice = $product->hasMemberPrice() ? (float) $product->member_price : null;
         $halfPrice = $product->hasHalfOption() ? (float) $product->half_price : null;
@@ -23,7 +23,7 @@
         <td>
             <div class="flex items-center gap-3 min-w-0">
                 @if($hasImage)
-                    <img src="{{ asset('storage/products/'.$product->image) }}"
+                    <img src="{{ $product->image_url }}"
                          alt=""
                          class="product-thumb"
                          loading="lazy">

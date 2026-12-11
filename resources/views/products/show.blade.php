@@ -14,9 +14,7 @@
         ? 'En stock'
         : ($product->stock > 0 ? $product->stock.' restants' : 'Rupture de stock');
     $stockClass = $product->stock > 10 ? 'is-ok' : ($product->stock > 0 ? 'is-low' : 'is-out');
-    $imageUrl = ($product->image && file_exists(storage_path('app/public/products/' . $product->image)))
-        ? asset('storage/products/' . $product->image)
-        : null;
+    $imageUrl = $product->hasDisplayImage() ? $product->image_url : null;
 @endphp
 
 @section('content')
@@ -210,8 +208,8 @@
                 @foreach($relatedProducts as $related)
                     <a href="{{ route('products.show', $related->slug) }}" class="shop-pdp__related-card">
                         <div class="shop-pdp__related-media">
-                            @if($related->image && file_exists(storage_path('app/public/products/' . $related->image)))
-                                <img src="{{ asset('storage/products/' . $related->image) }}" alt="{{ $related->name }}" loading="lazy">
+                            @if($related->hasDisplayImage())
+                                <img src="{{ $related->image_url }}" alt="{{ $related->name }}" loading="lazy">
                             @else
                                 <span class="shop-pdp__related-ph" aria-hidden="true"></span>
                             @endif

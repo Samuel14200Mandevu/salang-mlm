@@ -3,8 +3,10 @@
 
 namespace App\Models;
 
+use App\Services\ProductImageStorage;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Facades\Storage;
 
 class Product extends Model
 {
@@ -118,6 +120,40 @@ class Product extends Model
     public function getFormattedPriceAttribute()
     {
         return '$' . number_format($this->price, 2);
+    }
+
+    /**
+     * URL publique de la photo produit (disque public / R2 Cloud), comme les annonces.
+     */
+    public function getImageUrlAttribute(): ?string
+    {
+        if (! $this->image) {
+            return null;
+        }
+
+        return app(ProductImageStorage::class)->url($this->image);
+    }
+
+    public function hasDisplayImage(): bool
+    {
+        if (! $this->image) {
+            return false;
+        }
+
+        if (str_starts_with((string) $this->image, 'http://') || str_starts_with((string) $this->image, 'https://')) {
+            return true;
+        }
+
+        $path = app(ProductImageStorage::class)->relativePath($this->image);
+        $disk = Storage::disk('public');
+
+        // Sur R2/S3, exists() peut coûter : si le champ est renseigné on affiche l’URL.
+        // En local on vérifie le fichier pour éviter des 404.
+        if (config('filesystems.disks.public.driver') === 'local') {
+            return $disk->exists($path);
+        }
+
+        return true;
     }
 
     public function getDisplayPriceAttribute()

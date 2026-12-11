@@ -7,7 +7,7 @@
                 $product->stock <= 5 => ['badge-warning', 'Bas'],
                 default => [null, null],
             };
-            $hasImage = $product->image && file_exists(storage_path('app/public/products/'.$product->image));
+            $hasImage = $product->hasDisplayImage();
             $flaconPrice = (float) ($product->display_price ?? $product->full_price ?? $product->price);
             $catalogPv = (int) ($product->display_pv ?? $product->pv_value ?? 0);
             $memberPrice = $product->hasMemberPrice() ? (float) $product->member_price : null;
@@ -16,7 +16,7 @@
         <a href="{{ route('admin.products.show', $product->id) }}" class="products-mobile-card">
             <div class="products-mobile-top">
                 @if($hasImage)
-                    <img src="{{ asset('storage/products/'.$product->image) }}"
+                    <img src="{{ $product->image_url }}"
                          alt=""
                          class="product-thumb"
                          loading="lazy">

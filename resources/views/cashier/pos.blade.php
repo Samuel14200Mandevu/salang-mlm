@@ -581,8 +581,8 @@
                                  data-price="{{ $flaconPrice }}">
 
                                 <div class="image-container" onclick="posAddToCart({{ $product->id }}, 'product')">
-                                    @if($product->image && file_exists(storage_path('app/public/products/' . $product->image)))
-                                        <img src="{{ asset('storage/products/' . $product->image) }}"
+                                    @if($product->image && $product->hasDisplayImage())
+                                        <img src="{{ $product->image_url }}"
                                              alt="{{ $product->name }}"
                                              loading="lazy"
                                              onerror="this.onerror=null; this.src='{{ asset('images/no-image.png') }}'">

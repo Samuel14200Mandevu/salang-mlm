@@ -110,6 +110,7 @@ class CartController extends Controller
                 'price' => $product->priceForPortion($portion),
                 'quantity' => $request->quantity,
                 'image' => $product->image,
+                'image_url' => $product->image_url,
                 'type' => 'product',
                 'portion' => $portion,
                 'pv_value' => $product->pvForPortion($portion),

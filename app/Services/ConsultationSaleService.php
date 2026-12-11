@@ -328,7 +328,7 @@ class ConsultationSaleService
                     'portion' => $portion,
                 ])),
                 'price' => $linePrice,
-                'image' => $product->image ? asset('storage/products/' . $product->image) : null,
+                'image' => $product->image ? $product->image_url : null,
                 'source' => 'pos',
                 'sourceLabel' => 'Consultation',
                 'pv_value' => self::pvForProduct($product, $portion),

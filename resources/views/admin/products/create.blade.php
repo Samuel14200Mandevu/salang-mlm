@@ -55,17 +55,8 @@
 @endsection
 
 @push('scripts')
+@include('admin.products.partials.form-image-script')
 <script>
-function previewProductImage(input) {
-    const zone = document.getElementById('imagePreview');
-    if (!input.files || !input.files[0] || !zone) return;
-    const reader = new FileReader();
-    reader.onload = function (e) {
-        zone.innerHTML = '<img src="' + e.target.result + '" alt="Aperçu" id="imagePreviewImg">';
-    };
-    reader.readAsDataURL(input.files[0]);
-}
-
 document.addEventListener('DOMContentLoaded', function () {
     const nameInput = document.getElementById('name');
     const slugInput = document.getElementById('slug');

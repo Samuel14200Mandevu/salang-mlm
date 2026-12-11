@@ -64,8 +64,11 @@ class ImageUploadService
      */
     public function getImageUrl($filename)
     {
-        if ($filename && $this->imageExists($filename)) {
-            return asset('storage/products/' . $filename);
+        if ($filename) {
+            $url = app(ProductImageStorage::class)->url($filename);
+            if ($url) {
+                return $url;
+            }
         }
         return asset('images/no-image.png');
     }

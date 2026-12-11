@@ -413,8 +413,8 @@
                 @foreach($order->items as $item)
                     <div class="item-card">
                         <div class="item-icon">
-                            @if($item->product_id && $item->product && $item->product->image && file_exists(storage_path('app/public/products/' . $item->product->image)))
-                                <img src="{{ asset('storage/products/' . $item->product->image) }}"
+                            @if($item->product_id && $item->product && $item->product->image && $item->product->hasDisplayImage())
+                                <img src="{{ $item->product->image_url }}"
                                      alt="{{ $item->name }}"
                                      class="w-full h-full object-cover rounded-md">
                             @else
