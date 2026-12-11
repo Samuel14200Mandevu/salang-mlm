@@ -72,12 +72,22 @@ class CartController extends Controller
     {
         $request->validate([
             'product_id' => 'required|exists:products,id',
-            'quantity' => 'required|integer|min:1'
+            'quantity' => 'required|integer|min:1',
+            'portion' => 'nullable|string|in:full,half',
         ]);
 
         $product = Product::find($request->product_id);
+        $portion = $request->input('portion', 'full') === 'half' ? 'half' : 'full';
 
-        if (!$product || $product->stock < $request->quantity) {
+        if ($portion === 'half' && ! $product?->hasHalfOption()) {
+            $portion = 'full';
+        }
+
+        $stockNeeded = $portion === 'half'
+            ? ((float) $request->quantity) * 0.5
+            : (float) $request->quantity;
+
+        if (! $product || (float) $product->stock < $stockNeeded) {
             if ($request->ajax() || $request->wantsJson()) {
                 return response()->json([
                     'success' => false,
@@ -88,19 +98,21 @@ class CartController extends Controller
         }
 
         $cart = Session::get('cart', []);
+        $cartKey = $portion === 'half' ? $product->id.'-half' : (string) $product->id;
+        $lineName = $portion === 'half' ? $product->name.' (½)' : $product->name;
 
-        if (isset($cart[$product->id])) {
-            $cart[$product->id]['quantity'] += $request->quantity;
+        if (isset($cart[$cartKey])) {
+            $cart[$cartKey]['quantity'] += $request->quantity;
         } else {
-            $cart[$product->id] = [
+            $cart[$cartKey] = [
                 'id' => $product->id,
-                'name' => $product->name,
-                'price' => (float) $product->display_price,
+                'name' => $lineName,
+                'price' => $product->priceForPortion($portion),
                 'quantity' => $request->quantity,
                 'image' => $product->image,
                 'type' => 'product',
-                'portion' => 'full',
-                'pv_value' => (int) $product->display_pv,
+                'portion' => $portion,
+                'pv_value' => $product->pvForPortion($portion),
                 'bv_value' => $product->bv_value ?? 0,
             ];
         }
@@ -264,6 +276,7 @@ class CartController extends Controller
                     'bv_value' => $bvValue * $item['quantity'],
                     'options' => json_encode([
                         'type' => $item['type'],
+                        'portion' => $item['portion'] ?? 'full',
                         'pv_value' => $pvValue,
                         'bv_value' => $bvValue,
                     ]),
@@ -290,7 +303,11 @@ class CartController extends Controller
                 if ($item['type'] == 'product') {
                     $product = Product::find($item['id']);
                     if ($product) {
-                        $product->stock -= $item['quantity'];
+                        $portion = ($item['portion'] ?? 'full') === 'half' ? 'half' : 'full';
+                        $stockDelta = $portion === 'half'
+                            ? ((float) $item['quantity']) * 0.5
+                            : (float) $item['quantity'];
+                        $product->stock = max(0, (float) $product->stock - $stockDelta);
                         $product->save();
                     }
                 }
