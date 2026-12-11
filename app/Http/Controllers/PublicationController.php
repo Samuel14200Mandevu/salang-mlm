@@ -189,9 +189,10 @@ class PublicationController extends Controller
 
     public function deleteMedia(PublicationMedia $media)
     {
-        $this->authorize('deleteMedia', $media);
-
         $publication = $media->publication;
+        // Autoriser via la publication (pas PublicationMedia → pas de policy dédiée → 403).
+        $this->authorize('update', $publication);
+
         $media->delete();
 
         return redirect()

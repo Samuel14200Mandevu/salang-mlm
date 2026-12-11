@@ -2,6 +2,8 @@
 
 namespace Tests\Feature\Publications;
 
+use App\Models\Publication;
+use App\Models\PublicationMedia;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
@@ -163,7 +165,7 @@ class PublicationStoreAjaxTest extends TestCase
     {
         $user = $this->admin();
 
-        $publication = \App\Models\Publication::query()->create([
+        $publication = Publication::query()->create([
             'user_id' => $user->id,
             'type' => 'event',
             'title' => 'Ancien titre',
@@ -171,7 +173,7 @@ class PublicationStoreAjaxTest extends TestCase
             'is_published' => true,
         ]);
 
-        $before = \App\Models\Publication::query()->count();
+        $before = Publication::query()->count();
 
         $response = $this->actingAs($user)->post(
             route('publications.update.post', $publication),
@@ -189,7 +191,7 @@ class PublicationStoreAjaxTest extends TestCase
 
         $response->assertOk();
         $response->assertJsonPath('ok', true);
-        $this->assertSame($before, \App\Models\Publication::query()->count());
+        $this->assertSame($before, Publication::query()->count());
         $this->assertDatabaseHas('publications', [
             'id' => $publication->id,
             'type' => 'promotion',
@@ -200,5 +202,34 @@ class PublicationStoreAjaxTest extends TestCase
             'title' => 'Ancien titre',
             'description' => 'Ancienne description',
         ]);
+    }
+
+    public function test_admin_can_delete_publication_media(): void
+    {
+        Storage::fake('public');
+        $user = $this->admin();
+
+        $publication = Publication::query()->create([
+            'user_id' => $user->id,
+            'type' => 'event',
+            'title' => 'Avec média',
+            'description' => 'Test',
+            'is_published' => true,
+        ]);
+
+        $media = PublicationMedia::query()->create([
+            'publication_id' => $publication->id,
+            'type' => PublicationMedia::TYPE_PHOTO,
+            'path' => 'publications/'.$publication->id.'/test.jpg',
+            'original_name' => 'test.jpg',
+            'mime_type' => 'image/jpeg',
+            'size' => 1234,
+            'order' => 1,
+        ]);
+
+        $response = $this->actingAs($user)->delete(route('publications.media.destroy', $media));
+
+        $response->assertRedirect(route('publications.edit', $publication));
+        $this->assertDatabaseMissing('publication_medias', ['id' => $media->id]);
     }
 }
