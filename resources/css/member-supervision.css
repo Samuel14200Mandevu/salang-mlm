@@ -1173,6 +1173,8 @@ html.dark .publication-progress-sheet__track {
 }
 
 .member-app .publication-fb-compose {
+  display: grid;
+  gap: 0.65rem;
   margin-top: 0.15rem;
 }
 

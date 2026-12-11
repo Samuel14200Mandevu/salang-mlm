@@ -90,6 +90,11 @@ class UpdatePublicationRequest extends FormRequest
 
     protected function resolveTitle(): string
     {
+        $title = trim(preg_replace('/\s+/u', ' ', strip_tags((string) $this->input('title', ''))) ?? '');
+        if ($title !== '') {
+            return Str::limit($title, 255, '');
+        }
+
         $description = trim(preg_replace('/\s+/u', ' ', strip_tags((string) $this->input('description', ''))) ?? '');
         if ($description !== '') {
             return Str::limit($description, 80, '…');

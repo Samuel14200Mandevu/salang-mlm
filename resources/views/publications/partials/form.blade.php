@@ -1,20 +1,13 @@
 @php
     $publication = $publication ?? null;
     $selectedType = old('type', $publication?->type ?? 'event');
-    $composerText = old(
-        'description',
-        $publication?->description
-            ?: ($publication?->title && $publication->title !== 'Publication' && $publication->title !== 'Publication média'
-                ? $publication->title
-                : '')
-    );
+    $composerTitle = old('title', $publication?->title ?? '');
+    $composerText = old('description', $publication?->description ?? '');
     $authorName = auth()->user()?->name ?? 'Vous';
     $authorInitial = mb_strtoupper(mb_substr(trim($authorName), 0, 1) ?: 'S');
 @endphp
 
 <div class="publication-social-card publication-fb-card">
-    {{-- Titre dérivé côté serveur ; jamais saisi à part. --}}
-    <input type="hidden" name="title" id="publication_title" value="">
     <input type="hidden" name="type" id="publication_type" value="{{ $selectedType }}">
 
     <div class="publication-fb-author">
@@ -42,12 +35,26 @@
     @enderror
 
     <div class="publication-fb-compose">
+        <label for="publication_title" class="sr-only">Titre</label>
+        <input type="text"
+               name="title"
+               id="publication_title"
+               value="{{ $composerTitle }}"
+               maxlength="255"
+               required
+               class="publication-composer__title-input"
+               placeholder="Titre de la publication"
+               autocomplete="off">
+        @error('title')
+            <p class="publication-form-error">{{ $message }}</p>
+        @enderror
+
         <label for="publication_description" class="sr-only">Votre publication</label>
         <textarea name="description"
                   id="publication_description"
                   rows="5"
                   class="publication-composer__body-input publication-fb-textarea"
-                  placeholder="À quoi pensez-vous ?">{{ $composerText }}</textarea>
+                  placeholder="Décrivez votre publication…">{{ $composerText }}</textarea>
         @error('description')
             <p class="publication-form-error">{{ $message }}</p>
         @enderror
@@ -443,7 +450,8 @@
         const csrf = form.querySelector('input[name="_token"]');
         if (csrf) body.append('_token', csrf.value);
         // Pas de spoof PUT : l’édition passe par POST /publications/{id}/update.
-        body.append('title', '');
+        const titleInput = form.querySelector('#publication_title');
+        body.append('title', titleInput ? String(titleInput.value || '').trim() : '');
         body.append('type', selectedType());
         body.append('description', descriptionInput ? descriptionInput.value : '');
         const startInput = form.querySelector('#start_date');
@@ -464,6 +472,14 @@
 
         syncInputFiles();
         if (typeHidden) typeHidden.value = selectedType();
+
+        const titleInputEl = form.querySelector('#publication_title');
+        const title = titleInputEl ? String(titleInputEl.value || '').trim() : '';
+        if (!title) {
+            window.alert('Ajoutez un titre.');
+            if (titleInputEl) titleInputEl.focus();
+            return;
+        }
 
         const text = descriptionInput ? String(descriptionInput.value || '').trim() : '';
         const hasMedia = dataTransfer.files.length > 0;
