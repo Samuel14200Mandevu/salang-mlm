@@ -43,8 +43,6 @@
         @elseif($product->stock < 5)
             <div class="shop-product-card__ribbon shop-product-card__ribbon--warn">Stock limité</div>
         @endif
-
-        <span class="shop-product-card__quick">Voir</span>
     </a>
 
     <div class="shop-product-card__body product-content">
@@ -64,21 +62,6 @@
 
         <div class="shop-product-card__price-row">
             <span class="shop-product-card__price product-price">${{ number_format($flaconPrice, 2) }}</span>
-            @if($inStock)
-                <form action="{{ route('cart.add') }}" method="POST" class="shop-product-card__quick-add"
-                      onsubmit="addToCart(event, this, {{ json_encode($product->name) }})">
-                    @csrf
-                    <input type="hidden" name="product_id" value="{{ $product->id }}">
-                    <input type="hidden" name="quantity" value="1">
-                    <button type="submit" class="shop-product-card__quick-add-btn btn-shop-add" aria-label="Ajouter au panier">
-                        <svg fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2">
-                            <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4"/>
-                        </svg>
-                    </button>
-                </form>
-            @endif
         </div>
-
-        @include('products.partials.shop-card-actions')
     </div>
 </article>
