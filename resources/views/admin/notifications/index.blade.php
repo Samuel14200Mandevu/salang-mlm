@@ -313,41 +313,13 @@
             </h2>
         </div>
 
-        <div class="notifications-feed">
-            @forelse($notifications as $notification)
-                @php $p = NotificationPresenter::make($notification); @endphp
-                <a href="{{ route('admin.notifications.show', $notification->id) }}"
-                   class="notifications-feed__item notifications-feed__item--{{ $p->tone() }} {{ $p->isUnread() ? 'is-unread' : '' }}">
-                    <span class="notifications-feed__dot" aria-hidden="true"></span>
-                    <div class="notifications-feed__body">
-                        <div class="notifications-feed__meta">
-                            <span class="notifications-feed__cat">{{ $p->categoryLabel() }}</span>
-                            <time datetime="{{ $notification->created_at->toIso8601String() }}">
-                                {{ $notification->created_at->diffForHumans() }}
-                            </time>
-                        </div>
-                        <h3 class="notifications-feed__title">{{ $p->title() }}</h3>
-                        <p class="notifications-feed__message">{{ $p->message() }}</p>
-                    </div>
-                    <span class="notifications-feed__chevron" aria-hidden="true">
-                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"/>
-                        </svg>
-                    </span>
-                </a>
-            @empty
-                <div class="notifications-feed__empty card p-8 text-center">
-                    <h3 class="text-lg font-semibold text-[var(--text-primary)]">Aucune alerte</h3>
-                    <p class="mt-1 text-sm text-[var(--text-secondary)]">
-                        @if(filled($q ?? null) || $filtersActive)
-                            Aucun résultat pour ces filtres.
-                        @else
-                            Pas encore de notification d’alerte ou d’activité.
-                        @endif
-                    </p>
-                </div>
-            @endforelse
-        </div>
+        @include('notifications.partials.feed-list', [
+            'notifications' => $notifications,
+            'showRouteName' => 'admin.notifications.show',
+            'emptyTitle' => 'Aucune alerte',
+            'emptyHint' => 'Pas encore de notification d’alerte ou d’activité.',
+            'isFiltered' => filled($q ?? null) || $filtersActive,
+        ])
 
         @if($notifications->hasPages())
             <div class="mt-2">

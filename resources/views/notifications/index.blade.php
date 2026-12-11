@@ -137,43 +137,12 @@
         </div>
     @endif
 
-    <div class="notifications-feed animate-fadeInUp delay-1">
-        @forelse($notifications as $notification)
-            @php $p = NotificationPresenter::make($notification); @endphp
-            <a href="{{ route('notifications.show', $notification->id) }}"
-               class="notifications-feed__item notifications-feed__item--{{ $p->tone() }} {{ $p->isUnread() ? 'is-unread' : '' }}">
-                <span class="notifications-feed__dot" aria-hidden="true"></span>
-                <div class="notifications-feed__body">
-                    <div class="notifications-feed__meta">
-                        <span class="notifications-feed__cat">{{ $p->categoryLabel() }}</span>
-                        <time datetime="{{ $notification->created_at->toIso8601String() }}">
-                            {{ $notification->created_at->diffForHumans() }}
-                        </time>
-                    </div>
-                    <h2 class="notifications-feed__title">{{ $p->title() }}</h2>
-                    <p class="notifications-feed__message">{{ $p->message() }}</p>
-                </div>
-                <span class="notifications-feed__chevron" aria-hidden="true">
-                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"/>
-                    </svg>
-                </span>
-            </a>
-        @empty
-            <div class="notifications-feed__empty card p-8 text-center">
-                <svg class="mx-auto w-12 h-12 text-[var(--text-tertiary)]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9"/>
-                </svg>
-                <h3 class="mt-3 text-lg font-semibold text-[var(--text-primary)]">Aucune notification</h3>
-                <p class="mt-1 text-sm text-[var(--text-secondary)]">
-                    @if(filled($q ?? null) || $filtersActive)
-                        Aucun résultat pour ces filtres.
-                    @else
-                        Vous n’avez pas encore de notifications.
-                    @endif
-                </p>
-            </div>
-        @endforelse
+    <div class="animate-fadeInUp delay-1">
+        @include('notifications.partials.feed-list', [
+            'notifications' => $notifications,
+            'showRouteName' => 'notifications.show',
+            'isFiltered' => filled($q ?? null) || $filtersActive,
+        ])
     </div>
 
     @if($notifications->hasPages())
