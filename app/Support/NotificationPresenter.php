@@ -96,6 +96,38 @@ class NotificationPresenter
         return $url;
     }
 
+    public function publicationId(): ?int
+    {
+        $id = $this->data()['publication_id'] ?? null;
+
+        if ($id === null || $id === '') {
+            return null;
+        }
+
+        return (int) $id;
+    }
+
+    public function isPublicationAnnouncement(): bool
+    {
+        if ($this->publicationId() !== null) {
+            return true;
+        }
+
+        return Str::contains(Str::lower($this->type()), 'publication');
+    }
+
+    /**
+     * URL sûre pour ouvrir le lien (vérifie existence publication côté serveur).
+     */
+    public function openUrl(): ?string
+    {
+        if ($this->publicationId() !== null || $this->actionUrl() !== null) {
+            return route('notifications.open', $this->notification->id);
+        }
+
+        return null;
+    }
+
     public function actionLabel(): string
     {
         $type = Str::lower($this->type());

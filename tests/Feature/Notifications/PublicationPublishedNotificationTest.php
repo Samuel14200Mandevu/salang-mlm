@@ -128,4 +128,58 @@ class PublicationPublishedNotificationTest extends TestCase
             return $job->publicationId === $publication->id;
         });
     }
+
+    public function test_opening_announcement_notification_redirects_to_publication(): void
+    {
+        $member = User::factory()->create([
+            'is_active' => true,
+            'user_type' => 'member',
+        ]);
+
+        $publication = Publication::query()->create([
+            'user_id' => $member->id,
+            'type' => Publication::TYPE_EVENT,
+            'title' => 'Convention',
+            'is_published' => true,
+        ]);
+
+        $member->notifyNow(new PublicationPublishedNotification($publication));
+        $notificationId = $member->notifications()->firstOrFail()->id;
+
+        $this->actingAs($member)
+            ->get(route('notifications.open', $notificationId))
+            ->assertRedirect(route('publications.show', $publication));
+    }
+
+    public function test_opening_deleted_announcement_shows_missing_dialog_flash(): void
+    {
+        $member = User::factory()->create([
+            'is_active' => true,
+            'user_type' => 'member',
+        ]);
+
+        $publication = Publication::query()->create([
+            'user_id' => $member->id,
+            'type' => Publication::TYPE_PROMOTION,
+            'title' => 'Promo retirée',
+            'is_published' => true,
+        ]);
+
+        $member->notifyNow(new PublicationPublishedNotification($publication));
+        $notificationId = $member->notifications()->firstOrFail()->id;
+
+        $publication->delete();
+
+        $this->actingAs($member)
+            ->get(route('notifications.open', $notificationId))
+            ->assertRedirect(route('notifications.show', $notificationId))
+            ->assertSessionHas('notification_link_missing', true);
+
+        $this->actingAs($member)
+            ->followingRedirects()
+            ->get(route('notifications.open', $notificationId))
+            ->assertOk()
+            ->assertSee('Annonce indisponible')
+            ->assertSee('n’est plus disponible dans Services');
+    }
 }

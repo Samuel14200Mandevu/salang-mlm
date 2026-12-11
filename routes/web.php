@@ -170,6 +170,7 @@ Route::middleware(['auth', 'active'])->prefix('notifications')->name('notificati
     Route::post('/mark-action-feedback-read', [NotificationController::class, 'markActionFeedbackRead'])->name('mark-action-feedback-read');
     Route::delete('/selected', [NotificationController::class, 'destroySelected'])->name('destroy-selected');
     Route::delete('/', [NotificationController::class, 'destroyAll'])->name('destroy-all');
+    Route::get('/{id}/open', [NotificationController::class, 'openLinked'])->name('open');
     Route::get('/{id}', [NotificationController::class, 'show'])->name('show');
     Route::post('/{id}/mark-as-read', [NotificationController::class, 'markAsRead'])->name('mark-read');
     Route::delete('/{id}', [NotificationController::class, 'destroy'])->name('destroy');

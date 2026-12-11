@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Publication;
 use App\Notifications\ActionFeedbackNotification;
 use App\Notifications\PublicationPublishedNotification;
 use App\Support\NotificationPresenter;
@@ -109,6 +110,48 @@ class NotificationController extends Controller
                     $notification->delete();
                 }
             });
+    }
+
+    /**
+     * Ouvre l’élément lié (annonce Services). Si la publication a été
+     * supprimée / dépubliée → retour au détail avec dialogue.
+     */
+    public function openLinked(string $id): RedirectResponse
+    {
+        $user = Auth::user();
+
+        if ($user?->hasRole('admin')) {
+            return redirect()->route('admin.notifications.show', $id);
+        }
+
+        $notification = $user->notifications()->findOrFail($id);
+        $presenter = NotificationPresenter::make($notification);
+        $publicationId = $presenter->publicationId();
+
+        if ($publicationId !== null) {
+            $publication = Publication::query()->find($publicationId);
+
+            // Soft-deleted, dépubliée ou absente → dialogue style Services
+            if (! $publication || ! $publication->is_published) {
+                return redirect()
+                    ->route('notifications.show', $id)
+                    ->with('notification_link_missing', true);
+            }
+
+            $this->authorize('view', $publication);
+
+            return redirect()->route('publications.show', $publication);
+        }
+
+        $url = $presenter->actionUrl();
+
+        if ($url) {
+            return redirect()->to($url);
+        }
+
+        return redirect()
+            ->route('notifications.show', $id)
+            ->with('notification_link_missing', $presenter->isPublicationAnnouncement());
     }
 
     public function markAsRead(Request $request, $id)

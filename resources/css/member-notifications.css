@@ -743,6 +743,21 @@ html.dark .notifications-thread__day span {
   background: #fff;
   border: 1px solid rgba(15, 23, 42, 0.06);
   box-shadow: 0 2px 10px rgba(15, 23, 42, 0.06);
+  text-decoration: none;
+  color: inherit;
+}
+
+a.notifications-detail-card.is-clickable {
+  cursor: pointer;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease, transform 0.15s ease;
+}
+
+a.notifications-detail-card.is-clickable:hover,
+a.notifications-detail-card.is-clickable:focus-visible {
+  border-color: color-mix(in srgb, #1e5dad 35%, #e5e7eb);
+  box-shadow: 0 6px 16px rgba(15, 23, 42, 0.09);
+  transform: translateY(-1px);
+  outline: none;
 }
 
 html.dark .notifications-detail-card {

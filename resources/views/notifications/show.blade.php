@@ -8,6 +8,8 @@
     $dayShort = $notification->created_at->locale(app()->getLocale())->isoFormat('D MMM YYYY');
     $timeLabel = $notification->created_at->format('H:i');
     $detailRows = $presenter->detailRows();
+    $openUrl = $presenter->openUrl();
+    $cardTag = $openUrl ? 'a' : 'article';
 @endphp
 <div class="notifications-page notifications-detail"
      x-data="{ menuOpen: false }"
@@ -54,8 +56,8 @@
                      x-transition
                      role="menu"
                      aria-label="Options de la notification">
-                    @if($presenter->actionUrl())
-                        <a href="{{ $presenter->actionUrl() }}" class="notifications-thread-bar__dropdown-item" role="menuitem" @click="menuOpen = false">
+                    @if($openUrl)
+                        <a href="{{ $openUrl }}" class="notifications-thread-bar__dropdown-item" role="menuitem" @click="menuOpen = false">
                             <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2" aria-hidden="true">
                                 <path stroke-linecap="round" stroke-linejoin="round" d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14"/>
                             </svg>
@@ -104,7 +106,9 @@
                 <span>{{ $dayShort }}</span>
             </div>
 
-            <article class="notifications-detail-card notifications-detail-card--{{ $presenter->tone() }}">
+            <{{ $cardTag }}
+                @if($openUrl) href="{{ $openUrl }}" @endif
+                class="notifications-detail-card notifications-detail-card--{{ $presenter->tone() }} {{ $openUrl ? 'is-clickable' : '' }}">
                 <div class="notifications-detail-card__aside">
                     <span class="notifications-detail-card__logo" aria-hidden="true">
                         <img src="{{ asset('images/salang_logo.webp') }}" alt="" width="40" height="40" decoding="async">
@@ -132,8 +136,78 @@
                         <span class="notifications-detail-card__cat">{{ $presenter->categoryLabel() }}</span>
                     </footer>
                 </div>
-            </article>
+            </{{ $cardTag }}>
         </div>
     </div>
 </div>
+
+@if(session('notification_link_missing'))
+    <div id="notificationMissingSheet"
+         class="member-pay-result-overlay"
+         role="dialog"
+         aria-modal="true"
+         aria-labelledby="notificationMissingTitle"
+         data-notification-missing-sheet>
+        <div class="member-pay-result member-pay-result--failed">
+            <button type="button"
+                    class="member-pay-result__close"
+                    data-notification-missing-dismiss
+                    aria-label="Fermer">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
+                    <path stroke-linecap="round" d="M6 6l12 12M18 6L6 18"/>
+                </svg>
+            </button>
+
+            <div class="member-pay-result__icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+                    <path stroke-linecap="round" d="M6 6l12 12M18 6L6 18"/>
+                </svg>
+            </div>
+
+            <h2 id="notificationMissingTitle" class="member-pay-result__title">Annonce indisponible</h2>
+            <p class="member-pay-result__sub">
+                Cette annonce a été retirée ou n’est plus disponible dans Services.
+            </p>
+
+            <button type="button" class="member-pay-result__btn" data-notification-missing-dismiss>
+                Compris
+            </button>
+        </div>
+    </div>
+
+    @push('scripts')
+    <script>
+    document.addEventListener('DOMContentLoaded', function () {
+        var sheet = document.querySelector('[data-notification-missing-sheet]');
+        if (!sheet) return;
+
+        document.body.classList.add('overflow-hidden');
+
+        function closeSheet() {
+            sheet.classList.add('is-hiding');
+            document.body.classList.remove('overflow-hidden');
+            setTimeout(function () {
+                sheet.setAttribute('hidden', 'hidden');
+                sheet.classList.remove('is-hiding');
+            }, 200);
+        }
+
+        sheet.querySelectorAll('[data-notification-missing-dismiss]').forEach(function (btn) {
+            btn.addEventListener('click', closeSheet);
+        });
+
+        sheet.addEventListener('click', function (e) {
+            if (e.target === sheet) closeSheet();
+        });
+
+        document.addEventListener('keydown', function onEsc(e) {
+            if (e.key === 'Escape') {
+                closeSheet();
+                document.removeEventListener('keydown', onEsc);
+            }
+        });
+    });
+    </script>
+    @endpush
+@endif
 @endsection
