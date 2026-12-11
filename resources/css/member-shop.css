@@ -402,11 +402,33 @@
   text-align: left;
 }
 
+/* Grille 2 colonnes type marketplace même sous 480px */
+.member-app .member-shop--catalog .shop-product-grid.product-grid {
+  grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  gap: 0.55rem;
+}
+
+@media (min-width: 768px) {
+  .member-app .member-shop--catalog .shop-product-grid.product-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+    gap: 1rem;
+  }
+}
+
+@media (min-width: 1024px) {
+  .member-app .member-shop--catalog .shop-product-grid.product-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
+  }
+}
+
 /* Vitrine type Alibaba : fond blanc, photo entière dans le carré */
 .member-app .member-shop .product-card .image-container.shop-product-card__media,
 .member-app .shop-product-card__media {
   position: relative;
   display: block;
+  width: 100% !important;
+  max-width: none !important;
+  flex: 0 0 auto !important;
   aspect-ratio: 1 / 1;
   padding: 0;
   background: #fff !important;
@@ -834,6 +856,37 @@ html.dark .member-app .shop-product-card__media {
 .member-app .member-shop--catalog .shop-product-card__body {
   overflow: visible;
   min-width: 0;
+  width: 100%;
+  flex: 1 1 auto;
+}
+
+/* Annule le layout horizontal ≤479px de member-views sur la pharmacie */
+@media (max-width: 479px) {
+  .member-app .member-shop--catalog .shop-product-card.product-card {
+    flex-direction: column !important;
+    height: 100% !important;
+  }
+
+  .member-app .member-shop--catalog .shop-product-card .image-container.shop-product-card__media {
+    width: 100% !important;
+    max-width: none !important;
+    flex: 0 0 auto !important;
+  }
+
+  .member-app .member-shop--catalog .shop-product-card .product-content.shop-product-card__body {
+    flex: 1 1 auto;
+    width: 100%;
+    padding: 0.5rem 0.45rem 0.4rem !important;
+  }
+
+  .member-app .member-shop--catalog .shop-product-card .product-name.shop-product-card__title {
+    font-size: 0.75rem;
+    min-height: 2.4em;
+  }
+
+  .member-app .member-shop--catalog .shop-product-card .product-price.shop-product-card__price {
+    font-size: 0.9375rem !important;
+  }
 }
 
 .member-app .member-shop--catalog .product-card .overlay {
