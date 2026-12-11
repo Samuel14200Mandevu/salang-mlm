@@ -10,6 +10,11 @@ use Illuminate\Support\Facades\Storage;
 
 class CareerQualificationPublicationsSync
 {
+    /**
+     * Crée les publications « Bonus carrière » manquantes (idempotent).
+     * Ne recrée jamais une publication soft-deleted, ne force pas la republication,
+     * et ne réinjecte pas un média carrière que l’admin a retiré.
+     */
     public function sync(): void
     {
         $author = User::role('admin')->first()
@@ -26,28 +31,37 @@ class CareerQualificationPublicationsSync
                 continue;
             }
 
-            $publication = Publication::query()->firstOrCreate(
-                [
+            $existing = Publication::withTrashed()
+                ->where('title', $pubMeta['title'])
+                ->where('type', Publication::TYPE_PROMOTION)
+                ->first();
+
+            // Suppression admin volontaire : ne pas ressusciter.
+            if ($existing?->trashed()) {
+                continue;
+            }
+
+            $created = false;
+
+            if ($existing) {
+                $publication = $existing;
+                // Met à jour le texte catalogue si besoin, sans republier une pub dépubliée.
+                $newDescription = $pubMeta['description'] ?? $publication->description;
+                if ($publication->description !== $newDescription) {
+                    $publication->description = $newDescription;
+                    $publication->save();
+                }
+            } else {
+                $publication = Publication::query()->create([
                     'title' => $pubMeta['title'],
                     'type' => Publication::TYPE_PROMOTION,
-                ],
-                [
                     'user_id' => $author->id,
                     'description' => $pubMeta['description'] ?? '',
                     'start_date' => null,
                     'end_date' => null,
                     'is_published' => true,
-                ]
-            );
-
-            if ($publication->wasRecentlyCreated === false) {
-                $publication->fill([
-                    'description' => $pubMeta['description'] ?? $publication->description,
-                    'is_published' => true,
                 ]);
-                if ($publication->isDirty()) {
-                    $publication->save();
-                }
+                $created = true;
             }
 
             $imageRelative = $data['image'] ?? null;
@@ -63,6 +77,16 @@ class CareerQualificationPublicationsSync
             $extension = pathinfo($source, PATHINFO_EXTENSION) ?: 'jpg';
             $storagePath = 'publications/career/level-'.(int) $level.'.'.$extension;
             $disk = Storage::disk('public');
+
+            $existingMedia = PublicationMedia::query()
+                ->where('publication_id', $publication->id)
+                ->where('path', $storagePath)
+                ->first();
+
+            // Média retiré par l’admin : ne pas le recréer sur une pub déjà existante.
+            if (! $existingMedia && ! $created) {
+                continue;
+            }
 
             $shouldCopy = ! $disk->exists($storagePath);
             if (! $shouldCopy) {
@@ -84,20 +108,22 @@ class CareerQualificationPublicationsSync
                 'order' => 0,
             ];
 
-            $media = PublicationMedia::query()->firstOrCreate(
-                [
-                    'publication_id' => $publication->id,
-                    'path' => $storagePath,
-                ],
-                $mediaPayload
-            );
-
-            if (! $media->wasRecentlyCreated && $shouldCopy) {
-                $media->fill($mediaPayload);
-                if ($media->isDirty()) {
-                    $media->save();
+            if ($existingMedia) {
+                if ($shouldCopy) {
+                    $existingMedia->fill($mediaPayload);
+                    if ($existingMedia->isDirty()) {
+                        $existingMedia->save();
+                    }
                 }
+
+                continue;
             }
+
+            PublicationMedia::query()->create([
+                'publication_id' => $publication->id,
+                'path' => $storagePath,
+                ...$mediaPayload,
+            ]);
         }
     }
 }
