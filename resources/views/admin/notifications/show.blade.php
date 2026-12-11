@@ -5,6 +5,7 @@
 @section('content')
 @php
     $dayLabel = $notification->created_at->locale(app()->getLocale())->isoFormat('dddd D MMMM YYYY');
+    $dayShort = $notification->created_at->locale(app()->getLocale())->isoFormat('D MMM YYYY');
     $timeLabel = $notification->created_at->format('H:i');
     $detailRows = $presenter->detailRows();
 @endphp
@@ -75,41 +76,50 @@
         </form>
     </div>
 
-    <div class="notifications-thread" role="log" aria-live="polite">
+    <div class="notifications-thread notifications-thread--feed" role="log" aria-live="polite">
+        <div class="notifications-thread__rail" aria-hidden="true"></div>
+
         <div class="notifications-thread__messages">
-            <div class="question-chat-day">
-                <span>{{ $dayLabel }}</span>
+            <div class="notifications-thread__day" title="{{ $dayLabel }}">
+                <span>{{ $dayShort }}</span>
             </div>
 
-            <div class="question-chat-row question-chat-row--incoming">
-                <div class="question-chat-avatar question-chat-avatar--sm" aria-hidden="true">S</div>
-                <div class="question-chat-bubble-group">
-                    <p class="question-chat-bubble-meta">Salang Group</p>
-                    <div class="question-chat-bubble notifications-detail-bubble notifications-detail-bubble--{{ $presenter->tone() }}">
-                        <p class="question-chat-bubble__subject">{{ $presenter->title() }}</p>
-                        <div class="question-chat-bubble__text">{{ $presenter->message() }}</div>
-                        @if(count($detailRows) > 0)
-                            <dl class="notifications-detail-bubble__rows">
-                                @foreach($detailRows as $row)
-                                    <div class="notifications-detail-bubble__row">
-                                        <dt>{{ $row['label'] }}</dt>
-                                        <dd>{{ $row['value'] }}</dd>
-                                    </div>
-                                @endforeach
-                            </dl>
-                        @endif
-                    </div>
-                    <time class="question-chat-bubble-time" datetime="{{ $notification->created_at->toIso8601String() }}">
-                        {{ $timeLabel }} · {{ $notification->created_at->diffForHumans() }}
-                    </time>
+            <article class="notifications-detail-card notifications-detail-card--{{ $presenter->tone() }}">
+                <div class="notifications-detail-card__aside">
+                    <span class="notifications-detail-card__logo" aria-hidden="true">
+                        <img src="{{ asset('images/salang_logo.webp') }}" alt="" width="40" height="40" decoding="async">
+                    </span>
                 </div>
-            </div>
+                <div class="notifications-detail-card__body">
+                    <p class="notifications-detail-card__title">{{ $presenter->title() }}</p>
+                    <div class="notifications-detail-card__message">{{ $presenter->message() }}</div>
 
-            @if($presenter->actionUrl())
-                <div class="notifications-thread__cta notifications-thread__cta--desktop">
-                    <a href="{{ $presenter->actionUrl() }}" class="btn btn-primary btn-sm">Ouvrir l’élément lié</a>
+                    @if(count($detailRows) > 0)
+                        <dl class="notifications-detail-card__rows">
+                            @foreach($detailRows as $row)
+                                <div class="notifications-detail-card__row">
+                                    <dt>{{ $row['label'] }}</dt>
+                                    <dd>{{ $row['value'] }}</dd>
+                                </div>
+                            @endforeach
+                        </dl>
+                    @endif
+
+                    <footer class="notifications-detail-card__foot">
+                        <time datetime="{{ $notification->created_at->toIso8601String() }}">
+                            {{ $timeLabel }} · {{ $notification->created_at->diffForHumans() }}
+                        </time>
+                        <span class="notifications-detail-card__cat">{{ $presenter->categoryLabel() }}</span>
+                    </footer>
+
+                    @if($presenter->actionUrl())
+                        <a href="{{ $presenter->actionUrl() }}" class="notifications-detail-card__cta">
+                            Ouvrir l’élément lié
+                            <span aria-hidden="true">→</span>
+                        </a>
+                    @endif
                 </div>
-            @endif
+            </article>
         </div>
     </div>
 </div>

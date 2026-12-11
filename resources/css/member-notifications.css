@@ -348,92 +348,223 @@
 }
 
 .notifications-thread {
+  position: relative;
   display: flex;
   flex-direction: column;
   min-height: 0;
-  background: var(--bg-secondary);
+  background: #eef1f5;
   border-radius: 14px;
   overflow: hidden;
   border: 1px solid var(--border-light);
 }
 
+html.dark .notifications-thread {
+  background: var(--bg-secondary);
+}
+
+.notifications-thread--feed {
+  padding: 0;
+}
+
+.notifications-thread__rail {
+  display: none;
+}
+
 .notifications-thread__messages {
+  position: relative;
   flex: 1;
   overflow-y: auto;
-  padding: 1rem 0.85rem 1.25rem;
+  padding: 1rem 0.85rem 1.35rem;
   display: flex;
   flex-direction: column;
-  gap: 0.65rem;
+  gap: 0.85rem;
   -webkit-overflow-scrolling: touch;
 }
 
-/* Spécificité > .question-chat-bubble — grade membre / primary admin, light + dark */
-.member-app .question-chat-bubble.notifications-detail-bubble,
-.admin-app .question-chat-bubble.notifications-detail-bubble {
-  --notif-grade: var(--member-rank-accent, var(--dashboard-accent, var(--color-primary-600, #1e5dad)));
-  max-width: min(92%, 26rem);
-  background: var(--notif-grade);
+.notifications-thread__day {
+  display: flex;
+  justify-content: center;
+  margin: 0.15rem 0 0.1rem;
+}
+
+.notifications-thread__day span {
+  font-size: 0.7rem;
+  font-weight: 600;
+  color: #6b7280;
+  padding: 0.28rem 0.7rem;
+  border-radius: 999px;
+  background: #d8dde6;
+  line-height: 1.2;
+}
+
+html.dark .notifications-thread__day span {
+  color: var(--text-tertiary);
+  background: color-mix(in srgb, var(--bg-card) 80%, var(--bg-secondary));
+}
+
+/* Carte détail style opérateur (plein largeur, texte sombre, lisible) */
+.notifications-detail-card {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.75rem;
+  width: 100%;
+  max-width: none;
+  padding: 0.95rem 1rem;
+  border-radius: 14px;
+  background: #fff;
+  border: 1px solid rgba(15, 23, 42, 0.06);
+  box-shadow: 0 2px 10px rgba(15, 23, 42, 0.06);
+}
+
+html.dark .notifications-detail-card {
+  background: var(--bg-card);
+  border-color: var(--border-color);
+  box-shadow: 0 2px 12px rgba(0, 0, 0, 0.25);
+}
+
+.notifications-detail-card__aside {
+  flex-shrink: 0;
+  padding-top: 0.1rem;
+}
+
+.notifications-detail-card__logo {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2.55rem;
+  height: 2.55rem;
+  border-radius: 999px;
+  background: #fff;
+  border: 2px solid color-mix(in srgb, var(--color-primary-600, #1e5dad) 55%, #fff);
+  overflow: hidden;
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.08);
+}
+
+.notifications-detail-card__logo img {
+  width: 1.55rem;
+  height: 1.55rem;
+  object-fit: contain;
+}
+
+.notifications-detail-card__body {
+  min-width: 0;
+  flex: 1;
+}
+
+.notifications-detail-card__title {
+  margin: 0 0 0.4rem;
+  font-size: 0.98rem;
+  font-weight: 700;
+  line-height: 1.3;
+  color: #111827;
+}
+
+.notifications-detail-card__message {
+  font-size: 0.92rem;
+  line-height: 1.5;
+  color: #1f2937;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+html.dark .notifications-detail-card__title,
+html.dark .notifications-detail-card__message {
+  color: var(--text-primary);
+}
+
+.notifications-detail-card__rows {
+  margin: 0.75rem 0 0;
+  padding-top: 0.65rem;
+  border-top: 1px solid #e5e7eb;
+  display: grid;
+  gap: 0.45rem;
+}
+
+html.dark .notifications-detail-card__rows {
+  border-top-color: var(--border-light);
+}
+
+.notifications-detail-card__row {
+  display: grid;
+  grid-template-columns: minmax(0, 0.95fr) minmax(0, 1.05fr);
+  gap: 0.35rem 0.75rem;
+  font-size: 0.82rem;
+  align-items: baseline;
+}
+
+.notifications-detail-card__row dt {
+  margin: 0;
+  color: #6b7280;
+  font-weight: 600;
+}
+
+.notifications-detail-card__row dd {
+  margin: 0;
+  color: #111827;
+  font-weight: 650;
+  word-break: break-word;
+  text-align: right;
+}
+
+html.dark .notifications-detail-card__row dt {
+  color: var(--text-tertiary);
+}
+
+html.dark .notifications-detail-card__row dd {
+  color: var(--text-primary);
+}
+
+.notifications-detail-card__foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.35rem 0.75rem;
+  margin-top: 0.75rem;
+  font-size: 0.72rem;
+  color: #6b7280;
+}
+
+html.dark .notifications-detail-card__foot {
+  color: var(--text-tertiary);
+}
+
+.notifications-detail-card__cat {
+  font-weight: 650;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+  color: var(--color-primary-600, #1e5dad);
+}
+
+.notifications-detail-card__cta {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  margin-top: 0.85rem;
+  padding: 0.55rem 0.85rem;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--color-primary-600, #1e5dad) 12%, #fff);
+  color: var(--color-primary-700, #1e4b8c);
+  font-size: 0.8125rem;
+  font-weight: 700;
+  text-decoration: none;
+}
+
+html.dark .notifications-detail-card__cta {
+  background: color-mix(in srgb, var(--color-primary-500, #3b82f6) 22%, var(--bg-secondary));
   color: #fff;
-  border: 1px solid color-mix(in srgb, var(--notif-grade) 70%, #000);
-  box-shadow: 0 4px 14px color-mix(in srgb, var(--notif-grade) 32%, transparent);
 }
 
-.member-app .question-chat-bubble.notifications-detail-bubble .question-chat-bubble__subject,
-.admin-app .question-chat-bubble.notifications-detail-bubble .question-chat-bubble__subject {
-  color: rgba(255, 255, 255, 0.96);
+.notifications-detail-card--danger {
+  border-color: color-mix(in srgb, #dc2626 28%, #e5e7eb);
 }
 
-.member-app .question-chat-bubble.notifications-detail-bubble .question-chat-bubble__text,
-.admin-app .question-chat-bubble.notifications-detail-bubble .question-chat-bubble__text {
-  color: #fff;
+.notifications-detail-card--danger .notifications-detail-card__logo {
+  border-color: color-mix(in srgb, #dc2626 55%, #fff);
 }
 
-.member-app .question-chat-bubble.notifications-detail-bubble .notifications-detail-bubble__rows,
-.admin-app .question-chat-bubble.notifications-detail-bubble .notifications-detail-bubble__rows {
-  border-top-color: rgba(255, 255, 255, 0.28);
-}
-
-.member-app .question-chat-bubble.notifications-detail-bubble .notifications-detail-bubble__row dt,
-.admin-app .question-chat-bubble.notifications-detail-bubble .notifications-detail-bubble__row dt {
-  color: rgba(255, 255, 255, 0.75);
-}
-
-.member-app .question-chat-bubble.notifications-detail-bubble .notifications-detail-bubble__row dd,
-.admin-app .question-chat-bubble.notifications-detail-bubble .notifications-detail-bubble__row dd {
-  color: #fff;
-}
-
-html.dark .member-app .question-chat-bubble.notifications-detail-bubble,
-html.dark .admin-app .question-chat-bubble.notifications-detail-bubble {
-  --notif-grade: var(--member-rank-accent, var(--dashboard-accent, var(--color-primary-500, #3b82f6)));
-  background: color-mix(in srgb, var(--notif-grade) 86%, #ffffff);
-  border-color: color-mix(in srgb, var(--notif-grade) 55%, #fff);
-  box-shadow: 0 6px 18px color-mix(in srgb, var(--notif-grade) 40%, transparent);
-}
-
-html.dark .member-app .question-chat-bubble.notifications-detail-bubble .question-chat-bubble__subject,
-html.dark .member-app .question-chat-bubble.notifications-detail-bubble .question-chat-bubble__text,
-html.dark .member-app .question-chat-bubble.notifications-detail-bubble .notifications-detail-bubble__row dd,
-html.dark .admin-app .question-chat-bubble.notifications-detail-bubble .question-chat-bubble__subject,
-html.dark .admin-app .question-chat-bubble.notifications-detail-bubble .question-chat-bubble__text,
-html.dark .admin-app .question-chat-bubble.notifications-detail-bubble .notifications-detail-bubble__row dd {
-  color: #fff;
-}
-
-html.dark .member-app .question-chat-bubble.notifications-detail-bubble .notifications-detail-bubble__row dt,
-html.dark .admin-app .question-chat-bubble.notifications-detail-bubble .notifications-detail-bubble__row dt {
-  color: rgba(255, 255, 255, 0.78);
-}
-
-/* Erreurs : toujours rouge, quel que soit le grade membre (après les règles grade/dark) */
-.member-app .question-chat-bubble.notifications-detail-bubble--danger,
-.admin-app .question-chat-bubble.notifications-detail-bubble--danger,
-html.dark .member-app .question-chat-bubble.notifications-detail-bubble--danger,
-html.dark .admin-app .question-chat-bubble.notifications-detail-bubble--danger {
-  --notif-grade: #dc2626;
-  background: #dc2626;
-  border-color: color-mix(in srgb, #dc2626 70%, #000);
-  box-shadow: 0 4px 14px color-mix(in srgb, #dc2626 32%, transparent);
+.notifications-detail-card--danger .notifications-detail-card__cat {
+  color: #dc2626;
 }
 
 .notifications-feed__item--danger {
@@ -451,36 +582,6 @@ html.dark .admin-app .question-chat-bubble.notifications-detail-bubble--danger {
 
 .notifications-feed__item--danger .notifications-feed__cat {
   color: #dc2626;
-}
-
-.notifications-detail-bubble__rows {
-  margin-top: 0.65rem;
-  padding-top: 0.55rem;
-  border-top: 1px solid color-mix(in srgb, var(--border-color) 70%, transparent);
-  display: grid;
-  gap: 0.4rem;
-}
-
-.notifications-detail-bubble__row {
-  display: grid;
-  gap: 0.1rem;
-  font-size: 0.78rem;
-}
-
-.notifications-detail-bubble__row dt {
-  color: var(--text-tertiary);
-  font-weight: 600;
-}
-
-.notifications-detail-bubble__row dd {
-  color: var(--text-primary);
-  word-break: break-word;
-}
-
-.notifications-thread__cta {
-  display: flex;
-  justify-content: flex-start;
-  padding: 0.15rem 0 0.35rem 2.2rem;
 }
 
 @media (max-width: 768px) {
@@ -627,22 +728,34 @@ html.dark .admin-app .question-chat-bubble.notifications-detail-bubble--danger {
     flex: 1;
     border: 0;
     border-radius: 0;
+    background: #eef1f5;
+  }
+
+  html.dark .member-app .notifications-detail .notifications-thread,
+  html.dark .admin-app .notifications-detail .notifications-thread {
     background: var(--bg-secondary);
   }
 
   .member-app .notifications-thread__messages,
   .admin-app .notifications-thread__messages {
-    padding: 0.85rem 0.75rem 1.5rem;
+    padding: 0.85rem 0.7rem 1.5rem;
   }
 
-  .member-app .notifications-thread__cta,
-  .admin-app .notifications-thread__cta {
-    padding-left: 2.25rem;
+  .member-app .notifications-detail-card,
+  .admin-app .notifications-detail-card {
+    width: 100%;
+    max-width: none;
   }
 
-  .member-app .notifications-thread__cta--desktop,
-  .admin-app .notifications-thread__cta--desktop {
-    display: none !important;
+  .member-app .notifications-detail-card__row,
+  .admin-app .notifications-detail-card__row {
+    grid-template-columns: 1fr;
+    gap: 0.12rem;
+  }
+
+  .member-app .notifications-detail-card__row dd,
+  .admin-app .notifications-detail-card__row dd {
+    text-align: left;
   }
 }
 
