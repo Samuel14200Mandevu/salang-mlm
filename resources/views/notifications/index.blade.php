@@ -278,9 +278,7 @@ document.addEventListener('DOMContentLoaded', function () {
     var destroySelectedForm = document.getElementById('notificationsDestroySelectedForm');
     var pageRoot = document.querySelector('.notifications-page');
     var selectModeBtn = document.getElementById('notificationsSelectModeBtn');
-    var selectModeBtnText = document.getElementById('notificationsSelectModeBtnText');
     var selectModeBtnDesktop = document.getElementById('notificationsSelectModeBtnDesktop');
-    var quickActions = document.getElementById('notificationsQuickActions');
 
     if (!feed || !selectBar) return;
 
@@ -324,7 +322,6 @@ document.addEventListener('DOMContentLoaded', function () {
         if (pageRoot) pageRoot.classList.add('is-selecting');
         feed.classList.add('is-selecting');
         selectBar.hidden = false;
-        if (quickActions) quickActions.hidden = true;
         selected.clear();
         if (seedId) selected.add(seedId);
         syncUi();
@@ -339,7 +336,6 @@ document.addEventListener('DOMContentLoaded', function () {
         if (pageRoot) pageRoot.classList.remove('is-selecting');
         feed.classList.remove('is-selecting');
         selectBar.hidden = true;
-        if (quickActions) quickActions.hidden = false;
         syncUi();
     }
 
@@ -403,7 +399,6 @@ document.addEventListener('DOMContentLoaded', function () {
     }
 
     if (selectModeBtn) selectModeBtn.addEventListener('click', startSelectMode);
-    if (selectModeBtnText) selectModeBtnText.addEventListener('click', startSelectMode);
     if (selectModeBtnDesktop) selectModeBtnDesktop.addEventListener('click', startSelectMode);
     if (selectCancel) selectCancel.addEventListener('click', exitSelect);
 
