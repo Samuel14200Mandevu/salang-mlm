@@ -83,6 +83,8 @@
                             class="publication-show-cover__media"
                             loading="eager"
                             decoding="async"
+                            fetchpriority="high"
+                            referrerpolicy="no-referrer-when-downgrade"
                         >
                     </button>
                 @endif

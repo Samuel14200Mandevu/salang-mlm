@@ -114,7 +114,7 @@ class StorePublicationRequest extends FormRequest
     {
         return [
             'medias.*.file' => 'Un des fichiers joints est invalide ou incomplet.',
-            'medias.*.mimes' => 'Fichiers acceptés : JPG, PNG, WebP, MP4, MOV ou PDF (pas HEIC).',
+            'medias.*.mimes' => 'Fichiers acceptés : JPG, PNG, WebP, MP4, MOV ou PDF. Sur iPhone, les HEIC sont convertis automatiquement ; sinon choisissez JPG.',
             'medias.*.max' => 'Chaque fichier ne doit pas dépasser 20 Mo (évite le délai Cloudflare).',
         ];
     }

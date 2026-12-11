@@ -90,7 +90,7 @@
                    name="medias[]"
                    id="medias"
                    class="sr-only"
-                   accept="image/jpeg,image/png,image/webp,video/mp4,video/quicktime,application/pdf,.pdf"
+                   accept="image/*,image/heic,image/heif,.heic,.heif,image/jpeg,image/png,image/webp,video/mp4,video/quicktime,application/pdf,.pdf"
                    multiple>
         </div>
     </div>
@@ -278,15 +278,81 @@
         });
     }
 
-    function addFiles(fileList, acceptKind) {
-        const incoming = Array.from(fileList || []);
-        incoming.forEach(function (file) {
-            if (dataTransfer.files.length >= 10) return;
-            if (acceptKind === 'image' && !file.type.startsWith('image/')) return;
-            if (acceptKind === 'video' && !file.type.startsWith('video/')) return;
-            if (acceptKind === 'pdf' && file.type !== 'application/pdf' && !/\.pdf$/i.test(file.name)) return;
-            dataTransfer.items.add(file);
+    function isHeicLike(file) {
+        const type = String(file.type || '').toLowerCase();
+        const name = String(file.name || '').toLowerCase();
+        return type === 'image/heic'
+            || type === 'image/heif'
+            || /\.heic$/i.test(name)
+            || /\.heif$/i.test(name);
+    }
+
+    function needsJpegTranscode(file) {
+        if (!file || !String(file.type || '').startsWith('image/')) {
+            // iOS envoie parfois un type vide pour HEIC
+            return isHeicLike(file) || /\.heic$/i.test(String(file.name || '')) || /\.heif$/i.test(String(file.name || ''));
+        }
+        return isHeicLike(file);
+    }
+
+    function transcodeImageToJpeg(file) {
+        return createImageBitmap(file).then(function (bitmap) {
+            const canvas = document.createElement('canvas');
+            canvas.width = bitmap.width;
+            canvas.height = bitmap.height;
+            const ctx = canvas.getContext('2d');
+            if (!ctx) {
+                bitmap.close();
+                return Promise.reject(new Error('Canvas indisponible'));
+            }
+            ctx.drawImage(bitmap, 0, 0);
+            bitmap.close();
+            return new Promise(function (resolve, reject) {
+                canvas.toBlob(function (blob) {
+                    if (!blob) {
+                        reject(new Error('Conversion image impossible'));
+                        return;
+                    }
+                    const base = String(file.name || 'photo').replace(/\.(heic|heif|jpeg|jpg|png|webp)$/i, '');
+                    resolve(new File([blob], base + '.jpg', {
+                        type: 'image/jpeg',
+                        lastModified: Date.now(),
+                    }));
+                }, 'image/jpeg', 0.88);
+            });
         });
+    }
+
+    async function normalizeImageFile(file) {
+        if (!needsJpegTranscode(file)) {
+            return file;
+        }
+        try {
+            return await transcodeImageToJpeg(file);
+        } catch (err) {
+            window.alert('Cette photo (HEIC) n’a pas pu être convertie. Choisissez JPG/PNG, ou désactivez « Formats haute efficacité » dans Réglages → Appareil photo.');
+            throw err;
+        }
+    }
+
+    async function addFiles(fileList, acceptKind) {
+        const incoming = Array.from(fileList || []);
+        for (let i = 0; i < incoming.length; i++) {
+            if (dataTransfer.files.length >= 10) break;
+            let file = incoming[i];
+            if (acceptKind === 'image' && !(String(file.type || '').startsWith('image/') || isHeicLike(file))) continue;
+            if (acceptKind === 'video' && !String(file.type || '').startsWith('video/')) continue;
+            if (acceptKind === 'pdf' && file.type !== 'application/pdf' && !/\.pdf$/i.test(file.name)) continue;
+
+            if (acceptKind === 'image' || acceptKind === 'all' || String(file.type || '').startsWith('image/') || isHeicLike(file)) {
+                try {
+                    file = await normalizeImageFile(file);
+                } catch (e) {
+                    continue;
+                }
+            }
+            dataTransfer.items.add(file);
+        }
         syncInputFiles();
         renderPreview();
     }
@@ -296,7 +362,8 @@
             if (!input) return;
             const kind = btn.getAttribute('data-attach');
             if (kind === 'image') {
-                input.accept = 'image/jpeg,image/png,image/webp';
+                // image/* + HEIC : nécessaire pour la pellicule iPhone
+                input.accept = 'image/*,image/heic,image/heif,.heic,.heif,image/jpeg,image/png,image/webp';
             } else if (kind === 'video') {
                 input.accept = 'video/mp4,video/quicktime';
             } else {
@@ -310,7 +377,7 @@
 
     input?.addEventListener('change', function () {
         addFiles(input.files, input.dataset.attachKind || 'all');
-        input.accept = 'image/jpeg,image/png,image/webp,video/mp4,video/quicktime,application/pdf,.pdf';
+        input.accept = 'image/*,image/heic,image/heif,.heic,.heif,image/jpeg,image/png,image/webp,video/mp4,video/quicktime,application/pdf,.pdf';
         syncInputFiles();
     });
 
@@ -466,7 +533,7 @@
         return body;
     }
 
-    form?.addEventListener('submit', function (e) {
+    form?.addEventListener('submit', async function (e) {
         e.preventDefault();
         if (submitting) return;
 
@@ -493,6 +560,23 @@
         submitting = true;
         lockUi(true);
         openProgressSheet();
+        if (subEl) subEl.textContent = 'Préparation des médias…';
+
+        try {
+            const next = new DataTransfer();
+            const files = Array.from(dataTransfer.files);
+            for (let i = 0; i < files.length; i++) {
+                next.items.add(await normalizeImageFile(files[i]));
+            }
+            dataTransfer = next;
+            syncInputFiles();
+            renderPreview();
+        } catch (err) {
+            submitting = false;
+            lockUi(false);
+            showProgressError('Conversion photo impossible (HEIC). Réessayez en JPG.');
+            return;
+        }
 
         const action = form.action || form.getAttribute('action') || window.location.href;
         const body = buildBody();

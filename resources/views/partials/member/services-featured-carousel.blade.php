@@ -37,12 +37,22 @@
                        :tabindex="slideTabIndex({{ $loop->index }})">
                         <div class="services-featured__media">
                             @if($cover && $cover->type === 'photo')
-                                <img src="{{ $cover->url }}" alt="" loading="lazy" decoding="async">
+                                {{-- eager : lazy + transform carrousel casse souvent les images sur iOS Safari --}}
+                                <img src="{{ $cover->url }}"
+                                     alt=""
+                                     loading="{{ $loop->index === 0 ? 'eager' : 'lazy' }}"
+                                     decoding="async"
+                                     @if($loop->index === 0) fetchpriority="high" @endif
+                                     referrerpolicy="no-referrer-when-downgrade">
                             @elseif($cover && $cover->type === 'video')
-                                <img src="{{ $cover->thumbnail_url }}" alt="" loading="lazy" decoding="async">
+                                <img src="{{ $cover->thumbnail_url }}"
+                                     alt=""
+                                     loading="{{ $loop->index === 0 ? 'eager' : 'lazy' }}"
+                                     decoding="async"
+                                     referrerpolicy="no-referrer-when-downgrade">
                                 <span class="services-featured__play" aria-hidden="true">▶</span>
                             @else
-                                <img src="{{ asset('images/salang_logo.webp') }}" alt="" class="services-featured__placeholder-logo" loading="lazy">
+                                <img src="{{ asset('images/salang_logo.webp') }}" alt="" class="services-featured__placeholder-logo" loading="eager">
                             @endif
                             <span class="services-featured__date badge badge-info">
                                 <svg class="services-featured__date-icon" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
