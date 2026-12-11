@@ -593,48 +593,12 @@
   padding: 0.35rem 0.15rem 0.15rem;
 }
 
-.member-app .shop-product-card__prices {
-  display: flex;
-  flex-direction: column;
-  gap: 0.15rem;
-  min-width: 0;
-}
-
 .member-app .shop-product-card__price {
-  display: inline-flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: 0.35rem;
   font-size: 1.0625rem !important;
   font-weight: 800 !important;
   letter-spacing: -0.02em;
   color: var(--color-primary-600) !important;
   font-variant-numeric: tabular-nums;
-}
-
-.member-app .shop-product-card__price-label {
-  font-size: 0.65rem;
-  font-weight: 700;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-  color: var(--text-tertiary);
-}
-
-.member-app .shop-product-card__price-half {
-  display: inline-flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: 0.3rem;
-  font-size: 0.8125rem;
-  font-weight: 650;
-  color: var(--text-secondary);
-  font-variant-numeric: tabular-nums;
-}
-
-.member-app .shop-product-card__price-half-pv {
-  font-size: 0.65rem;
-  font-weight: 600;
-  color: var(--text-tertiary);
 }
 
 .member-app .shop-detail-prices {
