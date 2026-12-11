@@ -1,3 +1,22 @@
+function decodeBase64Utf8(raw) {
+    const binary = atob(raw);
+    // atob → octets Latin-1 ; reconstruire l’UTF-8 (évite « rÃ©ussi »).
+    if (typeof TextDecoder !== 'undefined') {
+        const bytes = new Uint8Array(binary.length);
+        for (let i = 0; i < binary.length; i += 1) {
+            bytes[i] = binary.charCodeAt(i);
+        }
+        return new TextDecoder('utf-8').decode(bytes);
+    }
+    return decodeURIComponent(
+        Array.prototype.map
+            .call(binary, function (c) {
+                return '%' + ('00' + c.charCodeAt(0).toString(16)).slice(-2);
+            })
+            .join('')
+    );
+}
+
 function decodeWalletTxPayload(raw) {
     if (!raw) {
         return null;
@@ -6,7 +25,7 @@ function decodeWalletTxPayload(raw) {
     try {
         // Prefer base64 (évite les soucis d’attributs HTML / apostrophes).
         if (/^[A-Za-z0-9+/=]+$/.test(raw) && raw.length % 4 === 0) {
-            return JSON.parse(atob(raw));
+            return JSON.parse(decodeBase64Utf8(raw));
         }
     } catch (e) {
         // fall through to JSON
@@ -48,7 +67,13 @@ function initWalletTxSheet() {
             return;
         }
         iconRoot.querySelectorAll('[data-icon]').forEach(function (svg) {
-            svg.hidden = svg.getAttribute('data-icon') !== name;
+            const show = svg.getAttribute('data-icon') === name;
+            svg.hidden = !show;
+            if (show) {
+                svg.removeAttribute('hidden');
+            } else {
+                svg.setAttribute('hidden', 'hidden');
+            }
         });
     }
 
