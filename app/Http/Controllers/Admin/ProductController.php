@@ -27,6 +27,77 @@ class ProductController extends Controller
     }
 
     /**
+     * Harmonise prix flacon / prix de base et détecte un POST vidé (image trop lourde).
+     */
+    private function prepareProductRequest(Request $request): ?\Illuminate\Http\RedirectResponse
+    {
+        // Si PHP a vidé le body (post/upload max), tous les required échouent à tort
+        if (! $request->has('name') && ! $request->has('slug') && ! $request->hasFile('image')) {
+            return redirect()
+                ->back()
+                ->withInput()
+                ->with('error', 'Aucune donnée reçue. Si vous avez changé l’image, utilisez un fichier JPG/PNG/WEBP de moins de 2 Mo, puis réessayez.');
+        }
+
+        $price = $request->input('price');
+        $fullPrice = $request->input('full_price');
+
+        if (($price === null || $price === '') && $fullPrice !== null && $fullPrice !== '') {
+            $request->merge(['price' => $fullPrice]);
+        }
+
+        if (($fullPrice === null || $fullPrice === '') && $price !== null && $price !== '') {
+            $request->merge(['full_price' => $price]);
+        }
+
+        // Stock peut être décimal (½ flacons) : normaliser pour la validation
+        if ($request->filled('stock')) {
+            $request->merge(['stock' => (string) $request->input('stock')]);
+        }
+
+        return null;
+    }
+
+    private function productValidationRules(?int $productId = null): array
+    {
+        $uniqueSlug = $productId
+            ? 'unique:products,slug,'.$productId
+            : 'unique:products,slug';
+        $uniqueSku = $productId
+            ? 'unique:products,sku,'.$productId
+            : 'unique:products,sku';
+        $uniqueEan = $productId
+            ? 'unique:products,ean,'.$productId
+            : 'unique:products,ean';
+
+        return [
+            'name' => 'required|string|max:255',
+            'slug' => 'required|string|max:255|'.$uniqueSlug,
+            'description' => 'nullable|string',
+            'price' => 'required|numeric|min:0',
+            'member_price' => 'nullable|numeric|min:0',
+            'half_price' => 'nullable|numeric|min:0',
+            'half_pv' => 'nullable|integer|min:0',
+            'full_price' => 'nullable|numeric|min:0',
+            'full_pv' => 'nullable|integer|min:0',
+            'pv_value' => 'nullable|integer|min:0|max:1000',
+            'cost' => 'nullable|numeric|min:0',
+            'stock' => 'required|numeric|min:0',
+            'min_stock' => 'nullable|numeric|min:0|max:100000',
+            'expires_at' => 'nullable|date',
+            'sku' => 'nullable|string|max:255|'.$uniqueSku,
+            'ean' => 'nullable|string|max:32|'.$uniqueEan,
+            'category' => 'nullable|string|max:255',
+            'unit' => 'nullable|string|max:255',
+            'packaging' => 'nullable|string|max:255',
+            'dosage' => 'nullable|string|max:255',
+            'image' => 'nullable|image|mimes:jpeg,png,jpg,gif,webp|max:2048',
+            'is_active' => 'nullable|boolean',
+            'is_featured' => 'nullable|boolean',
+        ];
+    }
+
+    /**
      * Liste des produits
      */
     public function index(Request $request)
@@ -126,31 +197,11 @@ class ProductController extends Controller
      */
     public function store(Request $request)
     {
-        $request->validate([
-            'name' => 'required|string|max:255',
-            'slug' => 'required|string|max:255|unique:products',
-            'description' => 'nullable|string',
-            'price' => 'required|numeric|min:0',
-            'member_price' => 'nullable|numeric|min:0',
-            'half_price' => 'nullable|numeric|min:0',
-            'half_pv' => 'nullable|integer|min:0',
-            'full_price' => 'nullable|numeric|min:0',
-            'full_pv' => 'nullable|integer|min:0',
-            'pv_value' => 'nullable|integer|min:0|max:1000',
-            'cost' => 'nullable|numeric|min:0',
-            'stock' => 'required|integer|min:0',
-            'min_stock' => 'nullable|integer|min:0|max:100000',
-            'expires_at' => 'nullable|date',
-            'sku' => 'nullable|string|max:255|unique:products',
-            'ean' => 'nullable|string|max:32|unique:products,ean',
-            'category' => 'nullable|string|max:255',
-            'unit' => 'nullable|string|max:255',
-            'packaging' => 'nullable|string|max:255',
-            'dosage' => 'nullable|string|max:255',
-            'image' => 'nullable|image|mimes:jpeg,png,jpg,gif,webp|max:2048',
-            'is_active' => 'nullable|boolean',
-            'is_featured' => 'nullable|boolean',
-        ]);
+        if ($redirect = $this->prepareProductRequest($request)) {
+            return $redirect;
+        }
+
+        $request->validate($this->productValidationRules());
 
         $data = $request->all();
         $data['pv_value'] = $request->pv_value ?? $this->getDefaultPV();
@@ -211,31 +262,11 @@ class ProductController extends Controller
     {
         $product = Product::findOrFail($id);
 
-        $request->validate([
-            'name' => 'required|string|max:255',
-            'slug' => 'required|string|max:255|unique:products,slug,' . $id,
-            'description' => 'nullable|string',
-            'price' => 'required|numeric|min:0',
-            'member_price' => 'nullable|numeric|min:0',
-            'half_price' => 'nullable|numeric|min:0',
-            'half_pv' => 'nullable|integer|min:0',
-            'full_price' => 'nullable|numeric|min:0',
-            'full_pv' => 'nullable|integer|min:0',
-            'pv_value' => 'nullable|integer|min:0|max:1000',
-            'cost' => 'nullable|numeric|min:0',
-            'stock' => 'required|integer|min:0',
-            'min_stock' => 'nullable|integer|min:0|max:100000',
-            'expires_at' => 'nullable|date',
-            'sku' => 'nullable|string|max:255|unique:products,sku,' . $id,
-            'ean' => 'nullable|string|max:32|unique:products,ean,' . $id,
-            'category' => 'nullable|string|max:255',
-            'unit' => 'nullable|string|max:255',
-            'packaging' => 'nullable|string|max:255',
-            'dosage' => 'nullable|string|max:255',
-            'image' => 'nullable|image|mimes:jpeg,png,jpg,gif,webp|max:2048',
-            'is_active' => 'nullable|boolean',
-            'is_featured' => 'nullable|boolean',
-        ]);
+        if ($redirect = $this->prepareProductRequest($request)) {
+            return $redirect;
+        }
+
+        $request->validate($this->productValidationRules((int) $id));
 
         $data = $request->all();
         $data['pv_value'] = $request->pv_value ?? $this->getDefaultPV();

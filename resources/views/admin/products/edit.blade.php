@@ -38,6 +38,10 @@
         <div class="p-3 salang-flash-success border rounded-lg text-sm">{{ session('success') }}</div>
     @endif
 
+    @if(session('error'))
+        <div class="p-3 salang-flash-error border rounded-lg text-sm">{{ session('error') }}</div>
+    @endif
+
     @if($errors->any())
         <div class="p-3 salang-flash-error border rounded-lg text-sm">
             <ul class="list-disc list-inside space-y-0.5">

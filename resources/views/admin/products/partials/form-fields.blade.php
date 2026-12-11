@@ -9,6 +9,18 @@
         return old($field, $default);
     };
     $pvOptions = [15, 20, 25, 30, 35, 40, 45, 50, 55, 75, 100];
+    $currentPv = (int) $val('pv_value', 0);
+    if ($currentPv > 0 && ! in_array($currentPv, $pvOptions, true)) {
+        $pvOptions[] = $currentPv;
+        sort($pvOptions);
+    }
+    $stockInput = $val('stock', 0);
+    if ($stockInput !== null && $stockInput !== '') {
+        $stockInput = rtrim(rtrim(number_format((float) $stockInput, 2, '.', ''), '0'), '.');
+        if ($stockInput === '') {
+            $stockInput = '0';
+        }
+    }
     $currentImage = $isEdit && $product->image && file_exists(storage_path('app/public/products/'.$product->image))
         ? asset('storage/products/'.$product->image)
         : null;
@@ -106,14 +118,23 @@
             </div>
             <div class="product-form-grid product-form-grid--4">
                 <div class="form-group">
-                    <label for="full_price">Prix flacon (USD)</label>
+                    <label for="full_price">Prix flacon (USD) <span class="required">*</span></label>
                     <input type="number"
                            id="full_price"
                            name="full_price"
                            step="0.01"
-                           value="{{ $val('full_price') }}"
-                           class="form-control"
-                           placeholder="0.00">
+                           min="0"
+                           value="{{ $val('full_price', $val('price')) }}"
+                           class="form-control @error('full_price') form-control-error @enderror @error('price') form-control-error @enderror"
+                           placeholder="0.00"
+                           required
+                           oninput="var p=document.getElementById('price'); if(p){p.value=this.value;}">
+                    @error('full_price')
+                        <p class="field-error">{{ $message }}</p>
+                    @enderror
+                    @error('price')
+                        <p class="field-error">{{ $message }}</p>
+                    @enderror
                 </div>
                 <div class="form-group">
                     <label for="full_pv">PV flacon</label>
@@ -144,18 +165,17 @@
                            placeholder="0">
                 </div>
                 <div class="form-group">
-                    <label for="price">Prix de base (USD) <span class="required">*</span></label>
+                    <label for="price">Prix de base (USD)</label>
                     <input type="number"
                            id="price"
                            name="price"
                            step="0.01"
-                           value="{{ $val('price') }}"
+                           min="0"
+                           value="{{ $val('price', $val('full_price')) }}"
                            class="form-control @error('price') form-control-error @enderror"
                            placeholder="0.00"
-                           required>
-                    @error('price')
-                        <p class="field-error">{{ $message }}</p>
-                    @enderror
+                           oninput="var f=document.getElementById('full_price'); if(f && !f.value){f.value=this.value;}">
+                    <span class="help-text">Aligné sur le prix flacon si vide</span>
                 </div>
                 <div class="form-group">
                     <label for="member_price">Prix membre (USD)</label>
@@ -247,7 +267,8 @@
                            id="stock"
                            name="stock"
                            min="0"
-                           value="{{ $val('stock', 0) }}"
+                           step="0.5"
+                           value="{{ $stockInput }}"
                            class="form-control @error('stock') form-control-error @enderror"
                            required>
                     @if($isEdit)
