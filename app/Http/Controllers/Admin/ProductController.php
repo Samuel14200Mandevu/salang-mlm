@@ -38,7 +38,7 @@ class ProductController extends Controller
             return redirect()
                 ->back()
                 ->withInput()
-                ->with('error', 'Aucune donnée reçue. Si vous avez changé la photo, utilisez un JPG/PNG/WEBP de moins de 5 Mo (sur iPhone, la photo est convertie automatiquement), puis réessayez.');
+                ->with('error', 'Aucune donnée reçue. Si vous avez changé la photo, utilisez un JPG/PNG/WEBP de moins de 10 Mo (sur iPhone/Android la photo est convertie automatiquement), puis réessayez.');
         }
 
         $price = $request->input('price');
@@ -93,7 +93,8 @@ class ProductController extends Controller
             'unit' => 'nullable|string|max:255',
             'packaging' => 'nullable|string|max:255',
             'dosage' => 'nullable|string|max:255',
-            'image' => 'nullable|file|max:5120|mimes:jpeg,png,jpg,gif,webp,heic,heif',
+            // mimetypes souple : iOS/Android envoient parfois octet-stream / type vide
+            'image' => 'nullable|file|max:10240|mimetypes:image/jpeg,image/png,image/gif,image/webp,image/heic,image/heif,image/heic-sequence,image/heif-sequence,application/octet-stream',
             'is_active' => 'nullable|boolean',
             'is_featured' => 'nullable|boolean',
         ];
@@ -213,10 +214,14 @@ class ProductController extends Controller
         $data['member_price'] = $request->filled('member_price') ? $request->input('member_price') : null;
         
         if ($request->hasFile('image')) {
-            $data['image'] = $this->imageStorage->store(
-                $request->file('image'),
-                (string) $request->input('name', 'product')
-            );
+            try {
+                $data['image'] = $this->imageStorage->store(
+                    $request->file('image'),
+                    (string) $request->input('name', 'product')
+                );
+            } catch (\InvalidArgumentException $e) {
+                return redirect()->back()->withInput()->with('error', $e->getMessage());
+            }
         }
 
         $data['is_active'] = $request->has('is_active');
@@ -277,7 +282,11 @@ class ProductController extends Controller
         $data['member_price'] = $request->filled('member_price') ? $request->input('member_price') : null;
 
         if ($request->hasFile('image')) {
-            $data['image'] = $this->imageStorage->replace($product, $request->file('image'));
+            try {
+                $data['image'] = $this->imageStorage->replace($product, $request->file('image'));
+            } catch (\InvalidArgumentException $e) {
+                return redirect()->back()->withInput()->with('error', $e->getMessage());
+            }
         }
 
         $data['is_active'] = $request->has('is_active');

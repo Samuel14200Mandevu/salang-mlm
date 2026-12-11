@@ -319,9 +319,9 @@
         <section class="product-form-section">
             <div class="product-form-section__head">
                 <h3>Photo produit</h3>
-                <p>Visible en pharmacie · JPG/PNG/WEBP · iPhone OK · max 5 Mo</p>
+                <p>Visible en pharmacie · JPG/PNG/WEBP · iPhone & Android · max 10 Mo</p>
             </div>
-            <label class="image-dropzone" id="imagePreview" for="imageInput">
+            <div class="image-dropzone" id="imagePreview">
                 @if($currentImage)
                     <img src="{{ $currentImage }}" alt="{{ $isEdit ? $product->name : 'Aperçu' }}" id="imagePreviewImg">
                 @else
@@ -332,16 +332,18 @@
                         <span>{{ $isEdit ? 'Toucher pour changer la photo' : 'Toucher pour ajouter une photo' }}</span>
                     </div>
                 @endif
-            </label>
-            {{-- sr-only (pas display:none) : requis pour iOS/Android --}}
-            <input type="file"
-                   id="imageInput"
-                   name="image"
-                   class="sr-only"
-                   accept="image/*,image/heic,image/heif,.heic,.heif,image/jpeg,image/png,image/webp,image/gif,.jpg,.jpeg,.png,.webp,.gif">
-            <button type="button" class="btn btn-outline w-full mt-2" id="imagePickBtn">
+                {{-- Input en overlay : le plus fiable sur iOS/Android (pas de click() JS) --}}
+                <input type="file"
+                       id="imageInput"
+                       name="image"
+                       class="image-dropzone__file"
+                       accept="image/*,image/heic,image/heif,.heic,.heif"
+                       aria-label="{{ $isEdit ? 'Changer la photo produit' : 'Ajouter une photo produit' }}">
+            </div>
+            <label for="imageInput" class="btn btn-outline w-full mt-2 image-pick-label">
                 {{ $isEdit && $currentImage ? 'Changer la photo' : 'Choisir une photo' }}
-            </button>
+            </label>
+            <p class="help-text mt-2" id="imagePickStatus" hidden></p>
             @error('image')
                 <p class="field-error">{{ $message }}</p>
             @enderror

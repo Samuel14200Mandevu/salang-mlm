@@ -97,6 +97,7 @@
 textarea.form-control { resize: vertical; min-height: 6rem; }
 
 .image-dropzone {
+    position: relative;
     width: 100%;
     aspect-ratio: 1 / 1;
     max-height: 16rem;
@@ -110,33 +111,44 @@ textarea.form-control { resize: vertical; min-height: 6rem; }
     cursor: pointer;
     transition: border-color 0.15s ease, background 0.15s ease;
     -webkit-tap-highlight-color: transparent;
+    touch-action: manipulation;
 }
-.image-dropzone.sr-only,
-input.sr-only {
+/* Couvre toute la zone : ouvre la pellicule sans input.click() (iOS/Android) */
+.image-dropzone__file {
     position: absolute !important;
-    width: 1px !important;
-    height: 1px !important;
+    inset: 0 !important;
+    width: 100% !important;
+    height: 100% !important;
+    margin: 0 !important;
     padding: 0 !important;
-    margin: -1px !important;
-    overflow: hidden !important;
-    clip: rect(0, 0, 0, 0) !important;
-    white-space: nowrap !important;
+    opacity: 0 !important;
     border: 0 !important;
+    cursor: pointer;
+    font-size: 100px; /* iOS agrandit la zone cliquable du file input */
+    z-index: 3;
 }
-input#imageInput.sr-only {
-    /* Visible au sens accessibilité mais hors écran — iOS ouvre la pellicule */
-    position: absolute !important;
+.image-pick-label {
+    cursor: pointer;
+    text-align: center;
+    -webkit-tap-highlight-color: transparent;
+    touch-action: manipulation;
 }
-.image-dropzone:hover {
+.image-dropzone:hover,
+.image-dropzone:focus-within {
     border-color: var(--primary);
     background: color-mix(in srgb, var(--primary) 4%, var(--bg-secondary));
 }
 .image-dropzone img {
+    position: relative;
+    z-index: 1;
     width: 100%;
     height: 100%;
     object-fit: cover;
+    pointer-events: none;
 }
 .image-dropzone__empty {
+    position: relative;
+    z-index: 1;
     display: flex;
     flex-direction: column;
     align-items: center;
@@ -146,6 +158,7 @@ input#imageInput.sr-only {
     font-weight: 600;
     padding: 1rem;
     text-align: center;
+    pointer-events: none;
 }
 
 .product-form-toggles {
