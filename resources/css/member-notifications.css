@@ -612,6 +612,14 @@ html.dark .notifications-detail-card__cta {
     border-bottom: 1px solid var(--border-light);
   }
 
+  .member-app .notifications-thread-bar__actions,
+  .admin-app .notifications-thread-bar__actions {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    flex-shrink: 0;
+  }
+
   .member-app .notifications-thread-bar__menu,
   .admin-app .notifications-thread-bar__menu {
     position: relative;
@@ -629,6 +637,7 @@ html.dark .notifications-detail-card__cta {
     border: 1px solid var(--border-light);
     background: var(--bg-card);
     color: var(--text-primary);
+    text-decoration: none;
   }
 
   .member-app .notifications-thread-bar__dropdown,

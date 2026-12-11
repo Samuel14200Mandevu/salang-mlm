@@ -22,7 +22,16 @@
             </div>
         </div>
 
-        <div class="notifications-thread-bar__menu" @click.outside="menuOpen = false">
+        <div class="notifications-thread-bar__actions">
+            <a href="{{ route('admin.notifications.index') }}"
+               class="notifications-thread-bar__icon-btn"
+               aria-label="Retour aux notifications">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2.2" aria-hidden="true">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7"/>
+                </svg>
+            </a>
+
+            <div class="notifications-thread-bar__menu" @click.outside="menuOpen = false">
             <button type="button"
                     class="notifications-thread-bar__icon-btn"
                     @click="menuOpen = !menuOpen"
@@ -60,6 +69,7 @@
                         Supprimer
                     </button>
                 </form>
+            </div>
             </div>
         </div>
     </header>
