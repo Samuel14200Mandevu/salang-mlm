@@ -51,9 +51,9 @@
     <form action="{{ route('admin.products.update', $product->id) }}"
           method="POST"
           enctype="multipart/form-data"
-          class="animate-fadeInUp">
+          class="animate-fadeInUp"
+          id="adminProductUpdateForm">
         @csrf
-        @method('PUT')
         @include('admin.products.partials.form-fields', [
             'product' => $product,
             'categories' => $categories ?? [],

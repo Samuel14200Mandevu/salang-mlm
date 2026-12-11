@@ -789,7 +789,8 @@ Route::prefix('pv')->name('pv.')->group(function () {
             Route::get('/stock/history', [AdminProductController::class, 'stockHistory'])->name('stock-history');
             Route::get('/{id}', [AdminProductController::class, 'show'])->name('show');
             Route::get('/{id}/edit', [AdminProductController::class, 'edit'])->name('edit');
-            Route::put('/{id}', [AdminProductController::class, 'update'])->name('update');
+            // POST accepté aussi : le spoof PUT + multipart (image) provoque un 405 si _method est perdu
+            Route::match(['put', 'patch', 'post'], '/{id}', [AdminProductController::class, 'update'])->name('update');
             Route::delete('/{id}', [AdminProductController::class, 'destroy'])->name('destroy');
             Route::get('/{id}/stock', [AdminProductController::class, 'stock'])->name('stock');
             Route::post('/{id}/stock', [AdminProductController::class, 'updateStock'])->name('stock.update');
