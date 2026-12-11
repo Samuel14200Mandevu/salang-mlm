@@ -34,18 +34,46 @@
                     <path stroke-linecap="round" stroke-linejoin="round" d="M3 4a1 1 0 011-1h16a1 1 0 011 1v2.586a1 1 0 01-.293.707l-6.414 6.414a1 1 0 00-.293.707V17l-4 4v-6.586a1 1 0 00-.293-.707L3.293 7.293A1 1 0 013 6.586V4z"/>
                 </svg>
             </button>
-            @if(($unreadCount ?? 0) > 0)
-                <form action="{{ route('notifications.mark-all-read') }}" method="POST" class="inline-flex">
-                    @csrf
-                    <button type="submit" class="shop-banner-icon-btn" aria-label="Tout marquer comme lu">
-                        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2" aria-hidden="true">
-                            <path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/>
-                        </svg>
-                    </button>
-                </form>
+            @if(($totalCount ?? 0) > 0)
+                <button type="button"
+                        class="shop-banner-icon-btn"
+                        id="notificationsSelectModeBtn"
+                        aria-label="Sélectionner pour supprimer"
+                        title="Sélectionner">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2" aria-hidden="true">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4"/>
+                    </svg>
+                </button>
             @endif
         </div>
     </div>
+
+    @if(($unreadCount ?? 0) > 0 || ($totalCount ?? 0) > 0)
+        <div class="notifications-quick-actions" id="notificationsQuickActions">
+            @if(($unreadCount ?? 0) > 0)
+                <form action="{{ route('notifications.mark-all-read') }}" method="POST" class="notifications-quick-actions__form">
+                    @csrf
+                    <button type="submit" class="notifications-quick-actions__btn notifications-quick-actions__btn--read">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2.25" aria-hidden="true">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/>
+                        </svg>
+                        <span>Tout marquer comme lu</span>
+                    </button>
+                </form>
+            @endif
+            @if(($totalCount ?? 0) > 0)
+                <button type="button"
+                        class="notifications-quick-actions__btn notifications-quick-actions__btn--select"
+                        id="notificationsSelectModeBtnText"
+                        aria-label="Sélectionner pour supprimer">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2" aria-hidden="true">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4"/>
+                    </svg>
+                    <span>Sélectionner</span>
+                </button>
+            @endif
+        </div>
+    @endif
 
     <div class="shop-catalog-search-panel {{ $hasSearch ? 'is-open' : '' }}"
          id="notificationsSearchPanel"

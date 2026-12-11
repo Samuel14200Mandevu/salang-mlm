@@ -133,7 +133,33 @@
     margin: 0;
   }
 
+  .member-app .notifications-quick-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.45rem;
+    margin-top: 0.55rem;
+  }
+
+  .member-app .notifications-page.is-selecting {
+    padding-bottom: calc(var(--mobile-nav-height, 5rem) + 4.25rem);
+  }
+
+  .member-app .notifications-page.is-selecting ~ .member-mobile-nav-bar,
+  .member-app:has(.notifications-page.is-selecting) .member-mobile-nav-bar {
+    opacity: 0;
+    pointer-events: none;
+    transform: translateY(110%);
+  }
+
+  .member-app .notifications-select-bar {
+    bottom: 0;
+  }
+
   .member-app .notifications-page-flash {
+    margin: 0 0.75rem;
+  }
+
+  .member-app .notifications-pagination-wrap {
     margin: 0 0.75rem;
   }
 
@@ -433,6 +459,194 @@ html.dark .notifications-feed__card-meta {
 
 .notifications-feed__card--danger.is-unread {
   background: color-mix(in srgb, #dc2626 5%, #fff);
+}
+
+/* Actions rapides mobile — tout marquer / sélectionner */
+.notifications-quick-actions {
+  display: none;
+}
+
+@media (max-width: 768px) {
+  .notifications-quick-actions {
+    display: flex;
+  }
+}
+
+.notifications-quick-actions__form {
+  display: inline-flex;
+  margin: 0;
+}
+
+.notifications-quick-actions__btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  margin: 0;
+  padding: 0.42rem 0.7rem;
+  border-radius: 999px;
+  border: 1px solid rgba(15, 23, 42, 0.1);
+  background: #fff;
+  color: #1e3a5f;
+  font-size: 0.75rem;
+  font-weight: 650;
+  line-height: 1.2;
+  cursor: pointer;
+  box-shadow: 0 1px 4px rgba(15, 23, 42, 0.05);
+}
+
+.notifications-quick-actions__btn--read {
+  border-color: color-mix(in srgb, var(--color-primary-600, #1e5dad) 35%, #e5e7eb);
+  color: var(--color-primary-700, #1e5dad);
+  background: color-mix(in srgb, var(--color-primary-600, #1e5dad) 8%, #fff);
+}
+
+.notifications-quick-actions__btn--select {
+  color: #374151;
+}
+
+html.dark .notifications-quick-actions__btn {
+  background: var(--bg-card);
+  border-color: var(--border-color);
+  color: var(--text-primary);
+  box-shadow: none;
+}
+
+html.dark .notifications-quick-actions__btn--read {
+  background: color-mix(in srgb, var(--color-primary-500, #3b82f6) 14%, var(--bg-card));
+  border-color: color-mix(in srgb, var(--color-primary-500, #3b82f6) 35%, var(--border-color));
+  color: var(--color-primary-300, #93c5fd);
+}
+
+/* Mode sélection */
+.notifications-feed__check {
+  display: none;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  width: 1.35rem;
+  height: 1.35rem;
+  margin-top: 0.35rem;
+  border-radius: 999px;
+  border: 2px solid #c5cad3;
+  background: #fff;
+  color: transparent;
+}
+
+.notifications-feed__check svg {
+  width: 0.75rem;
+  height: 0.75rem;
+}
+
+.notifications-feed.is-selecting .notifications-feed__check {
+  display: inline-flex;
+}
+
+.notifications-feed.is-selecting .notifications-feed__card {
+  cursor: pointer;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+
+.notifications-feed.is-selecting .notifications-feed__card.is-selected {
+  border-color: color-mix(in srgb, var(--color-primary-600, #1e5dad) 55%, #e5e7eb);
+  background: color-mix(in srgb, var(--color-primary-600, #1e5dad) 8%, #fff);
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--color-primary-600, #1e5dad) 25%, transparent);
+}
+
+.notifications-feed.is-selecting .notifications-feed__card.is-selected .notifications-feed__check {
+  border-color: var(--color-primary-600, #1e5dad);
+  background: var(--color-primary-600, #1e5dad);
+  color: #fff;
+}
+
+html.dark .notifications-feed.is-selecting .notifications-feed__card.is-selected {
+  background: color-mix(in srgb, var(--color-primary-500, #3b82f6) 16%, var(--bg-card));
+}
+
+html.dark .notifications-feed__check {
+  background: var(--bg-card);
+  border-color: var(--border-color);
+}
+
+.notifications-select-bar {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 60;
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  padding: 0.65rem 0.85rem calc(0.65rem + env(safe-area-inset-bottom, 0px));
+  background: #fff;
+  border-top: 1px solid rgba(15, 23, 42, 0.08);
+  box-shadow: 0 -8px 24px rgba(15, 23, 42, 0.08);
+}
+
+.notifications-select-bar[hidden] {
+  display: none !important;
+}
+
+.notifications-select-bar__cancel,
+.notifications-select-bar__all {
+  border: none;
+  background: transparent;
+  color: var(--color-primary-600, #1e5dad);
+  font-size: 0.8125rem;
+  font-weight: 650;
+  padding: 0.35rem 0.25rem;
+  cursor: pointer;
+}
+
+.notifications-select-bar__count {
+  flex: 1;
+  min-width: 0;
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: #4b5563;
+  text-align: center;
+}
+
+.notifications-select-bar__form {
+  margin: 0;
+}
+
+.notifications-select-bar__delete {
+  border: none;
+  border-radius: 999px;
+  padding: 0.5rem 0.95rem;
+  background: #dc2626;
+  color: #fff;
+  font-size: 0.8125rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.notifications-select-bar__delete:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+html.dark .notifications-select-bar {
+  background: var(--bg-card);
+  border-top-color: var(--border-color);
+  box-shadow: 0 -8px 24px rgba(0, 0, 0, 0.35);
+}
+
+html.dark .notifications-select-bar__count {
+  color: var(--text-secondary);
+}
+
+/* Desktop — barre de sélection sticky bas de zone contenu */
+@media (min-width: 769px) {
+  .member-app .notifications-select-bar {
+    left: var(--sidebar-width, 16rem);
+  }
+
+  .notifications-quick-actions {
+    display: none !important;
+  }
 }
 
 /* Ancien item (compat) */

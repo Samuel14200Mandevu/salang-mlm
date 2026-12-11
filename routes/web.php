@@ -168,10 +168,11 @@ Route::middleware(['auth', 'active'])->prefix('notifications')->name('notificati
     Route::get('/', [NotificationController::class, 'index'])->name('index');
     Route::post('/mark-all-read', [NotificationController::class, 'markAllRead'])->name('mark-all-read');
     Route::post('/mark-action-feedback-read', [NotificationController::class, 'markActionFeedbackRead'])->name('mark-action-feedback-read');
+    Route::delete('/selected', [NotificationController::class, 'destroySelected'])->name('destroy-selected');
+    Route::delete('/', [NotificationController::class, 'destroyAll'])->name('destroy-all');
     Route::get('/{id}', [NotificationController::class, 'show'])->name('show');
     Route::post('/{id}/mark-as-read', [NotificationController::class, 'markAsRead'])->name('mark-read');
     Route::delete('/{id}', [NotificationController::class, 'destroy'])->name('destroy');
-    Route::delete('/', [NotificationController::class, 'destroyAll'])->name('destroy-all');
 });
 
 // ============================================================

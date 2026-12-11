@@ -115,6 +115,16 @@
             @endif
 
             @if(($totalCount ?? 0) > 0)
+                <button type="button"
+                        class="btn btn-outline btn-sm"
+                        id="notificationsSelectModeBtnDesktop"
+                        aria-label="Sélectionner pour supprimer">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2" aria-hidden="true">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4"/>
+                    </svg>
+                    <span>Sélectionner</span>
+                </button>
+
                 <form action="{{ route('notifications.destroy-all') }}"
                       method="POST"
                       class="inline"
@@ -142,14 +152,40 @@
             'notifications' => $notifications,
             'showRouteName' => 'notifications.show',
             'isFiltered' => filled($q ?? null) || $filtersActive,
+            'selectable' => true,
         ])
     </div>
 
     @if($notifications->hasPages())
-        <div class="mt-2">
+        <div class="mt-2 notifications-pagination-wrap">
             <x-salang-pagination :paginator="$notifications" />
         </div>
     @endif
+
+    {{-- Barre de sélection (longue pression / bouton Sélectionner) --}}
+    <div class="notifications-select-bar" id="notificationsSelectBar" hidden aria-live="polite">
+        <button type="button" class="notifications-select-bar__cancel" id="notificationsSelectCancel">
+            Annuler
+        </button>
+        <button type="button" class="notifications-select-bar__all" id="notificationsSelectAll">
+            Tout
+        </button>
+        <span class="notifications-select-bar__count" id="notificationsSelectCount">0 sélectionnée(s)</span>
+        <form action="{{ route('notifications.destroy-selected') }}"
+              method="POST"
+              id="notificationsDestroySelectedForm"
+              class="notifications-select-bar__form">
+            @csrf
+            @method('DELETE')
+            <div id="notificationsSelectedIds"></div>
+            <button type="button"
+                    class="notifications-select-bar__delete"
+                    id="notificationsSelectDelete"
+                    disabled>
+                Supprimer
+            </button>
+        </form>
+    </div>
 </div>
 
 @push('scripts')
@@ -228,6 +264,180 @@ document.addEventListener('DOMContentLoaded', function () {
         destroyAllForm.addEventListener('submit', function (e) {
             e.preventDefault();
             openDestroyAllDialog();
+        });
+    }
+
+    /* —— Sélection longue pression / supprimer —— */
+    var feed = document.getElementById('notificationsFeedSelectable');
+    var selectBar = document.getElementById('notificationsSelectBar');
+    var selectCount = document.getElementById('notificationsSelectCount');
+    var selectCancel = document.getElementById('notificationsSelectCancel');
+    var selectAllBtn = document.getElementById('notificationsSelectAll');
+    var selectDelete = document.getElementById('notificationsSelectDelete');
+    var selectedIdsMount = document.getElementById('notificationsSelectedIds');
+    var destroySelectedForm = document.getElementById('notificationsDestroySelectedForm');
+    var pageRoot = document.querySelector('.notifications-page');
+    var selectModeBtn = document.getElementById('notificationsSelectModeBtn');
+    var selectModeBtnText = document.getElementById('notificationsSelectModeBtnText');
+    var selectModeBtnDesktop = document.getElementById('notificationsSelectModeBtnDesktop');
+    var quickActions = document.getElementById('notificationsQuickActions');
+
+    if (!feed || !selectBar) return;
+
+    var selected = new Set();
+    var selecting = false;
+    var longPressTimer = null;
+    var longPressTriggered = false;
+    var LONG_MS = 480;
+
+    function cards() {
+        return Array.prototype.slice.call(feed.querySelectorAll('[data-notif-selectable]'));
+    }
+
+    function syncUi() {
+        cards().forEach(function (card) {
+            var id = card.getAttribute('data-notif-id');
+            card.classList.toggle('is-selected', selected.has(id));
+        });
+        var n = selected.size;
+        if (selectCount) {
+            selectCount.textContent = n <= 1
+                ? n + ' sélectionnée'
+                : n + ' sélectionnées';
+        }
+        if (selectDelete) selectDelete.disabled = n === 0;
+        if (selectedIdsMount) {
+            selectedIdsMount.innerHTML = '';
+            selected.forEach(function (id) {
+                var input = document.createElement('input');
+                input.type = 'hidden';
+                input.name = 'ids[]';
+                input.value = id;
+                selectedIdsMount.appendChild(input);
+            });
+        }
+    }
+
+    function enterSelect(seedId) {
+        if (selecting) return;
+        selecting = true;
+        if (pageRoot) pageRoot.classList.add('is-selecting');
+        feed.classList.add('is-selecting');
+        selectBar.hidden = false;
+        if (quickActions) quickActions.hidden = true;
+        selected.clear();
+        if (seedId) selected.add(seedId);
+        syncUi();
+        if (navigator.vibrate) {
+            try { navigator.vibrate(12); } catch (e) {}
+        }
+    }
+
+    function exitSelect() {
+        selecting = false;
+        selected.clear();
+        if (pageRoot) pageRoot.classList.remove('is-selecting');
+        feed.classList.remove('is-selecting');
+        selectBar.hidden = true;
+        if (quickActions) quickActions.hidden = false;
+        syncUi();
+    }
+
+    function toggleCard(card) {
+        var id = card.getAttribute('data-notif-id');
+        if (!id) return;
+        if (selected.has(id)) selected.delete(id);
+        else selected.add(id);
+        syncUi();
+        if (selected.size === 0) exitSelect();
+    }
+
+    function clearLongPress() {
+        if (longPressTimer) {
+            clearTimeout(longPressTimer);
+            longPressTimer = null;
+        }
+    }
+
+    feed.addEventListener('click', function (e) {
+        var card = e.target.closest('[data-notif-selectable]');
+        if (!card || !feed.contains(card)) return;
+
+        if (selecting) {
+            e.preventDefault();
+            e.stopPropagation();
+            toggleCard(card);
+            return;
+        }
+
+        if (longPressTriggered) {
+            e.preventDefault();
+            e.stopPropagation();
+            longPressTriggered = false;
+        }
+    }, true);
+
+    cards().forEach(function (card) {
+        card.addEventListener('touchstart', function (e) {
+            if (selecting) return;
+            longPressTriggered = false;
+            clearLongPress();
+            longPressTimer = setTimeout(function () {
+                longPressTriggered = true;
+                enterSelect(card.getAttribute('data-notif-id'));
+            }, LONG_MS);
+        }, { passive: true });
+
+        card.addEventListener('touchend', clearLongPress, { passive: true });
+        card.addEventListener('touchmove', clearLongPress, { passive: true });
+        card.addEventListener('touchcancel', clearLongPress, { passive: true });
+
+        card.addEventListener('contextmenu', function (e) {
+            e.preventDefault();
+            if (!selecting) enterSelect(card.getAttribute('data-notif-id'));
+        });
+    });
+
+    function startSelectMode() {
+        enterSelect(null);
+    }
+
+    if (selectModeBtn) selectModeBtn.addEventListener('click', startSelectMode);
+    if (selectModeBtnText) selectModeBtnText.addEventListener('click', startSelectMode);
+    if (selectModeBtnDesktop) selectModeBtnDesktop.addEventListener('click', startSelectMode);
+    if (selectCancel) selectCancel.addEventListener('click', exitSelect);
+
+    if (selectAllBtn) {
+        selectAllBtn.addEventListener('click', function () {
+            if (!selecting) enterSelect(null);
+            cards().forEach(function (card) {
+                selected.add(card.getAttribute('data-notif-id'));
+            });
+            syncUi();
+        });
+    }
+
+    if (selectDelete && destroySelectedForm) {
+        selectDelete.addEventListener('click', function () {
+            if (selected.size === 0) return;
+            var n = selected.size;
+            if (typeof window.showConfirmDialog !== 'function') {
+                destroySelectedForm.submit();
+                return;
+            }
+            window.showConfirmDialog({
+                type: 'danger',
+                title: n <= 1 ? 'Supprimer la notification' : 'Supprimer ' + n + ' notifications',
+                message: 'Cette action est définitive.',
+                confirmText: 'Supprimer',
+                onConfirm: function () {
+                    if (typeof window.closeConfirmDialog === 'function') {
+                        window.closeConfirmDialog();
+                    }
+                    destroySelectedForm.submit();
+                },
+                form: destroySelectedForm
+            });
         });
     }
 });

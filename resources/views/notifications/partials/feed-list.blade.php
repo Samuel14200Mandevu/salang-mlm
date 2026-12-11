@@ -7,13 +7,15 @@
     $emptyHint = $emptyHint ?? 'Vous n’avez pas encore de notifications.';
     $emptyFilteredHint = $emptyFilteredHint ?? 'Aucun résultat pour ces filtres.';
     $isFiltered = (bool) ($isFiltered ?? false);
+    $selectable = (bool) ($selectable ?? false);
 
     $grouped = collect($notifications->items())->groupBy(function ($notification) {
         return $notification->created_at->timezone(config('app.timezone'))->toDateString();
     });
 @endphp
 
-<div class="notifications-feed notifications-feed--operator">
+<div class="notifications-feed notifications-feed--operator {{ $selectable ? 'notifications-feed--selectable' : '' }}"
+     @if($selectable) id="notificationsFeedSelectable" @endif>
     @forelse($grouped as $dateKey => $dayNotifications)
         @php
             $dayCarbon = Carbon::parse($dateKey)->locale(app()->getLocale());
@@ -27,7 +29,16 @@
         @foreach($dayNotifications as $notification)
             @php $p = NotificationPresenter::make($notification); @endphp
             <a href="{{ route($showRouteName, $notification->id) }}"
-               class="notifications-feed__card notifications-feed__card--{{ $p->tone() }} {{ $p->isUnread() ? 'is-unread' : '' }}">
+               class="notifications-feed__card notifications-feed__card--{{ $p->tone() }} {{ $p->isUnread() ? 'is-unread' : '' }}"
+               data-notif-id="{{ $notification->id }}"
+               @if($selectable) data-notif-selectable="1" @endif>
+                @if($selectable)
+                    <span class="notifications-feed__check" aria-hidden="true">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/>
+                        </svg>
+                    </span>
+                @endif
                 <div class="notifications-feed__card-aside">
                     <span class="notifications-feed__card-logo" aria-hidden="true">
                         <img src="{{ asset('images/salang_logo.webp') }}" alt="" width="36" height="36" decoding="async" loading="lazy">

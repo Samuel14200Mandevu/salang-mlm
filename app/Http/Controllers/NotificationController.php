@@ -184,4 +184,27 @@ class NotificationController extends Controller
             ->route('notifications.index')
             ->with('success', 'Toutes les notifications ont été supprimées.');
     }
+
+    public function destroySelected(Request $request)
+    {
+        $validated = $request->validate([
+            'ids' => ['required', 'array', 'min:1'],
+            'ids.*' => ['required', 'string', 'max:64'],
+        ]);
+
+        $user = Auth::user();
+        $deleted = $user->notifications()
+            ->whereIn('id', $validated['ids'])
+            ->delete();
+
+        if ($request->expectsJson() || $request->ajax()) {
+            return response()->json(['success' => true, 'deleted' => $deleted]);
+        }
+
+        return redirect()
+            ->route('notifications.index')
+            ->with('success', $deleted <= 1
+                ? 'Notification supprimée.'
+                : $deleted.' notifications supprimées.');
+    }
 }
