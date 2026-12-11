@@ -121,13 +121,6 @@
                         </time>
                         <span class="notifications-detail-card__cat">{{ $presenter->categoryLabel() }}</span>
                     </footer>
-
-                    @if($presenter->actionUrl())
-                        <a href="{{ $presenter->actionUrl() }}" class="notifications-detail-card__cta">
-                            {{ $presenter->actionLabel() }}
-                            <span aria-hidden="true">→</span>
-                        </a>
-                    @endif
                 </div>
             </article>
         </div>
