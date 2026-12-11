@@ -95,11 +95,12 @@ class CartController extends Controller
             $cart[$product->id] = [
                 'id' => $product->id,
                 'name' => $product->name,
-                'price' => $product->price,
+                'price' => (float) $product->display_price,
                 'quantity' => $request->quantity,
                 'image' => $product->image,
                 'type' => 'product',
-                'pv_value' => $product->pv_value ?? 0,
+                'portion' => 'full',
+                'pv_value' => (int) $product->display_pv,
                 'bv_value' => $product->bv_value ?? 0,
             ];
         }

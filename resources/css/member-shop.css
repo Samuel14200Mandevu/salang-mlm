@@ -593,12 +593,95 @@
   padding: 0.35rem 0.15rem 0.15rem;
 }
 
+.member-app .shop-product-card__prices {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+  min-width: 0;
+}
+
 .member-app .shop-product-card__price {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.35rem;
   font-size: 1.0625rem !important;
   font-weight: 800 !important;
   letter-spacing: -0.02em;
   color: var(--color-primary-600) !important;
   font-variant-numeric: tabular-nums;
+}
+
+.member-app .shop-product-card__price-label {
+  font-size: 0.65rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--text-tertiary);
+}
+
+.member-app .shop-product-card__price-half {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.3rem;
+  font-size: 0.8125rem;
+  font-weight: 650;
+  color: var(--text-secondary);
+  font-variant-numeric: tabular-nums;
+}
+
+.member-app .shop-product-card__price-half-pv {
+  font-size: 0.65rem;
+  font-weight: 600;
+  color: var(--text-tertiary);
+}
+
+.member-app .shop-detail-prices {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 0.75rem 1rem;
+}
+
+.member-app .shop-detail-price {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+  min-width: 0;
+}
+
+.member-app .shop-detail-price__label {
+  font-size: 0.7rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--text-tertiary);
+}
+
+.member-app .shop-detail-price__value {
+  font-size: 1.75rem;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  color: var(--color-primary-600, #1e5dad);
+  font-variant-numeric: tabular-nums;
+  line-height: 1.1;
+}
+
+.member-app .shop-detail-price--half .shop-detail-price__value {
+  font-size: 1.25rem;
+  color: var(--text-primary);
+}
+
+.member-app .shop-detail-price__meta {
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--text-secondary);
+}
+
+.member-app .shop-detail-prices__stock {
+  margin-left: auto;
+  align-self: center;
 }
 
 .member-app .shop-product-card__quick-add {

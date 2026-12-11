@@ -2,6 +2,10 @@
     $inStock = $product->stock > 0;
     $stockClass = $product->stock > 10 ? 'is-ok' : ($product->stock > 0 ? 'is-low' : 'is-out');
     $stockLabel = $product->stock > 10 ? 'En stock' : ($product->stock > 0 ? $product->stock . ' restants' : 'Rupture');
+    $flaconPrice = (float) $product->display_price;
+    $flaconPv = (int) $product->display_pv;
+    $halfPrice = $product->hasHalfOption() ? (float) $product->half_price : null;
+    $halfPv = $product->hasHalfOption() ? (int) $product->half_pv : null;
 @endphp
 <article class="product-card member-shop-card shop-product-card"
          data-name="{{ strtolower($product->name) }}"
@@ -51,8 +55,8 @@
         </a>
 
         <div class="shop-product-card__meta">
-            @if($product->pv_value)
-                <span class="shop-tag shop-tag--pv">{{ $product->pv_value }} PV</span>
+            @if($flaconPv > 0)
+                <span class="shop-tag shop-tag--pv">{{ $flaconPv }} PV</span>
             @endif
             @if($product->bv_value)
                 <span class="shop-tag shop-tag--bv">{{ $product->bv_value }} BV</span>
@@ -61,7 +65,21 @@
         </div>
 
         <div class="shop-product-card__price-row">
-            <span class="shop-product-card__price product-price">${{ number_format($product->price, 2) }}</span>
+            <div class="shop-product-card__prices">
+                <span class="shop-product-card__price product-price">
+                    <span class="shop-product-card__price-label">Flacon</span>
+                    ${{ number_format($flaconPrice, 2) }}
+                </span>
+                @if($halfPrice !== null)
+                    <span class="shop-product-card__price-half">
+                        <span class="shop-product-card__price-label">½</span>
+                        ${{ number_format($halfPrice, 2) }}
+                        @if($halfPv > 0)
+                            <span class="shop-product-card__price-half-pv">· {{ $halfPv }} PV</span>
+                        @endif
+                    </span>
+                @endif
+            </div>
             @if($inStock)
                 <form action="{{ route('cart.add') }}" method="POST" class="shop-product-card__quick-add"
                       onsubmit="addToCart(event, this, {{ json_encode($product->name) }})">

@@ -65,14 +65,22 @@
                 </div>
             </div>
 
-            <!-- PV ET BV -->
+            @php
+                $flaconPrice = (float) $product->display_price;
+                $flaconPv = (int) $product->display_pv;
+                $hasHalf = $product->hasHalfOption();
+                $halfPrice = $hasHalf ? (float) $product->half_price : null;
+                $halfPv = $hasHalf ? (int) $product->half_pv : null;
+            @endphp
+
+            <!-- PV ET BV (flacon) -->
             <div class="mt-2 flex flex-wrap items-center gap-2">
-                @if($product->pv_value)
+                @if($flaconPv > 0)
                     <span class="pv-badge">
                         <svg class="w-3 h-3 inline mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 7h8m0 0v8m0-8l-8 8-4-4-6 6"/>
                         </svg>
-                        {{ $product->pv_value }} PV
+                        {{ $flaconPv }} PV
                     </span>
                 @endif
                 @if($product->bv_value)
@@ -85,12 +93,24 @@
                 @endif
             </div>
 
-            <div class="mt-3 sm:mt-4 flex flex-wrap items-end gap-2 sm:gap-4">
-                <span class="text-2xl sm:text-3xl md:text-4xl font-bold text-primary-500">${{ number_format($product->price, 2) }}</span>
-                @if($product->cost)
-                    <span class="text-base sm:text-lg text-[var(--text-secondary)] line-through">${{ number_format($product->cost, 2) }}</span>
+            <div class="shop-detail-prices mt-3 sm:mt-4">
+                <div class="shop-detail-price shop-detail-price--flacon">
+                    <span class="shop-detail-price__label">Flacon</span>
+                    <span class="shop-detail-price__value">${{ number_format($flaconPrice, 2) }}</span>
+                    @if($flaconPv > 0)
+                        <span class="shop-detail-price__meta">{{ $flaconPv }} PV</span>
+                    @endif
+                </div>
+                @if($hasHalf)
+                    <div class="shop-detail-price shop-detail-price--half">
+                        <span class="shop-detail-price__label">½ flacon</span>
+                        <span class="shop-detail-price__value">${{ number_format($halfPrice, 2) }}</span>
+                        @if($halfPv > 0)
+                            <span class="shop-detail-price__meta">{{ $halfPv }} PV</span>
+                        @endif
+                    </div>
                 @endif
-                <span class="text-xs sm:text-sm ml-auto {{ $product->stock > 10 ? 'text-green-500' : ($product->stock > 0 ? 'text-orange-500' : 'text-red-500') }}">
+                <span class="shop-detail-prices__stock text-xs sm:text-sm {{ $product->stock > 10 ? 'text-green-500' : ($product->stock > 0 ? 'text-orange-500' : 'text-red-500') }}">
                     @if($product->stock > 10) En stock
                     @elseif($product->stock > 0) {{ $product->stock }} restants
                     @else Rupture de stock
@@ -106,16 +126,21 @@
             </div>
 
             <!-- Informations supplémentaires -->
-            @if($product->sku || $product->pv_value || $product->bv_value)
+            @if($product->sku || $flaconPv > 0 || $product->bv_value || $hasHalf)
                 <div class="mt-3 sm:mt-4 grid grid-cols-2 gap-2 text-xs sm:text-sm text-[var(--text-secondary)]">
                     @if($product->sku)
                         <div>
                             <span class="font-medium">SKU:</span> {{ $product->sku }}
                         </div>
                     @endif
-                    @if($product->pv_value)
+                    @if($flaconPv > 0)
                         <div>
-                            <span class="font-medium">PV:</span> {{ $product->pv_value }}
+                            <span class="font-medium">PV flacon:</span> {{ $flaconPv }}
+                        </div>
+                    @endif
+                    @if($hasHalf && $halfPv > 0)
+                        <div>
+                            <span class="font-medium">PV ½:</span> {{ $halfPv }}
                         </div>
                     @endif
                     @if($product->bv_value)
