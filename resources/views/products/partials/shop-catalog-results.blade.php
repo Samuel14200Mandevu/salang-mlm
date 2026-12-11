@@ -4,10 +4,6 @@
             @include('products.partials.shop-product-card', ['product' => $product])
         @endforeach
     </div>
-
-    <div class="member-shop-pagination mt-4">
-        <x-salang-pagination :paginator="$products" id="paginationContainer" />
-    </div>
 @else
     <div class="card text-center py-8 sm:py-12 p-4 sm:p-6 shop-catalog-empty">
         <svg class="w-12 h-12 sm:w-16 sm:h-16 mx-auto text-[var(--text-tertiary)] mb-3 sm:mb-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">

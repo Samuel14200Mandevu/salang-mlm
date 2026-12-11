@@ -41,7 +41,7 @@ class ProductController extends Controller
             $query->where('pv_value', '<=', (int)$request->max_pv);
         }
 
-        $products = $query->orderBy('created_at', 'desc')->paginate(12);
+        $products = $query->orderBy('created_at', 'desc')->get();
 
         $categories = Product::where('is_active', true)
             ->distinct()
@@ -58,7 +58,7 @@ class ProductController extends Controller
             return response()->json([
                 'success' => true,
                 'html' => view('products.partials.shop-catalog-results', compact('products'))->render(),
-                'total' => $products->total(),
+                'total' => $products->count(),
                 'visible' => $products->count(),
             ]);
         }
