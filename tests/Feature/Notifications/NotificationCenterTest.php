@@ -5,6 +5,8 @@ namespace Tests\Feature\Notifications;
 use App\Models\ContactMessage;
 use App\Models\User;
 use App\Notifications\ContactMessageReceivedNotification;
+use App\Notifications\PaymentReceivedNotification;
+use App\Support\NotificationPresenter;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
@@ -53,6 +55,25 @@ class NotificationCenterTest extends TestCase
         $response->assertOk();
         $this->assertStringNotContainsString('salang-pagination', $response->getContent());
         $this->assertSame(3, substr_count($response->getContent(), 'Nouveau message contact'));
+    }
+
+    public function test_finance_notification_exposes_inline_sheet_payload(): void
+    {
+        $user = User::factory()->create(['is_active' => true]);
+        $user->notifyNow(new PaymentReceivedNotification(25.5, 'mobile_money', 99));
+
+        $notification = $user->notifications()->firstOrFail();
+        $payload = NotificationPresenter::make($notification)->financeSheetPayload();
+
+        $this->assertNotNull($payload);
+        $this->assertSame('Dépôt reçu', $payload['title']);
+        $this->assertStringContainsString('25.50', $payload['amount']);
+
+        $this->actingAs($user)
+            ->get(route('notifications.index'))
+            ->assertOk()
+            ->assertSee('data-wallet-tx-open', false)
+            ->assertSee('walletTxDetailSheet', false);
     }
 
     public function test_user_can_view_notification_details_and_mark_read(): void

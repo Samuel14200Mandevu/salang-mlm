@@ -154,8 +154,11 @@
             'isFiltered' => filled($q ?? null) || $filtersActive,
             'selectable' => true,
             'onlyAnnouncementLinks' => true,
+            'financeSheetInline' => true,
         ])
     </div>
+
+    @include('wallet.partials.transaction-detail-sheet')
 
     {{-- Barre de sélection (longue pression / bouton Sélectionner) --}}
     <div class="notifications-select-bar" id="notificationsSelectBar" hidden aria-live="polite">
@@ -430,6 +433,31 @@ document.addEventListener('DOMContentLoaded', function () {
             });
         });
     }
+
+    /* Marquer comme lue à l’ouverture du détail finance (sheet) */
+    document.addEventListener('click', function (e) {
+        var el = e.target.closest('[data-notif-mark-read]');
+        if (!el || !document.contains(el)) return;
+        if (pageRoot && pageRoot.classList.contains('is-selecting')) return;
+
+        var url = el.getAttribute('data-notif-mark-read');
+        if (!url) return;
+
+        var token = document.querySelector('meta[name="csrf-token"]');
+        fetch(url, {
+            method: 'POST',
+            headers: {
+                'Accept': 'application/json',
+                'X-Requested-With': 'XMLHttpRequest',
+                'X-CSRF-TOKEN': token ? token.getAttribute('content') : ''
+            },
+            credentials: 'same-origin'
+        }).then(function () {
+            el.classList.remove('is-unread');
+            var dot = el.querySelector('.notifications-feed__card-unread');
+            if (dot) dot.remove();
+        }).catch(function () {});
+    });
 });
 </script>
 @endpush

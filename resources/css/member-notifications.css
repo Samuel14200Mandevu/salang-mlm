@@ -339,6 +339,15 @@ html.dark .notifications-feed__day span {
   box-shadow: 0 2px 10px rgba(15, 23, 42, 0.05);
 }
 
+button.notifications-feed__card {
+  appearance: none;
+  -webkit-appearance: none;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  width: 100%;
+}
+
 .notifications-feed__card:hover {
   border-color: color-mix(in srgb, var(--color-primary-600, #1e5dad) 28%, #e5e7eb);
   box-shadow: 0 6px 16px rgba(15, 23, 42, 0.08);

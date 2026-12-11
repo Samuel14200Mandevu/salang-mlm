@@ -3,6 +3,8 @@
 namespace App\Support;
 
 use App\Helpers\NotificationHelper;
+use App\Models\Transaction;
+use App\Models\Withdrawal;
 use Carbon\Carbon;
 use Illuminate\Notifications\DatabaseNotification;
 use Illuminate\Support\Str;
@@ -126,6 +128,142 @@ class NotificationPresenter
         }
 
         return route('notifications.open', $this->notification->id);
+    }
+
+    public function isFinance(): bool
+    {
+        return $this->category() === 'finance';
+    }
+
+    /**
+     * Payload pour la feuille détail (même format que l’historique portefeuille).
+     *
+     * @return array{
+     *     id: int|string,
+     *     variant: string,
+     *     title: string,
+     *     subtitle: string,
+     *     icon: string,
+     *     amount: string,
+     *     type: string,
+     *     date: string,
+     *     reference: string,
+     *     status: string
+     * }|null
+     */
+    public function financeSheetPayload(): ?array
+    {
+        if (! $this->isFinance()) {
+            return null;
+        }
+
+        $data = $this->data();
+        $userId = (int) $this->notification->notifiable_id;
+
+        $withdrawalId = $data['withdrawal_id'] ?? null;
+        if ($withdrawalId !== null && $withdrawalId !== '') {
+            $withdrawal = Withdrawal::query()
+                ->where('user_id', $userId)
+                ->find($withdrawalId);
+
+            if ($withdrawal) {
+                return $withdrawal->memberDetailPayload();
+            }
+        }
+
+        $transactionId = $data['transaction_id'] ?? null;
+        if ($transactionId !== null && $transactionId !== '') {
+            $transaction = Transaction::query()
+                ->where('user_id', $userId)
+                ->where(function ($q) use ($transactionId) {
+                    $q->where('id', $transactionId)
+                        ->orWhere('transaction_id', $transactionId)
+                        ->orWhere('reference', $transactionId);
+                })
+                ->first();
+
+            if ($transaction) {
+                return $transaction->memberDetailPayload();
+            }
+        }
+
+        return $this->financeSheetPayloadFromData();
+    }
+
+    /**
+     * @return array{
+     *     id: int|string,
+     *     variant: string,
+     *     title: string,
+     *     subtitle: string,
+     *     icon: string,
+     *     amount: string,
+     *     type: string,
+     *     date: string,
+     *     reference: string,
+     *     status: string
+     * }
+     */
+    protected function financeSheetPayloadFromData(): array
+    {
+        $data = $this->data();
+        $type = Str::lower($this->type());
+        $tone = $this->tone();
+
+        $variant = match ($tone) {
+            'danger' => 'failed',
+            'success' => 'success',
+            'warning' => 'pending',
+            default => (Str::contains($type, ['reject', 'fail', 'cancel']) ? 'failed' : 'success'),
+        };
+
+        $icon = match ($variant) {
+            'failed', 'cancelled' => 'x',
+            'pending', 'processing' => 'clock',
+            default => 'check',
+        };
+
+        $amountRaw = $data['amount'] ?? $data['net_amount'] ?? null;
+        $amount = is_numeric($amountRaw)
+            ? ((Str::contains($type, 'withdrawal') ? '-' : '+').'$'.number_format((float) $amountRaw, 2))
+            : '—';
+
+        $typeLabel = match (true) {
+            Str::contains($type, 'commission') => NotificationHelper::getCommissionTypeLabel((string) ($data['commission_type'] ?? 'commission')),
+            Str::contains($type, 'withdrawal') => NotificationHelper::getPaymentMethodLabel((string) ($data['method'] ?? 'retrait')),
+            Str::contains($type, ['payment', 'deposit']) => NotificationHelper::getPaymentMethodLabel((string) ($data['method'] ?? 'dépôt')),
+            default => $this->categoryLabel(),
+        };
+
+        $reference = (string) ($data['receipt_number']
+            ?? $data['transaction_id']
+            ?? $data['withdrawal_id']
+            ?? $data['commission_id']
+            ?? '—');
+
+        $status = match ($variant) {
+            'failed' => 'Échoué',
+            'cancelled' => 'Annulé',
+            'pending' => 'En attente',
+            'processing' => 'En traitement',
+            'approved' => 'Approuvé',
+            default => 'Terminé',
+        };
+
+        return [
+            'id' => $this->notification->id,
+            'variant' => $variant,
+            'title' => $this->title(),
+            'subtitle' => $this->message(),
+            'icon' => $icon,
+            'amount' => $amount,
+            'type' => $typeLabel,
+            'date' => $this->notification->created_at
+                ?->locale(app()->getLocale())
+                ->translatedFormat('d M Y, H:i') ?? '—',
+            'reference' => is_scalar($reference) ? (string) $reference : '—',
+            'status' => $status,
+        ];
     }
 
     public function actionLabel(): string
