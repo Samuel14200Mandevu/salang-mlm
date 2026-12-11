@@ -49,8 +49,11 @@
                         @endif
                         <form action="{{ route('publications.media.destroy', $media) }}"
                               method="POST"
-                              class="publication-form-existing-media__actions"
-                              onsubmit="return confirm('Supprimer ce fichier ?');">
+                              class="publication-form-existing-media__actions js-member-trash-confirm"
+                              data-confirm-type="danger"
+                              data-confirm-title="Supprimer ce fichier ?"
+                              data-confirm-message="Le média sera retiré de cette publication."
+                              data-confirm-action="Supprimer">
                             @csrf
                             @method('DELETE')
                             <button type="submit" class="btn btn-outline btn-sm publication-form-existing-media__delete">
@@ -75,8 +78,11 @@
 
     <form action="{{ route('publications.destroy', $publication) }}"
           method="POST"
-          onsubmit="return confirm('Supprimer toute la publication ?');"
-          class="publication-form-danger">
+          class="publication-form-danger js-member-trash-confirm"
+          data-confirm-type="danger"
+          data-confirm-title="Supprimer la publication ?"
+          data-confirm-message="Toute la publication et ses médias seront définitivement supprimés."
+          data-confirm-action="Supprimer">
         @csrf
         @method('DELETE')
         <button type="submit" class="btn btn-outline btn-sm publication-form-danger__btn">
