@@ -37,6 +37,7 @@ class MemberActivationRequestAdminNotification extends Notification implements S
         return [
             'type' => 'member_activation_request',
             'member_id' => $this->member->id,
+            'member_code' => $this->member->sponsor_id,
             'member_name' => $this->member->name,
             'member_email' => $this->member->email,
             'title' => 'Demande d\'activation',

@@ -4,6 +4,7 @@ namespace App\Support;
 
 use App\Helpers\NotificationHelper;
 use App\Models\Transaction;
+use App\Models\User;
 use App\Models\Withdrawal;
 use Carbon\Carbon;
 use Illuminate\Notifications\DatabaseNotification;
@@ -431,7 +432,8 @@ class NotificationPresenter
             'contact_message_id' => 'N° message',
             'member_name' => 'Membre',
             'member_email' => 'Email membre',
-            'member_id' => 'ID membre',
+            'member_code' => 'Code membre',
+            'sponsor_id' => 'Code membre',
             'amount' => 'Montant',
             'method' => 'Méthode',
             'transaction_id' => 'Transaction',
@@ -447,13 +449,32 @@ class NotificationPresenter
             'sponsor_name' => 'Parrain',
         ];
 
+        // Anciennes notifs : member_id (PK) → afficher le vrai code membre (sponsor_id)
+        if (
+            empty($data['member_code'])
+            && empty($data['sponsor_id'])
+            && ! empty($data['member_id'])
+            && is_numeric($data['member_id'])
+        ) {
+            $code = User::query()
+                ->whereKey((int) $data['member_id'])
+                ->value('sponsor_id');
+            if (filled($code)) {
+                $data['member_code'] = $code;
+            }
+        }
+
         $rows = [];
         foreach ($data as $key => $value) {
             if (in_array($key, $hidden, true)) {
                 continue;
             }
-            // Clés techniques (*_id sauf contact_message_id déjà labellé)
-            if (Str::endsWith($key, '_id') && $key !== 'contact_message_id' && $key !== 'transaction_id' && $key !== 'member_id') {
+            // PK interne : jamais affiché (on montre member_code / sponsor_id)
+            if ($key === 'member_id') {
+                continue;
+            }
+            // Clés techniques (*_id sauf contact_message_id / transaction_id déjà labellés)
+            if (Str::endsWith($key, '_id') && $key !== 'contact_message_id' && $key !== 'transaction_id' && $key !== 'sponsor_id') {
                 continue;
             }
             if (is_array($value) || is_object($value) || $value === null || $value === '') {
