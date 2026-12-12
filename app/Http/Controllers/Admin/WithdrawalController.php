@@ -191,29 +191,46 @@ class WithdrawalController extends Controller
 
             if ($wallet) {
                 $wallet = Wallet::whereKey($wallet->id)->lockForUpdate()->first();
-                $balanceBefore = $wallet->balance;
-                $wallet->balance += $withdrawal->amount;
-                $wallet->pending_balance = max(0, (float) $wallet->pending_balance - (float) $withdrawal->amount);
-                $wallet->save();
 
-                Transaction::create([
-                    'user_id' => $withdrawal->user_id,
-                    'wallet_id' => $wallet->id,
-                    'type' => 'refund',
-                    'amount' => $withdrawal->amount,
-                    'fee' => 0,
-                    'net_amount' => $withdrawal->amount,
-                    'balance_before' => $balanceBefore,
-                    'balance_after' => $wallet->balance,
-                    'status' => 'completed',
-                    'description' => 'Remboursement pour retrait rejeté #'.$withdrawal->id,
-                    'metadata' => [
-                        'withdrawal_id' => $withdrawal->id,
-                        'admin_id' => auth()->id(),
-                        'reason' => $request->reason,
-                    ],
-                    'completed_at' => now(),
-                ]);
+                $alreadyRefunded = Transaction::query()
+                    ->where('user_id', $withdrawal->user_id)
+                    ->where('type', 'refund')
+                    ->where('status', 'completed')
+                    ->where(function ($q) use ($withdrawal) {
+                        $q->where('metadata->withdrawal_id', $withdrawal->id)
+                            ->orWhere('description', 'like', '%retrait rejeté #'.$withdrawal->id.'%')
+                            ->orWhere('description', 'like', '%retrait annulé #'.$withdrawal->id.'%');
+                    })
+                    ->exists();
+
+                if (! $alreadyRefunded) {
+                    $balanceBefore = $wallet->balance;
+                    $wallet->balance += $withdrawal->amount;
+                    $wallet->pending_balance = max(0, (float) $wallet->pending_balance - (float) $withdrawal->amount);
+                    $wallet->save();
+
+                    Transaction::create([
+                        'user_id' => $withdrawal->user_id,
+                        'wallet_id' => $wallet->id,
+                        'type' => 'refund',
+                        'amount' => $withdrawal->amount,
+                        'fee' => 0,
+                        'net_amount' => $withdrawal->amount,
+                        'balance_before' => $balanceBefore,
+                        'balance_after' => $wallet->balance,
+                        'status' => 'completed',
+                        'description' => 'Remboursement pour retrait rejeté #'.$withdrawal->id,
+                        'metadata' => [
+                            'withdrawal_id' => $withdrawal->id,
+                            'admin_id' => auth()->id(),
+                            'reason' => $request->reason,
+                        ],
+                        'completed_at' => now(),
+                    ]);
+                } else {
+                    $wallet->pending_balance = max(0, (float) $wallet->pending_balance - (float) $withdrawal->amount);
+                    $wallet->save();
+                }
             }
 
             $withdrawal->status = 'failed';

@@ -350,10 +350,16 @@ class WithdrawalController extends Controller
                 }
 
                 $amount = (float) $withdrawal->amount;
-                $balanceBefore = (float) $wallet->balance;
-                $wallet->balance = $balanceBefore + $amount;
-                $wallet->pending_balance = max(0, (float) $wallet->pending_balance - $amount);
-                $wallet->save();
+
+                $alreadyRefunded = Transaction::query()
+                    ->where('user_id', $user->id)
+                    ->where('type', 'refund')
+                    ->where('status', 'completed')
+                    ->where(function ($q) use ($withdrawal) {
+                        $q->where('metadata->withdrawal_id', $withdrawal->id)
+                            ->orWhere('description', 'like', '%#'.$withdrawal->id.'%');
+                    })
+                    ->exists();
 
                 $pendingTx = Transaction::query()
                     ->where('user_id', $user->id)
@@ -379,23 +385,33 @@ class WithdrawalController extends Controller
                     $pendingTx->save();
                 }
 
-                Transaction::create([
-                    'user_id' => $user->id,
-                    'wallet_id' => $wallet->id,
-                    'type' => 'refund',
-                    'amount' => $amount,
-                    'fee' => 0,
-                    'net_amount' => $amount,
-                    'balance_before' => $balanceBefore,
-                    'balance_after' => (float) $wallet->balance,
-                    'status' => 'completed',
-                    'description' => 'Recréditation retrait annulé #'.$withdrawal->id,
-                    'metadata' => [
-                        'withdrawal_id' => $withdrawal->id,
-                        'cancelled_by' => 'member',
-                    ],
-                    'completed_at' => now(),
-                ]);
+                if (! $alreadyRefunded) {
+                    $balanceBefore = (float) $wallet->balance;
+                    $wallet->balance = $balanceBefore + $amount;
+                    $wallet->pending_balance = max(0, (float) $wallet->pending_balance - $amount);
+                    $wallet->save();
+
+                    Transaction::create([
+                        'user_id' => $user->id,
+                        'wallet_id' => $wallet->id,
+                        'type' => 'refund',
+                        'amount' => $amount,
+                        'fee' => 0,
+                        'net_amount' => $amount,
+                        'balance_before' => $balanceBefore,
+                        'balance_after' => (float) $wallet->balance,
+                        'status' => 'completed',
+                        'description' => 'Recréditation retrait annulé #'.$withdrawal->id,
+                        'metadata' => [
+                            'withdrawal_id' => $withdrawal->id,
+                            'cancelled_by' => 'member',
+                        ],
+                        'completed_at' => now(),
+                    ]);
+                } else {
+                    $wallet->pending_balance = max(0, (float) $wallet->pending_balance - $amount);
+                    $wallet->save();
+                }
 
                 $meta['cancelled_by'] = 'member';
                 $meta['cancelled_at'] = now()->toIso8601String();
@@ -404,7 +420,9 @@ class WithdrawalController extends Controller
                 $withdrawal->metadata = $meta;
                 $withdrawal->save();
 
-                $message = 'Retrait annulé. $'.number_format($amount, 2).' remis sur votre solde.';
+                $message = $alreadyRefunded
+                    ? 'Retrait annulé. Les fonds avaient déjà été remis sur votre solde.'
+                    : 'Retrait annulé. $'.number_format($amount, 2).' remis sur votre solde.';
                 $this->memberTrashService->recordWithdrawalDismiss($user, $withdrawal, [
                     'action' => 'cancelled',
                     'status_before' => $statusBefore,

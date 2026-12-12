@@ -619,8 +619,25 @@ class WalletController extends Controller
             $meta = is_array($locked->metadata) ? $locked->metadata : [];
             $statusBefore = $locked->status;
             $amount = abs((float) $locked->amount);
+            $withdrawalId = data_get($meta, 'withdrawal_id') ?: ($related?->id);
 
-            if ($locked->status === 'pending') {
+            // Retrait métier déjà tranché (échec / annulation / payé) ou déjà recrédité :
+            // masquer seulement — jamais un 2ᵉ crédit (bug $2 → $4).
+            $alreadySettled = $related && $related->status !== 'pending';
+            $alreadyRefunded = $withdrawalId
+                ? Transaction::query()
+                    ->where('user_id', $user->id)
+                    ->where('type', 'refund')
+                    ->where('status', 'completed')
+                    ->where(function ($q) use ($withdrawalId, $locked) {
+                        $q->where('metadata->withdrawal_id', (int) $withdrawalId)
+                            ->orWhere('metadata->source_transaction_id', $locked->id)
+                            ->orWhere('description', 'like', '%#'.(int) $withdrawalId.'%');
+                    })
+                    ->exists()
+                : false;
+
+            if ($locked->status === 'pending' && ! $alreadySettled && ! $alreadyRefunded) {
                 $wallet = Wallet::query()
                     ->where('user_id', $user->id)
                     ->when($locked->wallet_id, fn ($q) => $q->whereKey($locked->wallet_id))
@@ -658,11 +675,17 @@ class WalletController extends Controller
                     'metadata' => [
                         'cancelled_by' => 'member',
                         'source_transaction_id' => $locked->id,
-                        'withdrawal_id' => data_get($meta, 'withdrawal_id'),
+                        'withdrawal_id' => $withdrawalId ? (int) $withdrawalId : null,
                     ],
                     'completed_at' => now(),
                 ]);
             } else {
+                if ($locked->status === 'pending' && ($alreadySettled || $alreadyRefunded)) {
+                    $locked->status = $alreadySettled && $related
+                        ? (in_array($related->status, ['failed', 'rejected'], true) ? 'failed' : 'cancelled')
+                        : 'cancelled';
+                    $locked->description = trim(($locked->description ? $locked->description.' | ' : '').'Aligné (fonds déjà remis)');
+                }
                 $meta['hidden_by_member'] = true;
                 $meta['hidden_by_member_at'] = now()->toIso8601String();
                 $action = 'hidden';
