@@ -228,8 +228,8 @@ html.shell-is-desktop.shell-sidebar-rail .member-app #sidebar .sidebar-logo-full
   line-height: 1.25;
 }
 
-/* Topbar : 3 pastilles (panier / cloche / thème) — disque dédié, icône centrée */
-:is(.member-app, .admin-app, .cashier-app) .member-topbar-actions {
+/* Topbar membre uniquement : panier / cloche / thème en pastilles */
+.member-app .member-topbar-actions {
   display: flex;
   align-items: center;
   gap: 0.5rem;
@@ -239,7 +239,7 @@ html.shell-is-desktop.shell-sidebar-rail .member-app #sidebar .sidebar-logo-full
   padding: 0;
 }
 
-:is(.member-app, .admin-app, .cashier-app) .member-topbar-icon {
+.member-app .member-topbar-icon {
   position: relative;
   display: inline-flex;
   align-items: center;
@@ -259,7 +259,7 @@ html.shell-is-desktop.shell-sidebar-rail .member-app #sidebar .sidebar-logo-full
   line-height: 0;
 }
 
-:is(.member-app, .admin-app, .cashier-app) .member-topbar-icon__disc {
+.member-app .member-topbar-icon__disc {
   display: flex;
   align-items: center;
   justify-content: center;
@@ -272,16 +272,16 @@ html.shell-is-desktop.shell-sidebar-rail .member-app #sidebar .sidebar-logo-full
   transition: background 0.15s ease, border-color 0.15s ease, transform 0.12s ease;
 }
 
-:is(.member-app, .admin-app, .cashier-app) .member-topbar-icon:hover .member-topbar-icon__disc {
+.member-app .member-topbar-icon:hover .member-topbar-icon__disc {
   background: #e2e8f0;
   border-color: rgba(15, 23, 42, 0.12);
 }
 
-:is(.member-app, .admin-app, .cashier-app) .member-topbar-icon:active .member-topbar-icon__disc {
+.member-app .member-topbar-icon:active .member-topbar-icon__disc {
   transform: scale(0.94);
 }
 
-:is(.member-app, .admin-app, .cashier-app) .member-topbar-icon__disc svg {
+.member-app .member-topbar-icon__disc svg {
   display: block;
   width: 1.2rem;
   height: 1.2rem;
@@ -290,7 +290,7 @@ html.shell-is-desktop.shell-sidebar-rail .member-app #sidebar .sidebar-logo-full
   stroke: currentColor;
 }
 
-:is(.member-app, .admin-app, .cashier-app) .member-topbar-icon__badge {
+.member-app .member-topbar-icon__badge {
   position: absolute;
   top: -0.15rem;
   right: -0.15rem;
@@ -309,61 +309,23 @@ html.shell-is-desktop.shell-sidebar-rail .member-app #sidebar .sidebar-logo-full
   pointer-events: none;
 }
 
-:is(.member-app, .admin-app, .cashier-app) .member-topbar-icon__badge[hidden],
-:is(.member-app, .admin-app, .cashier-app) .member-topbar-icon .notification-dot[hidden] {
+.member-app .member-topbar-icon__badge[hidden],
+.member-app .member-topbar-icon .notification-dot[hidden] {
   display: none !important;
 }
 
-html.dark :is(.member-app, .admin-app, .cashier-app) .member-topbar-icon {
+html.dark .member-app .member-topbar-icon {
   color: #e2e8f0;
 }
 
-html.dark :is(.member-app, .admin-app, .cashier-app) .member-topbar-icon__disc {
+html.dark .member-app .member-topbar-icon__disc {
   background: rgba(148, 163, 184, 0.18);
   border-color: rgba(148, 163, 184, 0.24);
   box-shadow: none;
 }
 
-html.dark :is(.member-app, .admin-app, .cashier-app) .member-topbar-icon:hover .member-topbar-icon__disc {
+html.dark .member-app .member-topbar-icon:hover .member-topbar-icon__disc {
   background: rgba(148, 163, 184, 0.28);
-}
-
-:is(.member-app, .admin-app, .cashier-app) .member-topbar-icon__disc--avatar {
-  overflow: hidden;
-  padding: 0;
-  background: var(--primary, #1e5dad);
-  border-color: transparent;
-  color: #fff;
-}
-
-:is(.member-app, .admin-app, .cashier-app) .member-topbar-icon__avatar-letter {
-  font-size: 0.875rem;
-  font-weight: 700;
-  line-height: 1;
-}
-
-/* Compat anciens boutons (admin cloche legacy) */
-:is(.member-app, .admin-app, .cashier-app) .member-topbar-icon-btn {
-  position: relative;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 2.5rem;
-  height: 2.5rem;
-  padding: 0;
-  border-radius: 999px;
-  border: 1px solid rgba(15, 23, 42, 0.08);
-  background: #eef1f6;
-  color: #334155;
-  text-decoration: none;
-  cursor: pointer;
-  flex-shrink: 0;
-  line-height: 0;
-}
-
-:is(.member-app, .admin-app, .cashier-app) .member-topbar-icon-btn svg {
-  width: 1.2rem;
-  height: 1.2rem;
 }
 
 .member-app .topbar-action {
