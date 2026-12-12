@@ -119,17 +119,16 @@
                             </div>
                         </div>
 
-                        <div class="member-topbar-actions member-mobile-topbar__actions">
+                        <div class="member-mobile-topbar__actions flex items-center gap-2 flex-shrink-0 ml-auto">
 
                             @unless ($isItManagerShell)
                             <a href="{{ route('cart.index') }}"
-                               class="member-topbar-icon member-mobile-topbar__cart"
+                               class="member-mobile-topbar__cart relative inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-slate-200 bg-slate-100 text-slate-700"
+                               style="width:2.5rem;height:2.5rem;border-radius:999px;background:#e8edf4;border:1px solid rgba(15,23,42,.1);color:#334155;"
                                aria-label="Panier">
-                                <span class="member-topbar-icon__disc">
-                                    <svg fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
-                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 3h2l.4 2M7 13h10l4-8H5.4M7 13L5.4 5M7 13l-2.4 8M17 13l2.4 8M9 21a2 2 0 11-4 0 2 2 0 014 0zm8 0a2 2 0 11-4 0 2 2 0 014 0z"/>
-                                    </svg>
-                                </span>
+                                <svg class="h-5 w-5" style="width:1.25rem;height:1.25rem;" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 3h2l.4 2M7 13h10l4-8H5.4M7 13L5.4 5M7 13l-2.4 8M17 13l2.4 8M9 21a2 2 0 11-4 0 2 2 0 014 0zm8 0a2 2 0 11-4 0 2 2 0 014 0z"/>
+                                </svg>
                                 <x-ui.cart-badge variant="topbar" />
                             </a>
                             @endunless
@@ -140,14 +139,13 @@
 
                             <button type="button"
                                     id="theme-toggle"
-                                    class="member-topbar-icon member-mobile-topbar__theme"
+                                    class="member-mobile-topbar__theme relative inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-slate-200 bg-slate-100 text-slate-700"
+                                    style="width:2.5rem;height:2.5rem;border-radius:999px;background:#e8edf4;border:1px solid rgba(15,23,42,.1);color:#334155;padding:0;"
                                     aria-label="Changer de thème">
-                                <span class="member-topbar-icon__disc">
-                                    <svg fill="none" stroke="currentColor" viewBox="0 0 24 24" id="theme-icon" aria-hidden="true">
-                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                                              d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z" id="theme-icon-path"/>
-                                    </svg>
-                                </span>
+                                <svg class="h-5 w-5" style="width:1.25rem;height:1.25rem;" fill="none" stroke="currentColor" viewBox="0 0 24 24" id="theme-icon" aria-hidden="true">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                          d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z" id="theme-icon-path"/>
+                                </svg>
                             </button>
 
                             @auth
