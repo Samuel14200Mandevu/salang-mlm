@@ -627,10 +627,14 @@ html.dark .cashier-app .btn-info:hover, html.dark .admin-app .btn-info:hover, ht
 }
 
 html.dark .cashier-app .btn-danger, html.dark .admin-app .btn-danger, html.dark .member-app .btn-danger {
-    color: #0c1017;
+    background: var(--gradient-danger, var(--danger));
+    color: #FFFFFF;
+    border-color: var(--danger);
 }
 html.dark .cashier-app .btn-danger:hover, html.dark .admin-app .btn-danger:hover, html.dark .member-app .btn-danger:hover {
-    color: #0c1017;
+    background: var(--danger-hover);
+    color: #FFFFFF;
+    border-color: var(--danger-hover);
 }
 
 .cashier-app .btn-outline, .admin-app .btn-outline, .member-app .btn-outline {

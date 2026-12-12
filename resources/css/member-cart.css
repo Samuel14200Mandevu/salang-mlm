@@ -575,6 +575,25 @@
     font-size: 0.8125rem;
   }
 
+  .member-app #clearCartModal .modal-actions {
+    display: flex;
+    flex-direction: column;
+    gap: 0.55rem;
+  }
+
+  .member-app #clearCartModal .modal-actions .btn,
+  .member-app #clearCartModal .modal-actions form,
+  .member-app #clearCartModal .modal-actions form .btn {
+    width: 100%;
+  }
+
+  .member-app #clearCartModal .btn-danger {
+    background: var(--gradient-danger, var(--danger));
+    color: #fff !important;
+    border-color: transparent;
+    box-shadow: 0 4px 16px rgba(239, 68, 68, 0.28);
+  }
+
   .member-app .cart-page .cart-summary-panel.sticky-top {
     position: static;
     top: auto;

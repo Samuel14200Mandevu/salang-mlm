@@ -139,6 +139,9 @@
     --shadow-xl: 0 12px 40px rgba(0, 0, 0, 0.1);
     --transition-bounce: 0.25s cubic-bezier(0.34, 1.56, 0.64, 1);
     --gradient-info: linear-gradient(135deg, var(--color-primary-500) 0%, var(--color-primary-600) 100%);
+    --gradient-danger: linear-gradient(135deg, #ef4444 0%, #b91c1c 100%);
+    --gradient-warning: linear-gradient(135deg, #f59e0b 0%, #b54708 100%);
+    --gradient-success: linear-gradient(135deg, #22c55e 0%, #1c7e4a 100%);
 
     --ui-stat-primary: var(--color-primary-600);
     --ui-stat-success: #1f7b4d;
@@ -204,6 +207,9 @@
     --danger: #F87171;
     --danger-hover: #FCA5A5;
     --danger-light: rgba(248, 113, 113, 0.12);
+    --gradient-danger: linear-gradient(135deg, #f87171 0%, #dc2626 100%);
+    --gradient-warning: linear-gradient(135deg, var(--color-accent-400) 0%, var(--color-accent-600) 100%);
+    --gradient-success: linear-gradient(135deg, #34d399 0%, #059669 100%);
     
     --warning: var(--color-accent-400);
     --warning-hover: var(--color-accent-300);
