@@ -305,18 +305,6 @@
     @endif
 </div>
 
-@if($inStock)
-    <div class="shop-sticky-bar md:hidden" aria-hidden="false">
-        <div class="shop-sticky-bar__meta">
-            <span class="shop-sticky-bar__price" id="stickyPrice">${{ number_format($flaconPrice, 2) }}</span>
-            <span class="shop-sticky-bar__stock text-green-600" id="stickyHint">{{ $stockLabel }}</span>
-        </div>
-        <button type="submit" form="productAddForm" class="shop-sticky-bar__cta">
-            Ajouter au panier
-        </button>
-    </div>
-@endif
-
 @push('scripts')
 <script>
 function incrementQty() {
@@ -347,18 +335,12 @@ function selectPortion(portion, price, pv) {
     var heroPrice = document.getElementById('detailHeroPrice');
     var heroHint = document.getElementById('detailHeroHint');
     var buyBoxPrice = document.getElementById('buyBoxPrice');
-    var stickyPrice = document.getElementById('stickyPrice');
-    var stickyHint = document.getElementById('stickyHint');
     var pvBadge = document.getElementById('detailPvBadge');
     var label = portion === 'half' ? 'Prix ½ flacon' : 'Prix flacon';
 
     if (heroPrice) heroPrice.textContent = formatMoney(price);
     if (heroHint) heroHint.textContent = label;
     if (buyBoxPrice) buyBoxPrice.textContent = formatMoney(price);
-    if (stickyPrice) stickyPrice.textContent = formatMoney(price);
-    if (stickyHint && stickyHint.dataset.baseStock) {
-        stickyHint.textContent = stickyHint.dataset.baseStock;
-    }
 
     if (pvBadge) {
         var pvNum = parseInt(pv, 10) || 0;
@@ -534,8 +516,6 @@ document.addEventListener('DOMContentLoaded', function() {
 
     var qtyInput = document.getElementById('qty');
     var form = document.getElementById('productAddForm');
-    var stickyHint = document.getElementById('stickyHint');
-    if (stickyHint) stickyHint.dataset.baseStock = stickyHint.textContent.trim();
 
     document.querySelectorAll('.shop-portion-opt').forEach(function(btn) {
         btn.addEventListener('click', function() {
@@ -573,15 +553,10 @@ document.addEventListener('DOMContentLoaded', function() {
 
 function submitProductAddForm(form) {
     var btn = document.getElementById('productAddBtn');
-    var sticky = document.querySelector('.shop-sticky-bar__cta');
     var original = btn ? btn.innerHTML : '';
     if (btn) {
         btn.classList.add('is-loading');
         btn.disabled = true;
-    }
-    if (sticky) {
-        sticky.disabled = true;
-        sticky.textContent = '…';
     }
 
     fetch(form.action, {
@@ -598,10 +573,6 @@ function submitProductAddForm(form) {
             btn.classList.remove('is-loading');
             btn.disabled = false;
             btn.innerHTML = original;
-        }
-        if (sticky) {
-            sticky.disabled = false;
-            sticky.textContent = 'Ajouter au panier';
         }
         if (data.success) {
             if (btn) {
@@ -630,10 +601,6 @@ function submitProductAddForm(form) {
             btn.classList.remove('is-loading');
             btn.disabled = false;
             btn.innerHTML = original;
-        }
-        if (sticky) {
-            sticky.disabled = false;
-            sticky.textContent = 'Ajouter au panier';
         }
         showToast('Erreur lors de l\'ajout au panier', 'error');
     });
