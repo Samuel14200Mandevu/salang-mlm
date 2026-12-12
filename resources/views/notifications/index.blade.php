@@ -160,6 +160,7 @@
     </div>
 
     @include('wallet.partials.transaction-detail-sheet')
+    @include('notifications.partials.account-detail-sheet')
 
     {{-- Barre de sélection (longue pression / bouton Sélectionner) --}}
     <div class="notifications-select-bar" id="notificationsSelectBar" hidden aria-live="polite">

@@ -650,7 +650,9 @@ Route::prefix('admin')
         Route::prefix('notifications')->name('notifications.')->group(function () {
             Route::get('/', [\App\Http\Controllers\Admin\NotificationController::class, 'index'])->name('index');
             Route::post('/mark-all-read', [\App\Http\Controllers\Admin\NotificationController::class, 'markAllRead'])->name('mark-all-read');
+            Route::delete('/selected', [\App\Http\Controllers\Admin\NotificationController::class, 'destroySelected'])->name('destroy-selected');
             Route::get('/{id}', [\App\Http\Controllers\Admin\NotificationController::class, 'show'])->name('show');
+            Route::post('/{id}/mark-as-read', [\App\Http\Controllers\Admin\NotificationController::class, 'markAsRead'])->name('mark-read');
             Route::delete('/{id}', [\App\Http\Controllers\Admin\NotificationController::class, 'destroy'])->name('destroy');
             Route::delete('/', [\App\Http\Controllers\Admin\NotificationController::class, 'destroyAll'])->name('destroy-all');
         });

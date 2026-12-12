@@ -94,13 +94,17 @@ class NotificationCenterTest extends TestCase
 
         $this->assertNotNull($payload);
         $this->assertSame('Action réussie', $payload['title']);
-        $this->assertSame('Action', $payload['type']);
+        $this->assertSame('Action', $payload['category']);
+        $this->assertArrayHasKey('message', $payload);
+        $this->assertArrayHasKey('rows', $payload);
+        $this->assertArrayNotHasKey('amount', $payload);
 
         $this->actingAs($user)
             ->get(route('notifications.index'))
             ->assertOk()
             ->assertSee('Action réussie')
-            ->assertSee('data-wallet-tx-open', false);
+            ->assertSee('data-account-notif-open', false)
+            ->assertSee('accountNotifDetailSheet', false);
     }
 
     public function test_user_can_view_notification_details_and_mark_read(): void

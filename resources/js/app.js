@@ -11,6 +11,7 @@ import './salang-pagination';
 import './member-shop';
 import './member-withdrawal';
 import './member-wallet-tx-sheet';
+import './member-account-notif-sheet';
 import './member-wallet-bankcard';
 import './member-dashboard-hero-flip';
 import './member-assistant';

@@ -300,21 +300,19 @@ class NotificationPresenter
     }
 
     /**
+     * Feuille Compte dédiée (≠ finances) : message + infos utiles, pas de chrome transaction.
+     *
      * @return array{
      *     id: int|string,
-     *     variant: string,
-     *     title: string,
-     *     subtitle: string,
+     *     tone: string,
      *     icon: string,
-     *     amount: string,
-     *     type: string,
+     *     category: string,
+     *     title: string,
+     *     message: string,
      *     date: string,
-     *     reference: string,
-     *     status: string,
-     *     detailsTitle: string,
-     *     amountLabel: string,
-     *     typeLabel: string,
-     *     statusLabel: string
+     *     rows: list<array{label: string, value: string}>,
+     *     actionUrl: ?string,
+     *     actionLabel: string
      * }|null
      */
     public function accountSheetPayload(): ?array
@@ -323,24 +321,22 @@ class NotificationPresenter
             return null;
         }
 
-        $data = $this->data();
         $type = Str::lower($this->type());
         $tone = $this->tone();
 
-        $variant = match (true) {
-            $tone === 'danger', Str::contains($type, ['reject', 'fail', 'error']) => 'failed',
-            $tone === 'warning', Str::contains($type, ['pending', 'request']) => 'pending',
-            $tone === 'success', Str::contains($type, ['verif', 'welcome', 'approved']) => 'success',
-            default => 'approved',
+        $icon = match ($tone) {
+            'danger' => 'x',
+            'warning' => 'clock',
+            'success' => 'check',
+            default => match (true) {
+                Str::contains($type, 'kyc') => 'shield',
+                Str::contains($type, 'password') => 'lock',
+                Str::contains($type, 'welcome') => 'spark',
+                default => 'user',
+            },
         };
 
-        $icon = match ($variant) {
-            'failed', 'cancelled' => 'x',
-            'pending', 'processing' => 'clock',
-            default => 'check',
-        };
-
-        $typeLabel = match (true) {
+        $topic = match (true) {
             Str::contains($type, 'kyc') => 'KYC',
             Str::contains($type, 'activation') => 'Activation',
             Str::contains($type, 'welcome') => 'Bienvenue',
@@ -349,38 +345,19 @@ class NotificationPresenter
             default => 'Compte',
         };
 
-        $status = match (true) {
-            Str::contains($type, 'kyc_verified') => 'Vérifié',
-            Str::contains($type, 'kyc_rejected') => 'Rejeté',
-            Str::contains($type, 'pending') || Str::contains($type, 'request') => 'En attente',
-            $variant === 'failed' => 'Erreur',
-            $variant === 'success' => 'Confirmé',
-            $variant === 'pending' => 'En attente',
-            default => 'Information',
-        };
-
-        $reference = (string) ($data['code']
-            ?? $data['activation_code']
-            ?? $data['member_id']
-            ?? '—');
-
         return [
             'id' => $this->notification->id,
-            'variant' => $variant,
-            'title' => $this->title(),
-            'subtitle' => $this->message(),
+            'tone' => $tone,
             'icon' => $icon,
-            'amount' => '—',
-            'type' => $typeLabel,
+            'category' => $topic,
+            'title' => $this->title(),
+            'message' => $this->message(),
             'date' => $this->notification->created_at
                 ?->locale(app()->getLocale())
-                ->translatedFormat('d M Y, H:i') ?? '—',
-            'reference' => $reference !== '' ? $reference : '—',
-            'status' => $status,
-            'detailsTitle' => 'Détails',
-            'amountLabel' => 'Info',
-            'typeLabel' => 'Catégorie',
-            'statusLabel' => 'Statut',
+                ->translatedFormat('d M Y · H:i') ?? '—',
+            'rows' => $this->detailRows(),
+            'actionUrl' => $this->actionUrl(),
+            'actionLabel' => $this->actionLabel(),
         ];
     }
 

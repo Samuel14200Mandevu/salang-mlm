@@ -12,6 +12,7 @@
     $onlyAnnouncementLinks = (bool) ($onlyAnnouncementLinks ?? false);
     $financeSheetInline = (bool) ($financeSheetInline ?? false);
     $accountSheetInline = (bool) ($accountSheetInline ?? $financeSheetInline);
+    $markReadRouteName = $markReadRouteName ?? 'notifications.mark-read';
 
     $items = $notifications instanceof Paginator
         ? collect($notifications->items())
@@ -38,12 +39,9 @@
             @php
                 $p = NotificationPresenter::make($notification);
                 $isAnnouncement = $p->isPublicationAnnouncement();
-                $sheetPayload = null;
-                if ($financeSheetInline && $p->isFinance()) {
-                    $sheetPayload = $p->financeSheetPayload();
-                } elseif ($accountSheetInline && $p->isAccount()) {
-                    $sheetPayload = $p->accountSheetPayload();
-                }
+                $financePayload = ($financeSheetInline && $p->isFinance()) ? $p->financeSheetPayload() : null;
+                $accountPayload = ($accountSheetInline && $p->isAccount()) ? $p->accountSheetPayload() : null;
+                $sheetPayload = $financePayload ?: $accountPayload;
 
                 if ($sheetPayload) {
                     $tag = 'button';
@@ -59,9 +57,12 @@
             <{{ $tag }}
                @if($tag === 'a' && $href) href="{{ $href }}" @endif
                @if($tag === 'button') type="button" @endif
-               @if($sheetPayload)
-                   data-wallet-tx-open="{{ base64_encode(json_encode($sheetPayload, JSON_UNESCAPED_UNICODE)) }}"
-                   data-notif-mark-read="{{ route('notifications.mark-read', $notification->id) }}"
+               @if($financePayload)
+                   data-wallet-tx-open="{{ base64_encode(json_encode($financePayload, JSON_UNESCAPED_UNICODE)) }}"
+                   data-notif-mark-read="{{ route($markReadRouteName, $notification->id) }}"
+               @elseif($accountPayload)
+                   data-account-notif-open="{{ base64_encode(json_encode($accountPayload, JSON_UNESCAPED_UNICODE)) }}"
+                   data-notif-mark-read="{{ route($markReadRouteName, $notification->id) }}"
                @endif
                class="notifications-feed__card notifications-feed__card--{{ $p->tone() }} {{ $p->isUnread() ? 'is-unread' : '' }} {{ ($href || $sheetPayload) ? '' : 'is-static' }}"
                data-notif-id="{{ $notification->id }}"

@@ -316,9 +316,13 @@
         @include('notifications.partials.feed-list', [
             'notifications' => $notifications,
             'showRouteName' => 'admin.notifications.show',
+            'markReadRouteName' => 'admin.notifications.mark-read',
             'emptyTitle' => 'Aucune alerte',
             'emptyHint' => 'Pas encore de notification d’alerte ou d’activité.',
             'isFiltered' => filled($q ?? null) || $filtersActive,
+            'selectable' => true,
+            'financeSheetInline' => true,
+            'accountSheetInline' => true,
         ])
 
         @if($notifications->hasPages())
@@ -327,6 +331,33 @@
             </div>
         @endif
     </section>
+
+    @include('wallet.partials.transaction-detail-sheet')
+    @include('notifications.partials.account-detail-sheet')
+
+    <div class="notifications-select-bar" id="notificationsSelectBar" hidden aria-live="polite">
+        <button type="button" class="notifications-select-bar__cancel" id="notificationsSelectCancel">
+            Annuler
+        </button>
+        <button type="button" class="notifications-select-bar__all" id="notificationsSelectAll">
+            Tout
+        </button>
+        <span class="notifications-select-bar__count" id="notificationsSelectCount">0 sélectionnée(s)</span>
+        <form action="{{ route('admin.notifications.destroy-selected') }}"
+              method="POST"
+              id="notificationsDestroySelectedForm"
+              class="notifications-select-bar__form">
+            @csrf
+            @method('DELETE')
+            <div id="notificationsSelectedIds"></div>
+            <button type="button"
+                    class="notifications-select-bar__delete"
+                    id="notificationsSelectDelete"
+                    disabled>
+                Supprimer
+            </button>
+        </form>
+    </div>
 </div>
 @push('scripts')
 <script>
@@ -362,6 +393,168 @@ document.addEventListener('DOMContentLoaded', function () {
             openDestroyAllDialog(form);
         });
     });
+
+    /* Mark-as-read au toucher d’une feuille */
+    document.addEventListener('click', function (e) {
+        var el = e.target.closest('[data-notif-mark-read]');
+        if (!el) return;
+        var url = el.getAttribute('data-notif-mark-read');
+        if (!url) return;
+        var token = document.querySelector('meta[name="csrf-token"]');
+        fetch(url, {
+            method: 'POST',
+            credentials: 'same-origin',
+            headers: {
+                'X-Requested-With': 'XMLHttpRequest',
+                'X-CSRF-TOKEN': token ? token.content : '',
+                'Accept': 'application/json',
+            },
+        }).then(function () {
+            el.classList.remove('is-unread');
+            var dot = el.querySelector('.notifications-feed__card-unread');
+            if (dot) dot.remove();
+        }).catch(function () {});
+    });
+
+    /* Sélection longue pression */
+    var feed = document.getElementById('notificationsFeedSelectable');
+    var selectBar = document.getElementById('notificationsSelectBar');
+    var selectCount = document.getElementById('notificationsSelectCount');
+    var selectCancel = document.getElementById('notificationsSelectCancel');
+    var selectAllBtn = document.getElementById('notificationsSelectAll');
+    var selectDelete = document.getElementById('notificationsSelectDelete');
+    var selectedIdsMount = document.getElementById('notificationsSelectedIds');
+    var destroySelectedForm = document.getElementById('notificationsDestroySelectedForm');
+    var pageRoot = document.querySelector('.notifications-page');
+
+    if (!feed || !selectBar) return;
+
+    var selected = new Set();
+    var selecting = false;
+    var longPressTimer = null;
+    var longPressTriggered = false;
+    var LONG_MS = 480;
+
+    function cards() {
+        return Array.prototype.slice.call(feed.querySelectorAll('[data-notif-selectable]'));
+    }
+
+    function syncUi() {
+        cards().forEach(function (card) {
+            var id = card.getAttribute('data-notif-id');
+            card.classList.toggle('is-selected', selected.has(id));
+        });
+        var n = selected.size;
+        if (selectCount) {
+            selectCount.textContent = n <= 1 ? n + ' sélectionnée' : n + ' sélectionnées';
+        }
+        if (selectDelete) selectDelete.disabled = n === 0;
+        if (selectedIdsMount) {
+            selectedIdsMount.innerHTML = '';
+            selected.forEach(function (id) {
+                var input = document.createElement('input');
+                input.type = 'hidden';
+                input.name = 'ids[]';
+                input.value = id;
+                selectedIdsMount.appendChild(input);
+            });
+        }
+    }
+
+    function enterSelect(seedId) {
+        if (selecting) return;
+        selecting = true;
+        if (pageRoot) pageRoot.classList.add('is-selecting');
+        feed.classList.add('is-selecting');
+        selectBar.hidden = false;
+        selected.clear();
+        if (seedId) selected.add(seedId);
+        syncUi();
+    }
+
+    function exitSelect() {
+        selecting = false;
+        selected.clear();
+        if (pageRoot) pageRoot.classList.remove('is-selecting');
+        feed.classList.remove('is-selecting');
+        selectBar.hidden = true;
+        syncUi();
+    }
+
+    function toggleId(id) {
+        if (selected.has(id)) selected.delete(id);
+        else selected.add(id);
+        syncUi();
+    }
+
+    feed.addEventListener('pointerdown', function (e) {
+        var card = e.target.closest('[data-notif-selectable]');
+        if (!card || selecting) return;
+        longPressTriggered = false;
+        longPressTimer = setTimeout(function () {
+            longPressTriggered = true;
+            enterSelect(card.getAttribute('data-notif-id'));
+        }, LONG_MS);
+    });
+
+    function clearLongPress() {
+        if (longPressTimer) {
+            clearTimeout(longPressTimer);
+            longPressTimer = null;
+        }
+    }
+
+    feed.addEventListener('pointerup', clearLongPress);
+    feed.addEventListener('pointercancel', clearLongPress);
+    feed.addEventListener('pointerleave', clearLongPress);
+    feed.addEventListener('pointermove', clearLongPress);
+
+    feed.addEventListener('click', function (e) {
+        var card = e.target.closest('[data-notif-selectable]');
+        if (!card) return;
+        if (longPressTriggered) {
+            e.preventDefault();
+            e.stopPropagation();
+            longPressTriggered = false;
+            return;
+        }
+        if (!selecting) return;
+        e.preventDefault();
+        e.stopPropagation();
+        toggleId(card.getAttribute('data-notif-id'));
+    }, true);
+
+    if (selectCancel) selectCancel.addEventListener('click', exitSelect);
+    if (selectAllBtn) {
+        selectAllBtn.addEventListener('click', function () {
+            cards().forEach(function (card) {
+                selected.add(card.getAttribute('data-notif-id'));
+            });
+            syncUi();
+        });
+    }
+    if (selectDelete && destroySelectedForm) {
+        selectDelete.addEventListener('click', function () {
+            if (selected.size === 0) return;
+            if (typeof window.showConfirmDialog === 'function') {
+                window.showConfirmDialog({
+                    type: 'danger',
+                    title: 'Supprimer la sélection',
+                    message: 'Supprimer ' + selected.size + ' notification(s) ?',
+                    confirmText: 'Supprimer',
+                    onConfirm: function () {
+                        if (typeof window.closeConfirmDialog === 'function') {
+                            window.closeConfirmDialog();
+                        }
+                        destroySelectedForm.submit();
+                    },
+                    form: destroySelectedForm
+                });
+            } else {
+                destroySelectedForm.submit();
+            }
+        });
+    }
 });
 </script>
 @endpush
