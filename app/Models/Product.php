@@ -156,6 +156,38 @@ class Product extends Model
         return true;
     }
 
+    /**
+     * URLs des photos fiche produit (principale + galerie), sans doublons.
+     *
+     * @return list<string>
+     */
+    public function displayGalleryUrls(): array
+    {
+        $storage = app(ProductImageStorage::class);
+        $urls = [];
+
+        if ($this->hasDisplayImage() && $this->image_url) {
+            $urls[] = $this->image_url;
+        }
+
+        foreach ($this->gallery ?? [] as $item) {
+            $path = is_array($item)
+                ? ($item['path'] ?? $item['url'] ?? $item['image'] ?? null)
+                : $item;
+
+            if (! is_string($path) || $path === '') {
+                continue;
+            }
+
+            $url = $storage->url($path);
+            if ($url && ! in_array($url, $urls, true)) {
+                $urls[] = $url;
+            }
+        }
+
+        return $urls;
+    }
+
     public function getDisplayPriceAttribute()
     {
         return $this->full_price ?? $this->price;

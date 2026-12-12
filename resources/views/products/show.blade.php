@@ -14,7 +14,9 @@
         ? 'En stock'
         : ($product->stock > 0 ? $product->stock.' restants' : 'Rupture de stock');
     $stockClass = $product->stock > 10 ? 'is-ok' : ($product->stock > 0 ? 'is-low' : 'is-out');
-    $imageUrl = $product->hasDisplayImage() ? $product->image_url : null;
+    $galleryUrls = $product->displayGalleryUrls();
+    $galleryCount = count($galleryUrls);
+    $imageUrl = $galleryUrls[0] ?? null;
 @endphp
 
 @section('content')
@@ -31,8 +33,10 @@
     </nav>
 
     <div class="shop-pdp__layout member-shop-animate member-shop-animate--2">
-        {{-- Galerie --}}
-        <div class="shop-pdp__gallery shop-gallery">
+        {{-- Galerie type Alibaba (plein largeur mobile + swipe) --}}
+        <div class="shop-pdp__gallery shop-gallery"
+             data-shop-gallery
+             data-gallery-count="{{ $galleryCount }}">
             <div class="shop-pdp__gallery-stage">
                 @auth
                     <button type="button"
@@ -46,11 +50,44 @@
                     </button>
                 @endauth
 
-                @if($imageUrl)
-                    <img src="{{ $imageUrl }}"
-                         alt="{{ $product->name }}"
-                         class="shop-pdp__gallery-img"
-                         id="shopPdpMainImg">
+                @if($galleryCount > 0)
+                    <div class="shop-pdp__gallery-scroller"
+                         id="shopPdpGalleryScroller"
+                         role="region"
+                         aria-roledescription="carousel"
+                         aria-label="Photos du produit"
+                         tabindex="0">
+                        @foreach($galleryUrls as $index => $url)
+                            <button type="button"
+                                    class="shop-pdp__gallery-slide"
+                                    data-gallery-index="{{ $index }}"
+                                    aria-label="Agrandir la photo {{ $index + 1 }} sur {{ $galleryCount }}">
+                                <img src="{{ $url }}"
+                                     alt="{{ $product->name }}{{ $galleryCount > 1 ? ' — photo '.($index + 1) : '' }}"
+                                     class="shop-pdp__gallery-img"
+                                     @if($index === 0) id="shopPdpMainImg" @endif
+                                     @if($index > 0) loading="lazy" @endif
+                                     decoding="async"
+                                     draggable="false">
+                            </button>
+                        @endforeach
+                    </div>
+
+                    @if($galleryCount > 1)
+                        <div class="shop-pdp__gallery-counter" id="shopPdpGalleryCounter" aria-live="polite">
+                            <span data-gallery-current>1</span>/<span data-gallery-total>{{ $galleryCount }}</span>
+                        </div>
+                        <div class="shop-pdp__gallery-dots" id="shopPdpGalleryDots" role="tablist" aria-label="Photos">
+                            @foreach($galleryUrls as $index => $url)
+                                <button type="button"
+                                        class="shop-pdp__gallery-dot {{ $index === 0 ? 'is-active' : '' }}"
+                                        data-gallery-goto="{{ $index }}"
+                                        role="tab"
+                                        aria-selected="{{ $index === 0 ? 'true' : 'false' }}"
+                                        aria-label="Photo {{ $index + 1 }}"></button>
+                            @endforeach
+                        </div>
+                    @endif
                 @else
                     <div class="shop-pdp__gallery-empty" aria-hidden="true">
                         <svg fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -68,6 +105,20 @@
                     </div>
                 @endif
             </div>
+
+            @if($galleryCount > 1)
+                <div class="shop-pdp__gallery-thumbs" role="list" aria-label="Miniatures">
+                    @foreach($galleryUrls as $index => $url)
+                        <button type="button"
+                                class="shop-pdp__gallery-thumb {{ $index === 0 ? 'is-active' : '' }}"
+                                data-gallery-goto="{{ $index }}"
+                                role="listitem"
+                                aria-label="Voir la photo {{ $index + 1 }}">
+                            <img src="{{ $url }}" alt="" loading="lazy" decoding="async" draggable="false">
+                        </button>
+                    @endforeach
+                </div>
+            @endif
         </div>
 
         {{-- Infos produit --}}
@@ -198,6 +249,34 @@
         </aside>
     </div>
 
+    @if($galleryCount > 0)
+        <div class="shop-pdp-lightbox" id="shopPdpLightbox" hidden>
+            <button type="button" class="shop-pdp-lightbox__backdrop" data-lightbox-close aria-label="Fermer"></button>
+            <div class="shop-pdp-lightbox__frame" role="dialog" aria-modal="true" aria-label="Aperçu photo">
+                <button type="button" class="shop-pdp-lightbox__close" data-lightbox-close aria-label="Fermer">
+                    <svg fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/>
+                    </svg>
+                </button>
+                <div class="shop-pdp-lightbox__scroller" id="shopPdpLightboxScroller">
+                    @foreach($galleryUrls as $index => $url)
+                        <div class="shop-pdp-lightbox__slide" data-lightbox-index="{{ $index }}">
+                            <img src="{{ $url }}"
+                                 alt="{{ $product->name }} — photo {{ $index + 1 }}"
+                                 decoding="async"
+                                 draggable="false">
+                        </div>
+                    @endforeach
+                </div>
+                @if($galleryCount > 1)
+                    <div class="shop-pdp-lightbox__counter" aria-live="polite">
+                        <span data-lightbox-current>1</span>/<span>{{ $galleryCount }}</span>
+                    </div>
+                @endif
+            </div>
+        </div>
+    @endif
+
     @if($relatedProducts->count() > 0)
         <section class="shop-pdp__related member-shop-animate member-shop-animate--3">
             <div class="shop-pdp__related-head">
@@ -296,7 +375,163 @@ function selectPortion(portion, price, pv) {
     });
 }
 
+function initShopPdpGallery() {
+    var root = document.querySelector('[data-shop-gallery]');
+    if (!root) return;
+
+    var scroller = document.getElementById('shopPdpGalleryScroller');
+    var lightbox = document.getElementById('shopPdpLightbox');
+    var lightboxScroller = document.getElementById('shopPdpLightboxScroller');
+    var counterCurrent = root.querySelector('[data-gallery-current]');
+    var lightboxCurrent = lightbox ? lightbox.querySelector('[data-lightbox-current]') : null;
+    var slides = scroller ? Array.prototype.slice.call(scroller.querySelectorAll('.shop-pdp__gallery-slide')) : [];
+    var total = slides.length;
+    var activeIndex = 0;
+    var lightboxOpen = false;
+    var ignoreClickUntil = 0;
+
+    if (!scroller || total === 0) return;
+
+    function clampIndex(index) {
+        if (index < 0) return 0;
+        if (index > total - 1) return total - 1;
+        return index;
+    }
+
+    function syncChrome(index) {
+        activeIndex = clampIndex(index);
+        if (counterCurrent) counterCurrent.textContent = String(activeIndex + 1);
+        if (lightboxCurrent) lightboxCurrent.textContent = String(activeIndex + 1);
+
+        root.querySelectorAll('[data-gallery-goto]').forEach(function(el) {
+            var i = parseInt(el.getAttribute('data-gallery-goto'), 10);
+            var on = i === activeIndex;
+            el.classList.toggle('is-active', on);
+            if (el.getAttribute('role') === 'tab') {
+                el.setAttribute('aria-selected', on ? 'true' : 'false');
+            }
+        });
+    }
+
+    function scrollToIndex(target, index, behavior) {
+        if (!target || !target.children[index]) return;
+        var left = target.children[index].offsetLeft;
+        target.scrollTo({ left: left, behavior: behavior || 'smooth' });
+    }
+
+    function readIndexFromScroller(target) {
+        var width = target.clientWidth || 1;
+        return clampIndex(Math.round(target.scrollLeft / width));
+    }
+
+    var scrollTick = null;
+    scroller.addEventListener('scroll', function() {
+        if (scrollTick) return;
+        scrollTick = requestAnimationFrame(function() {
+            scrollTick = null;
+            syncChrome(readIndexFromScroller(scroller));
+        });
+    }, { passive: true });
+
+    root.querySelectorAll('[data-gallery-goto]').forEach(function(el) {
+        el.addEventListener('click', function(e) {
+            e.preventDefault();
+            var index = parseInt(el.getAttribute('data-gallery-goto'), 10);
+            if (isNaN(index)) return;
+            scrollToIndex(scroller, index, 'smooth');
+            syncChrome(index);
+        });
+    });
+
+    function openLightbox(index) {
+        if (!lightbox || !lightboxScroller) return;
+        lightboxOpen = true;
+        lightbox.hidden = false;
+        document.documentElement.classList.add('shop-pdp-lightbox-open');
+        syncChrome(index);
+        requestAnimationFrame(function() {
+            scrollToIndex(lightboxScroller, activeIndex, 'auto');
+        });
+    }
+
+    function closeLightbox() {
+        if (!lightbox) return;
+        lightboxOpen = false;
+        lightbox.hidden = true;
+        document.documentElement.classList.remove('shop-pdp-lightbox-open');
+        scrollToIndex(scroller, activeIndex, 'auto');
+    }
+
+    var pointerStartX = 0;
+    var pointerStartY = 0;
+    var pointerMoved = false;
+
+    scroller.addEventListener('pointerdown', function(e) {
+        pointerStartX = e.clientX;
+        pointerStartY = e.clientY;
+        pointerMoved = false;
+    }, { passive: true });
+
+    scroller.addEventListener('pointermove', function(e) {
+        if (Math.abs(e.clientX - pointerStartX) > 8 || Math.abs(e.clientY - pointerStartY) > 8) {
+            pointerMoved = true;
+        }
+    }, { passive: true });
+
+    slides.forEach(function(slide) {
+        slide.addEventListener('click', function(e) {
+            if (pointerMoved || Date.now() < ignoreClickUntil) {
+                e.preventDefault();
+                return;
+            }
+            var index = parseInt(slide.getAttribute('data-gallery-index'), 10);
+            openLightbox(isNaN(index) ? activeIndex : index);
+        });
+    });
+
+    if (lightbox) {
+        lightbox.querySelectorAll('[data-lightbox-close]').forEach(function(el) {
+            el.addEventListener('click', function() {
+                closeLightbox();
+            });
+        });
+
+        var lbTick = null;
+        lightboxScroller.addEventListener('scroll', function() {
+            if (lbTick) return;
+            lbTick = requestAnimationFrame(function() {
+                lbTick = null;
+                syncChrome(readIndexFromScroller(lightboxScroller));
+            });
+        }, { passive: true });
+    }
+
+    document.addEventListener('keydown', function(e) {
+        if (!lightboxOpen) return;
+        if (e.key === 'Escape') {
+            closeLightbox();
+            return;
+        }
+        if (e.key === 'ArrowRight') {
+            e.preventDefault();
+            var next = clampIndex(activeIndex + 1);
+            scrollToIndex(lightboxScroller, next, 'smooth');
+            syncChrome(next);
+        }
+        if (e.key === 'ArrowLeft') {
+            e.preventDefault();
+            var prev = clampIndex(activeIndex - 1);
+            scrollToIndex(lightboxScroller, prev, 'smooth');
+            syncChrome(prev);
+        }
+    });
+
+    syncChrome(0);
+}
+
 document.addEventListener('DOMContentLoaded', function() {
+    initShopPdpGallery();
+
     var qtyInput = document.getElementById('qty');
     var form = document.getElementById('productAddForm');
     var stickyHint = document.getElementById('stickyHint');
