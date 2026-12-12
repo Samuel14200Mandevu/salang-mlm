@@ -50,9 +50,18 @@ Le push sur `main` déclenche le **déploiement Laravel Cloud** (push-to-deploy)
 
 ```bash
 cloud deployment:list env-a227ad2f-d5cb-4387-b31e-d062e951a9fe -n --json | head
+git fetch origin && git rev-parse origin/main
 ```
 
-Statut attendu : `deployment.succeeded` sur le commit de merge.
+Statut attendu : `deployment.succeeded` sur le **même** commit que `origin/main` (pas un hash plus ancien).
+
+### Garde-fou (incident 12 déc 2026)
+
+Un **Redeploy** Cloud d’un vieux commit avait remis l’ancienne « Boutique » alors que Git `main` était déjà à jour.
+
+- **Ne jamais** recliquer « Redeploy » sur un déploiement d’historique dans Laravel Cloud.
+- **Ne jamais** redémarrer l’env avec l’option qui rejoue le *dernier commit exécuté* au lieu du HEAD `main`.
+- Si la prod ne ressemble plus au travail du jour : comparer hash Cloud ↔ `origin/main`, puis redéployer **uniquement** le HEAD `main`.
 
 Si les migrations n’ont **pas** tourné (deploy command vide ou erreur) :
 
