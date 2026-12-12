@@ -3,6 +3,8 @@
 (function () {
     var pendingFile = null;
     var converting = false;
+    var MAX_SIDE = 1280;
+    var MAX_BYTES = 1.5 * 1024 * 1024; // sous upload_max typique 2M / post_max 8M
 
     function isHeicLike(file) {
         if (!file) return false;
@@ -16,15 +18,12 @@
             || /\.heif$/i.test(name);
     }
 
-    function needsJpegTranscode(file) {
+    function isImageLike(file) {
         if (!file) return false;
-        if (isHeicLike(file)) return true;
         var type = String(file.type || '').toLowerCase();
-        // iOS envoie parfois type vide / octet-stream pour HEIC
-        if (!type || type === 'application/octet-stream') {
-            return isHeicLike(file) || !/\.(jpe?g|png|webp|gif)$/i.test(String(file.name || ''));
-        }
-        return false;
+        if (type.indexOf('image/') === 0) return true;
+        if (isHeicLike(file)) return true;
+        return /\.(jpe?g|png|webp|gif|heic|heif)$/i.test(String(file.name || ''));
     }
 
     function jpegFileFromBlob(blob, originalName) {
@@ -36,7 +35,7 @@
         });
     }
 
-    function canvasToJpegFile(canvas, originalName) {
+    function canvasToJpegBlob(canvas, quality) {
         return new Promise(function (resolve, reject) {
             if (!canvas.toBlob) {
                 reject(new Error('toBlob indisponible'));
@@ -47,9 +46,33 @@
                     reject(new Error('Conversion image impossible'));
                     return;
                 }
-                resolve(jpegFileFromBlob(blob, originalName));
-            }, 'image/jpeg', 0.86);
+                resolve(blob);
+            }, 'image/jpeg', quality);
         });
+    }
+
+    async function canvasToSizedJpegFile(canvas, originalName) {
+        var quality = 0.82;
+        var blob = await canvasToJpegBlob(canvas, quality);
+        while (blob.size > MAX_BYTES && quality > 0.45) {
+            quality -= 0.12;
+            blob = await canvasToJpegBlob(canvas, quality);
+        }
+        // Dernier recours : réduire encore le côté
+        if (blob.size > MAX_BYTES) {
+            var smaller = document.createElement('canvas');
+            var scale = Math.sqrt(MAX_BYTES / blob.size) * 0.92;
+            smaller.width = Math.max(320, Math.round(canvas.width * scale));
+            smaller.height = Math.max(320, Math.round(canvas.height * scale));
+            var ctx = smaller.getContext('2d');
+            if (!ctx) throw new Error('Canvas indisponible');
+            ctx.drawImage(canvas, 0, 0, smaller.width, smaller.height);
+            blob = await canvasToJpegBlob(smaller, 0.72);
+        }
+        if (blob.size > MAX_BYTES) {
+            throw new Error('Photo trop lourde même après compression');
+        }
+        return jpegFileFromBlob(blob, originalName);
     }
 
     function scaleCanvasFromSource(source, maxSide) {
@@ -62,8 +85,26 @@
         canvas.height = Math.max(1, Math.round(h * scale));
         var ctx = canvas.getContext('2d');
         if (!ctx) throw new Error('Canvas indisponible');
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
         ctx.drawImage(source, 0, 0, canvas.width, canvas.height);
         return canvas;
+    }
+
+    function loadImageFromBlob(blob) {
+        return new Promise(function (resolve, reject) {
+            var url = URL.createObjectURL(blob);
+            var img = new Image();
+            img.onload = function () {
+                URL.revokeObjectURL(url);
+                resolve(img);
+            };
+            img.onerror = function () {
+                URL.revokeObjectURL(url);
+                reject(new Error('Décodage image impossible'));
+            };
+            img.src = url;
+        });
     }
 
     function transcodeViaHeic2Any(file) {
@@ -73,11 +114,14 @@
         return heic2any({
             blob: file,
             toType: 'image/jpeg',
-            quality: 0.86,
+            quality: 0.85,
         }).then(function (result) {
             var blob = Array.isArray(result) ? result[0] : result;
             if (!blob) throw new Error('HEIC vide');
-            return jpegFileFromBlob(blob, file.name);
+            return loadImageFromBlob(blob).then(function (img) {
+                var canvas = scaleCanvasFromSource(img, MAX_SIDE);
+                return canvasToSizedJpegFile(canvas, file.name);
+            });
         });
     }
 
@@ -87,9 +131,9 @@
         }
         return createImageBitmap(file).then(function (bitmap) {
             try {
-                var canvas = scaleCanvasFromSource(bitmap, 1600);
+                var canvas = scaleCanvasFromSource(bitmap, MAX_SIDE);
                 bitmap.close();
-                return canvasToJpegFile(canvas, file.name);
+                return canvasToSizedJpegFile(canvas, file.name);
             } catch (err) {
                 try { bitmap.close(); } catch (e) {}
                 return Promise.reject(err);
@@ -98,24 +142,9 @@
     }
 
     function transcodeViaImg(file) {
-        return new Promise(function (resolve, reject) {
-            var url = URL.createObjectURL(file);
-            var img = new Image();
-            img.onload = function () {
-                try {
-                    var canvas = scaleCanvasFromSource(img, 1600);
-                    URL.revokeObjectURL(url);
-                    canvasToJpegFile(canvas, file.name).then(resolve, reject);
-                } catch (err) {
-                    URL.revokeObjectURL(url);
-                    reject(err);
-                }
-            };
-            img.onerror = function () {
-                URL.revokeObjectURL(url);
-                reject(new Error('Décodage image impossible'));
-            };
-            img.src = url;
+        return loadImageFromBlob(file).then(function (img) {
+            var canvas = scaleCanvasFromSource(img, MAX_SIDE);
+            return canvasToSizedJpegFile(canvas, file.name);
         });
     }
 
@@ -130,11 +159,11 @@
     }
 
     async function transcodeImageToJpeg(file) {
-        if (isHeicLike(file) || needsJpegTranscode(file)) {
+        if (isHeicLike(file)) {
             await waitForHeic2Any(2500);
             try {
                 return await transcodeViaHeic2Any(file);
-            } catch (e0) { /* fallbacks below */ }
+            } catch (e0) { /* fallbacks */ }
         }
         try {
             return await transcodeViaBitmap(file);
@@ -145,26 +174,20 @@
 
     async function normalizeImageFile(file) {
         if (!file) return file;
-
-        if (needsJpegTranscode(file) || isHeicLike(file)) {
-            try {
-                return await transcodeImageToJpeg(file);
-            } catch (err) {
-                window.alert('Cette photo n’a pas pu être convertie (souvent HEIC iPhone). Choisissez JPG/PNG, ou dans Réglages → Appareil photo → Formats → « Le plus compatible ».');
-                throw err;
-            }
+        if (!isImageLike(file)) {
+            throw new Error('Fichier non image');
         }
 
-        // Compresser les grosses photos téléphone (> 2.5 Mo)
-        if (file.size > 2.5 * 1024 * 1024 && String(file.type || '').startsWith('image/')) {
-            try {
-                return await transcodeImageToJpeg(file);
-            } catch (e) {
-                return file;
+        try {
+            var out = await transcodeImageToJpeg(file);
+            if (out.size > MAX_BYTES) {
+                throw new Error('Photo trop lourde');
             }
+            return out;
+        } catch (err) {
+            window.alert('Impossible de préparer cette photo (taille / format). Choisissez un JPG ou PNG plus léger, ou sur iPhone : Réglages → Appareil photo → Formats → « Le plus compatible ».');
+            throw err;
         }
-
-        return file;
     }
 
     function showPreview(file) {
@@ -197,6 +220,10 @@
         el.hidden = !text;
     }
 
+    function formatMb(bytes) {
+        return (bytes / (1024 * 1024)).toFixed(2) + ' Mo';
+    }
+
     function assignFileToInput(input, file) {
         try {
             var dt = new DataTransfer();
@@ -214,9 +241,20 @@
     }
 
     function submitViaFetch(form, file) {
+        if (file && file.size > MAX_BYTES) {
+            window.alert('Photo trop lourde (' + formatMb(file.size) + '). Rechoisissez une image plus légère.');
+            return Promise.resolve();
+        }
+
         var fd = new FormData(form);
         if (file) {
             fd.set('image', file, file.name || 'photo.jpg');
+        }
+
+        // Sécurité : le formulaire doit contenir le nom (sinon PHP a vidé le body)
+        if (!fd.get('name') && !form.querySelector('[name="name"]')) {
+            window.alert('Formulaire incomplet. Rechargez la page et réessayez.');
+            return Promise.resolve();
         }
 
         var submitBtn = form.querySelector('button[type="submit"]');
@@ -269,8 +307,6 @@
                 return;
             }
 
-            // Toujours passer par FormData si une photo normalisée est prête
-            // (DataTransfer est fragile sur iOS/Android WebView)
             if (pendingFile) {
                 e.preventDefault();
                 submitViaFetch(form, pendingFile);
@@ -280,7 +316,19 @@
             var hasInputFile = input.files && input.files.length > 0;
             if (hasInputFile) {
                 e.preventDefault();
-                submitViaFetch(form, input.files[0]);
+                // Normaliser au submit si l’utilisateur a enregistré trop vite
+                converting = true;
+                setStatus('Compression de la photo…');
+                normalizeImageFile(input.files[0]).then(function (normalized) {
+                    pendingFile = normalized;
+                    assignFileToInput(input, normalized);
+                    converting = false;
+                    return submitViaFetch(form, pendingFile);
+                }).catch(function () {
+                    converting = false;
+                    pendingFile = null;
+                    setStatus('');
+                });
             }
         });
     }
@@ -289,10 +337,11 @@
         var input = document.getElementById('imageInput');
         if (!input) return;
 
-        // Galerie + pellicule : image/* seul est le plus compatible Android
         input.setAttribute('accept', 'image/*');
 
-        var form = input.closest('form') || document.getElementById('adminProductUpdateForm');
+        var form = input.closest('form')
+            || document.getElementById('adminProductUpdateForm')
+            || document.getElementById('adminProductCreateForm');
         var submitBtn = form && form.querySelector('button[type="submit"]');
         if (submitBtn && !submitBtn.getAttribute('data-label')) {
             submitBtn.setAttribute('data-label', submitBtn.textContent.trim());
@@ -311,7 +360,7 @@
                 pendingFile = normalized;
                 assignFileToInput(input, normalized);
                 showPreview(normalized);
-                setStatus('Photo prête — touchez Enregistrer pour publier.');
+                setStatus('Photo prête (' + formatMb(normalized.size) + ') — touchez Enregistrer.');
             } catch (e) {
                 pendingFile = null;
                 input.value = '';

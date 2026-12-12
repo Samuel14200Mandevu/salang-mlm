@@ -319,7 +319,7 @@
         <section class="product-form-section">
             <div class="product-form-section__head">
                 <h3>Photo produit</h3>
-                <p>Visible en pharmacie · JPG/PNG/WEBP · iPhone & Android · max 10 Mo</p>
+                <p>Visible en pharmacie · JPG/PNG · iPhone & Android · compressée auto (~1,5 Mo)</p>
             </div>
             {{-- Label + input sr-only : pattern fiable iOS/Android (évite overlay opacity:0 cassé) --}}
             <label for="imageInput" class="image-dropzone" id="imagePreview">

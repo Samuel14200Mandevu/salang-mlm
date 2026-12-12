@@ -33,12 +33,21 @@ class ProductController extends Controller
      */
     private function prepareProductRequest(Request $request): ?\Illuminate\Http\RedirectResponse
     {
-        // Si PHP a vidé le body (post/upload max), tous les required échouent à tort
+        // Si PHP a vidé le body (post_max_size / upload_max_filesize dépassé)
         if (! $request->has('name') && ! $request->has('slug') && ! $request->hasFile('image')) {
+            $uploadError = $_FILES['image']['error'] ?? null;
+            $hint = 'La photo est trop lourde pour le serveur (limite upload). '
+                .'Rechoisissez l’image : elle sera compressée automatiquement sous ~1,5 Mo, puis réessayez.';
+
+            if (is_int($uploadError) && in_array($uploadError, [UPLOAD_ERR_INI_SIZE, UPLOAD_ERR_FORM_SIZE], true)) {
+                $hint = 'Fichier refusé : dépasse la limite PHP (upload_max_filesize). '
+                    .'Rechoisissez la photo pour la compresser automatiquement, puis réessayez.';
+            }
+
             return redirect()
                 ->back()
                 ->withInput()
-                ->with('error', 'Aucune donnée reçue. Si vous avez changé la photo, utilisez un JPG/PNG/WEBP de moins de 10 Mo (sur iPhone/Android la photo est convertie automatiquement), puis réessayez.');
+                ->with('error', $hint);
         }
 
         $price = $request->input('price');
