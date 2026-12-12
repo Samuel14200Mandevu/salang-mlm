@@ -61,6 +61,8 @@
                             <button type="button"
                                     class="shop-pdp__gallery-slide"
                                     data-gallery-index="{{ $index }}"
+                                    data-lightbox-src="{{ $url }}"
+                                    data-lightbox-alt="{{ $product->name }}{{ $galleryCount > 1 ? ' — photo '.($index + 1) : '' }}"
                                     aria-label="Agrandir la photo {{ $index + 1 }} sur {{ $galleryCount }}">
                                 <img src="{{ $url }}"
                                      alt="{{ $product->name }}{{ $galleryCount > 1 ? ' — photo '.($index + 1) : '' }}"
@@ -250,29 +252,15 @@
     </div>
 
     @if($galleryCount > 0)
-        <div class="shop-pdp-lightbox" id="shopPdpLightbox" hidden>
-            <button type="button" class="shop-pdp-lightbox__backdrop" data-lightbox-close aria-label="Fermer"></button>
-            <div class="shop-pdp-lightbox__frame" role="dialog" aria-modal="true" aria-label="Aperçu photo">
-                <button type="button" class="shop-pdp-lightbox__close" data-lightbox-close aria-label="Fermer">
-                    <svg fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/>
+        <div class="publication-lightbox shop-pdp-lightbox" id="shopPdpLightbox" hidden>
+            <button type="button" class="publication-lightbox__backdrop" data-lightbox-close aria-label="Fermer"></button>
+            <div class="publication-lightbox__dialog" role="dialog" aria-modal="true" aria-label="Photo en grand">
+                <button type="button" class="publication-lightbox__close" data-lightbox-close aria-label="Fermer">
+                    <svg fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2" aria-hidden="true">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/>
                     </svg>
                 </button>
-                <div class="shop-pdp-lightbox__scroller" id="shopPdpLightboxScroller">
-                    @foreach($galleryUrls as $index => $url)
-                        <div class="shop-pdp-lightbox__slide" data-lightbox-index="{{ $index }}">
-                            <img src="{{ $url }}"
-                                 alt="{{ $product->name }} — photo {{ $index + 1 }}"
-                                 decoding="async"
-                                 draggable="false">
-                        </div>
-                    @endforeach
-                </div>
-                @if($galleryCount > 1)
-                    <div class="shop-pdp-lightbox__counter" aria-live="polite">
-                        <span data-lightbox-current>1</span>/<span>{{ $galleryCount }}</span>
-                    </div>
-                @endif
+                <img src="" alt="" class="publication-lightbox__img" id="shopPdpLightboxImg">
             </div>
         </div>
     @endif
@@ -363,14 +351,11 @@ function initShopPdpGallery() {
 
     var scroller = document.getElementById('shopPdpGalleryScroller');
     var lightbox = document.getElementById('shopPdpLightbox');
-    var lightboxScroller = document.getElementById('shopPdpLightboxScroller');
+    var lightboxImg = document.getElementById('shopPdpLightboxImg');
     var counterCurrent = root.querySelector('[data-gallery-current]');
-    var lightboxCurrent = lightbox ? lightbox.querySelector('[data-lightbox-current]') : null;
     var slides = scroller ? Array.prototype.slice.call(scroller.querySelectorAll('.shop-pdp__gallery-slide')) : [];
     var total = slides.length;
     var activeIndex = 0;
-    var lightboxOpen = false;
-    var ignoreClickUntil = 0;
 
     if (!scroller || total === 0) return;
 
@@ -383,7 +368,6 @@ function initShopPdpGallery() {
     function syncChrome(index) {
         activeIndex = clampIndex(index);
         if (counterCurrent) counterCurrent.textContent = String(activeIndex + 1);
-        if (lightboxCurrent) lightboxCurrent.textContent = String(activeIndex + 1);
 
         root.querySelectorAll('[data-gallery-goto]').forEach(function(el) {
             var i = parseInt(el.getAttribute('data-gallery-goto'), 10);
@@ -425,23 +409,20 @@ function initShopPdpGallery() {
         });
     });
 
-    function openLightbox(index) {
-        if (!lightbox || !lightboxScroller) return;
-        lightboxOpen = true;
+    function openLightbox(src, alt) {
+        if (!lightbox || !lightboxImg || !src) return;
+        lightboxImg.src = src;
+        lightboxImg.alt = alt || '';
         lightbox.hidden = false;
-        document.documentElement.classList.add('shop-pdp-lightbox-open');
-        syncChrome(index);
-        requestAnimationFrame(function() {
-            scrollToIndex(lightboxScroller, activeIndex, 'auto');
-        });
+        document.documentElement.classList.add('publication-lightbox-open');
     }
 
     function closeLightbox() {
-        if (!lightbox) return;
-        lightboxOpen = false;
+        if (!lightbox || !lightboxImg) return;
         lightbox.hidden = true;
-        document.documentElement.classList.remove('shop-pdp-lightbox-open');
-        scrollToIndex(scroller, activeIndex, 'auto');
+        lightboxImg.removeAttribute('src');
+        lightboxImg.alt = '';
+        document.documentElement.classList.remove('publication-lightbox-open');
     }
 
     var pointerStartX = 0;
@@ -462,49 +443,26 @@ function initShopPdpGallery() {
 
     slides.forEach(function(slide) {
         slide.addEventListener('click', function(e) {
-            if (pointerMoved || Date.now() < ignoreClickUntil) {
+            if (pointerMoved) {
                 e.preventDefault();
                 return;
             }
-            var index = parseInt(slide.getAttribute('data-gallery-index'), 10);
-            openLightbox(isNaN(index) ? activeIndex : index);
+            openLightbox(
+                slide.getAttribute('data-lightbox-src'),
+                slide.getAttribute('data-lightbox-alt')
+            );
         });
     });
 
     if (lightbox) {
         lightbox.querySelectorAll('[data-lightbox-close]').forEach(function(el) {
-            el.addEventListener('click', function() {
-                closeLightbox();
-            });
+            el.addEventListener('click', closeLightbox);
         });
-
-        var lbTick = null;
-        lightboxScroller.addEventListener('scroll', function() {
-            if (lbTick) return;
-            lbTick = requestAnimationFrame(function() {
-                lbTick = null;
-                syncChrome(readIndexFromScroller(lightboxScroller));
-            });
-        }, { passive: true });
     }
 
     document.addEventListener('keydown', function(e) {
-        if (!lightboxOpen) return;
-        if (e.key === 'Escape') {
+        if (e.key === 'Escape' && lightbox && !lightbox.hidden) {
             closeLightbox();
-            return;
-        }
-        if (e.key === 'ArrowRight') {
-            e.preventDefault();
-            var next = clampIndex(activeIndex + 1);
-            scrollToIndex(lightboxScroller, next, 'smooth');
-            syncChrome(next);
-        }
-        if (e.key === 'ArrowLeft') {
-            e.preventDefault();
-            var prev = clampIndex(activeIndex - 1);
-            scrollToIndex(lightboxScroller, prev, 'smooth');
-            syncChrome(prev);
         }
     });
 
