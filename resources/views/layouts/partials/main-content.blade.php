@@ -119,15 +119,17 @@
                             </div>
                         </div>
 
-                        <div class="flex items-center gap-1.5 sm:gap-2 flex-shrink-0 member-mobile-topbar__actions">
+                        <div class="member-topbar-actions member-mobile-topbar__actions">
 
                             @unless ($isItManagerShell)
                             <a href="{{ route('cart.index') }}"
-                               class="member-topbar-icon-btn member-mobile-topbar__cart"
+                               class="member-topbar-icon member-mobile-topbar__cart"
                                aria-label="Panier">
-                                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
-                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 3h2l.4 2M7 13h10l4-8H5.4M7 13L5.4 5M7 13l-2.4 8M17 13l2.4 8M9 21a2 2 0 11-4 0 2 2 0 014 0zm8 0a2 2 0 11-4 0 2 2 0 014 0z"/>
-                                </svg>
+                                <span class="member-topbar-icon__disc">
+                                    <svg fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 3h2l.4 2M7 13h10l4-8H5.4M7 13L5.4 5M7 13l-2.4 8M17 13l2.4 8M9 21a2 2 0 11-4 0 2 2 0 014 0zm8 0a2 2 0 11-4 0 2 2 0 014 0z"/>
+                                    </svg>
+                                </span>
                                 <x-ui.cart-badge variant="topbar" />
                             </a>
                             @endunless
@@ -138,12 +140,14 @@
 
                             <button type="button"
                                     id="theme-toggle"
-                                    class="member-topbar-icon-btn member-mobile-topbar__theme"
+                                    class="member-topbar-icon member-mobile-topbar__theme"
                                     aria-label="Changer de thème">
-                                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" id="theme-icon" aria-hidden="true">
-                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                                          d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z" id="theme-icon-path"/>
-                                </svg>
+                                <span class="member-topbar-icon__disc">
+                                    <svg fill="none" stroke="currentColor" viewBox="0 0 24 24" id="theme-icon" aria-hidden="true">
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                              d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z" id="theme-icon-path"/>
+                                    </svg>
+                                </span>
                             </button>
 
                             @auth
