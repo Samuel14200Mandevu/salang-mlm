@@ -73,8 +73,6 @@ function initAccountNotifSheet() {
     const messageEl = sheet.querySelector('[data-account-notif-message]');
     const rowsWrap = sheet.querySelector('[data-account-notif-rows-wrap]');
     const rowsEl = sheet.querySelector('[data-account-notif-rows]');
-    const ctaEl = sheet.querySelector('[data-account-notif-cta]');
-    const dismissBtn = sheet.querySelector('[data-account-notif-dismiss]');
     const iconRoot = sheet.querySelector('[data-account-notif-icon]');
 
     const variants = ['success', 'failed', 'cancelled', 'pending', 'approved', 'processing'];
@@ -135,25 +133,6 @@ function initAccountNotifSheet() {
                     })
                     .join('');
             }
-        }
-
-        if (ctaEl) {
-            if (payload.actionUrl) {
-                ctaEl.hidden = false;
-                ctaEl.href = payload.actionUrl;
-                ctaEl.textContent = payload.actionLabel || 'Ouvrir';
-                if (dismissBtn) {
-                    dismissBtn.hidden = true;
-                }
-            } else {
-                ctaEl.hidden = true;
-                ctaEl.removeAttribute('href');
-                if (dismissBtn) {
-                    dismissBtn.hidden = false;
-                }
-            }
-        } else if (dismissBtn) {
-            dismissBtn.hidden = false;
         }
 
         setIcon(payload.icon || 'user');

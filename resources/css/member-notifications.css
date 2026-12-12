@@ -1337,12 +1337,3 @@ html.dark .notifications-detail-card__cta {
   white-space: pre-wrap;
   word-break: break-word;
 }
-
-.account-notif-sheet .account-notif-sheet__cta-btn {
-  margin-top: 1.15rem;
-  text-decoration: none;
-}
-
-.account-notif-sheet .account-notif-sheet__cta-btn + .member-pay-result__btn {
-  margin-top: 0.55rem;
-}
