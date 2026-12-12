@@ -107,22 +107,34 @@ class NotificationCenterTest extends TestCase
             ->assertSee('accountNotifDetailSheet', false);
     }
 
-    public function test_user_can_view_notification_details_and_mark_read(): void
+    public function test_other_notification_redirects_to_origin_and_marks_read(): void
     {
         $user = User::factory()->create(['is_active' => true]);
         $id = $this->seedContactNotification($user);
+        $contactId = (int) ($user->notifications()->findOrFail($id)->data['contact_message_id'] ?? 0);
 
         $this->assertNull($user->notifications()->find($id)?->read_at);
 
         $this->actingAs($user)
             ->get(route('notifications.show', $id))
-            ->assertOk()
-            ->assertSee('Nouveau message contact')
-            ->assertSee('Alice Test')
-            ->assertSee('alice@example.com')
-            ->assertSee('Partenariat');
+            ->assertRedirect(route('site-management.contacts.show', $contactId));
 
         $this->assertNotNull($user->notifications()->find($id)?->read_at);
+    }
+
+    public function test_other_and_announcement_expose_feed_origin_url(): void
+    {
+        $user = User::factory()->create(['is_active' => true]);
+        $id = $this->seedContactNotification($user);
+        $notification = $user->notifications()->findOrFail($id);
+        $presenter = NotificationPresenter::make($notification);
+
+        $this->assertSame('other', $presenter->category());
+        $this->assertTrue($presenter->isOriginRedirectCategory());
+        $this->assertSame(
+            route('site-management.contacts.show', $notification->data['contact_message_id']),
+            $presenter->feedOriginUrl()
+        );
     }
 
     public function test_user_cannot_view_another_users_notification(): void

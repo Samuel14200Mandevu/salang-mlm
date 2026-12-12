@@ -52,7 +52,7 @@ class NotificationController extends Controller
         ]);
     }
 
-    public function show(string $id): View
+    public function show(string $id): View|RedirectResponse
     {
         $user = Auth::user();
         $notification = $user->notifications()->findOrFail($id);
@@ -62,9 +62,16 @@ class NotificationController extends Controller
             $notification->refresh();
         }
 
+        $presenter = NotificationPresenter::make($notification);
+
+        // Annonces / Autres → rediriger vers l’origine (ex. message contact)
+        if ($presenter->isOriginRedirectCategory() && ($origin = $presenter->actionUrl())) {
+            return redirect()->to($origin);
+        }
+
         return view('admin.notifications.show', [
             'notification' => $notification,
-            'presenter' => NotificationPresenter::make($notification),
+            'presenter' => $presenter,
             'unreadCount' => $user->unreadNotifications()->count(),
         ]);
     }

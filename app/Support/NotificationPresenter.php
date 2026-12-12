@@ -136,6 +136,29 @@ class NotificationPresenter
         return route('notifications.open', $this->notification->id);
     }
 
+    /** Annonces / Autres : ouvrir l’origine, pas la page détail. */
+    public function isOriginRedirectCategory(): bool
+    {
+        return in_array($this->category(), ['announcement', 'other'], true);
+    }
+
+    /**
+     * URL cible pour le feed (Annonces / Autres).
+     * Publications → route open (gère suppression) ; sinon action_url.
+     */
+    public function feedOriginUrl(bool $usePublicationOpenRoute = true): ?string
+    {
+        if (! $this->isOriginRedirectCategory()) {
+            return null;
+        }
+
+        if ($usePublicationOpenRoute && $this->isPublicationAnnouncement()) {
+            return route('notifications.open', $this->notification->id);
+        }
+
+        return $this->actionUrl();
+    }
+
     public function isFinance(): bool
     {
         return $this->category() === 'finance';

@@ -93,6 +93,20 @@ class NotificationController extends Controller
 
         $presenter = NotificationPresenter::make($notification);
 
+        // Annonces / Autres → aller à l’origine (sauf dialogue « lien manquant »)
+        if (
+            $presenter->isOriginRedirectCategory()
+            && ! session()->has('notification_link_missing')
+        ) {
+            if ($presenter->publicationId() !== null) {
+                return $this->openLinked($id);
+            }
+
+            if ($origin = $presenter->actionUrl()) {
+                return redirect()->to($origin);
+            }
+        }
+
         return view('notifications.show', [
             'notification' => $notification,
             'presenter' => $presenter,

@@ -42,13 +42,20 @@
                 $financePayload = ($financeSheetInline && $p->isFinance()) ? $p->financeSheetPayload() : null;
                 $accountPayload = ($accountSheetInline && $p->isAccount()) ? $p->accountSheetPayload() : null;
                 $sheetPayload = $financePayload ?: $accountPayload;
+                $originUrl = $sheetPayload ? null : $p->feedOriginUrl(true);
+                $markReadOnClick = false;
 
                 if ($sheetPayload) {
                     $tag = 'button';
                     $href = null;
+                } elseif ($originUrl) {
+                    $tag = 'a';
+                    $href = $originUrl;
+                    // openLinked marque via show si manquant ; sinon mark-read avant navigation
+                    $markReadOnClick = ! $isAnnouncement;
                 } elseif ($onlyAnnouncementLinks) {
-                    $tag = $isAnnouncement ? 'a' : 'div';
-                    $href = $isAnnouncement ? route($showRouteName, $notification->id) : null;
+                    $tag = 'div';
+                    $href = null;
                 } else {
                     $tag = 'a';
                     $href = route($showRouteName, $notification->id);
@@ -62,6 +69,8 @@
                    data-notif-mark-read="{{ route($markReadRouteName, $notification->id) }}"
                @elseif($accountPayload)
                    data-account-notif-open="{{ base64_encode(json_encode($accountPayload, JSON_UNESCAPED_UNICODE)) }}"
+                   data-notif-mark-read="{{ route($markReadRouteName, $notification->id) }}"
+               @elseif($markReadOnClick)
                    data-notif-mark-read="{{ route($markReadRouteName, $notification->id) }}"
                @endif
                class="notifications-feed__card notifications-feed__card--{{ $p->tone() }} {{ $p->isUnread() ? 'is-unread' : '' }} {{ ($href || $sheetPayload) ? '' : 'is-static' }}"
