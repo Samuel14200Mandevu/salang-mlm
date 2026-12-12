@@ -228,6 +228,53 @@ html.shell-is-desktop.shell-sidebar-rail .member-app #sidebar .sidebar-logo-full
   line-height: 1.25;
 }
 
+/* Pastilles rondes topbar : panier / cloche / thème */
+.member-app .member-topbar-icon-btn {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2.375rem;
+  height: 2.375rem;
+  padding: 0;
+  border-radius: 999px;
+  border: 1px solid var(--border-color, #e2e8f0);
+  background: var(--bg-secondary, #f1f5f9);
+  color: var(--text-primary, #0f172a);
+  text-decoration: none;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: background 0.15s ease, border-color 0.15s ease, transform 0.12s ease, color 0.15s ease;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.member-app .member-topbar-icon-btn:hover {
+  background: color-mix(in srgb, var(--color-primary-600, #1e5dad) 10%, var(--bg-secondary, #f1f5f9));
+  border-color: color-mix(in srgb, var(--color-primary-500, #1e5dad) 28%, var(--border-color, #e2e8f0));
+  color: var(--color-primary-700, #1e5dad);
+}
+
+.member-app .member-topbar-icon-btn:active {
+  transform: scale(0.94);
+}
+
+html.dark .member-app .member-topbar-icon-btn {
+  background: color-mix(in srgb, var(--bg-card, #161b24) 80%, #fff 6%);
+  border-color: color-mix(in srgb, var(--border-color, #334155) 90%, transparent);
+  color: var(--text-primary, #e2e8f0);
+}
+
+html.dark .member-app .member-topbar-icon-btn:hover {
+  background: color-mix(in srgb, var(--color-primary-500, #3b82f6) 16%, var(--bg-card, #161b24));
+  color: var(--color-primary-300, #93c5fd);
+}
+
+.member-app .member-topbar-icon-btn svg {
+  width: 1.15rem;
+  height: 1.15rem;
+  flex-shrink: 0;
+}
+
 .member-app .topbar-action {
   display: inline-flex;
   align-items: center;

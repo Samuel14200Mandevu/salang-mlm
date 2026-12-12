@@ -1011,18 +1011,17 @@
   }
 
   .member-app .member-mobile-topbar__menu,
-  .member-app .member-mobile-topbar__theme,
-  .member-app .member-mobile-topbar__notify,
-  .member-app .member-mobile-topbar__menu svg,
-  .member-app .member-mobile-topbar__theme svg,
-  .member-app .member-mobile-topbar__notify svg {
+  .member-app .member-mobile-topbar__menu svg {
     color: var(--text-primary);
   }
 
-  .member-app .member-mobile-topbar__menu:hover,
-  .member-app .member-mobile-topbar__theme:hover,
-  .member-app .member-mobile-topbar__notify:hover {
+  .member-app .member-mobile-topbar__menu:hover {
     background: var(--bg-secondary);
+  }
+
+  .member-app .member-mobile-topbar__actions .member-topbar-icon-btn {
+    width: 2.25rem;
+    height: 2.25rem;
   }
 
   .member-app .member-mobile-topbar__notify .bg-primary-500 {
