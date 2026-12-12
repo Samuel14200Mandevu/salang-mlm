@@ -42,6 +42,20 @@ function escapeHtml(str) {
     return div.innerHTML;
 }
 
+/** Map tone Compte → variant chrome finances (member-pay-result--*). */
+function toneToVariant(tone) {
+    switch (tone) {
+        case 'danger':
+            return 'failed';
+        case 'warning':
+            return 'pending';
+        case 'success':
+            return 'success';
+        default:
+            return 'approved';
+    }
+}
+
 function initAccountNotifSheet() {
     const sheet = document.querySelector('[data-account-notif-sheet]');
     if (!sheet || sheet.dataset.accountNotifInit === '1') {
@@ -49,6 +63,7 @@ function initAccountNotifSheet() {
     }
     sheet.dataset.accountNotifInit = '1';
 
+    // Sortir du main (overflow-x: hidden) — même fix que la feuille finances.
     if (sheet.parentElement !== document.body) {
         document.body.appendChild(sheet);
     }
@@ -56,14 +71,13 @@ function initAccountNotifSheet() {
     const card = sheet.querySelector('[data-account-notif-card]');
     const titleEl = sheet.querySelector('[data-account-notif-title]');
     const messageEl = sheet.querySelector('[data-account-notif-message]');
-    const categoryEl = sheet.querySelector('[data-account-notif-category]');
-    const dateEl = sheet.querySelector('[data-account-notif-date]');
     const rowsWrap = sheet.querySelector('[data-account-notif-rows-wrap]');
     const rowsEl = sheet.querySelector('[data-account-notif-rows]');
     const ctaEl = sheet.querySelector('[data-account-notif-cta]');
+    const dismissBtn = sheet.querySelector('[data-account-notif-dismiss]');
     const iconRoot = sheet.querySelector('[data-account-notif-icon]');
 
-    const tones = ['info', 'success', 'warning', 'danger'];
+    const variants = ['success', 'failed', 'cancelled', 'pending', 'approved', 'processing'];
 
     function setIcon(name) {
         if (!iconRoot) {
@@ -84,16 +98,20 @@ function initAccountNotifSheet() {
             return false;
         }
 
-        const tone = tones.indexOf(payload.tone) !== -1 ? payload.tone : 'info';
-        tones.forEach(function (t) {
-            card.classList.remove('account-notif-sheet__card--' + t);
+        const variant = toneToVariant(payload.tone);
+        variants.forEach(function (v) {
+            card.classList.remove('member-pay-result--' + v);
         });
-        card.classList.add('account-notif-sheet__card--' + tone);
+        card.classList.add('member-pay-result--' + variant);
 
         if (titleEl) titleEl.textContent = payload.title || 'Notification';
-        if (messageEl) messageEl.textContent = payload.message || '';
-        if (categoryEl) categoryEl.textContent = payload.category || 'Compte';
-        if (dateEl) dateEl.textContent = payload.date || '';
+        if (messageEl) {
+            const bits = [];
+            if (payload.category) bits.push(payload.category);
+            if (payload.date) bits.push(payload.date);
+            const meta = bits.length ? bits.join(' · ') + '\n' : '';
+            messageEl.textContent = meta + (payload.message || '');
+        }
 
         const rows = Array.isArray(payload.rows) ? payload.rows : [];
         if (rowsWrap && rowsEl) {
@@ -105,7 +123,7 @@ function initAccountNotifSheet() {
                 rowsEl.innerHTML = rows
                     .map(function (row) {
                         return (
-                            '<div class="account-notif-sheet__row">' +
+                            '<div class="member-pay-result__row">' +
                             '<dt>' +
                             escapeHtml(row.label || '') +
                             '</dt>' +
@@ -124,24 +142,40 @@ function initAccountNotifSheet() {
                 ctaEl.hidden = false;
                 ctaEl.href = payload.actionUrl;
                 ctaEl.textContent = payload.actionLabel || 'Ouvrir';
+                if (dismissBtn) {
+                    dismissBtn.hidden = true;
+                }
             } else {
                 ctaEl.hidden = true;
                 ctaEl.removeAttribute('href');
+                if (dismissBtn) {
+                    dismissBtn.hidden = false;
+                }
             }
+        } else if (dismissBtn) {
+            dismissBtn.hidden = false;
         }
 
         setIcon(payload.icon || 'user');
 
         sheet.hidden = false;
         sheet.classList.add('is-open');
-        document.body.classList.add('overflow-hidden', 'account-notif-sheet-open');
+        document.body.classList.add(
+            'overflow-hidden',
+            'member-wallet-tx-sheet-open',
+            'account-notif-sheet-open'
+        );
         return true;
     }
 
     function close() {
         sheet.hidden = true;
         sheet.classList.remove('is-open');
-        document.body.classList.remove('overflow-hidden', 'account-notif-sheet-open');
+        document.body.classList.remove(
+            'overflow-hidden',
+            'member-wallet-tx-sheet-open',
+            'account-notif-sheet-open'
+        );
     }
 
     document.addEventListener('click', function (event) {

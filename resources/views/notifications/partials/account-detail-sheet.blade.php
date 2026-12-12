@@ -1,17 +1,17 @@
-{{-- Détail notification Compte (≠ feuille transaction finances) --}}
+{{-- Détail notification Compte — même chrome centré que la feuille finances --}}
 <div
     id="accountNotifDetailSheet"
-    class="account-notif-sheet"
+    class="member-pay-result-overlay member-wallet-tx-sheet account-notif-sheet"
     hidden
     role="dialog"
     aria-modal="true"
     aria-labelledby="accountNotifDetailTitle"
     data-account-notif-sheet
 >
-    <div class="account-notif-sheet__card account-notif-sheet__card--info" data-account-notif-card>
+    <div class="member-pay-result member-pay-result--success" data-account-notif-card>
         <button
             type="button"
-            class="account-notif-sheet__close"
+            class="member-pay-result__close"
             data-account-notif-close
             aria-label="Fermer"
         >
@@ -20,12 +20,7 @@
             </svg>
         </button>
 
-        <div class="account-notif-sheet__top">
-            <span class="account-notif-sheet__badge" data-account-notif-category>Compte</span>
-            <time class="account-notif-sheet__date" data-account-notif-date></time>
-        </div>
-
-        <div class="account-notif-sheet__icon" aria-hidden="true" data-account-notif-icon>
+        <div class="member-pay-result__icon" aria-hidden="true" data-account-notif-icon>
             <svg data-icon="check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" hidden>
                 <path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/>
             </svg>
@@ -49,22 +44,22 @@
             </svg>
         </div>
 
-        <h2 id="accountNotifDetailTitle" class="account-notif-sheet__title" data-account-notif-title>Détail</h2>
-        <p class="account-notif-sheet__message" data-account-notif-message></p>
+        <h2 id="accountNotifDetailTitle" class="member-pay-result__title" data-account-notif-title>Détail</h2>
+        <p class="member-pay-result__sub" data-account-notif-message></p>
 
-        <div class="account-notif-sheet__rows" data-account-notif-rows-wrap hidden>
-            <h3 class="account-notif-sheet__rows-title">Informations</h3>
-            <dl class="account-notif-sheet__dl" data-account-notif-rows></dl>
+        <div class="member-pay-result__details" data-account-notif-rows-wrap hidden>
+            <h3 class="member-pay-result__details-title">Informations</h3>
+            <dl class="member-pay-result__rows" data-account-notif-rows></dl>
         </div>
 
         <a href="#"
-           class="account-notif-sheet__cta"
+           class="member-pay-result__btn account-notif-sheet__cta-btn"
            data-account-notif-cta
            hidden>
             Ouvrir
         </a>
 
-        <button type="button" class="account-notif-sheet__btn" data-account-notif-close>
+        <button type="button" class="member-pay-result__btn" data-account-notif-close data-account-notif-dismiss>
             Fermer
         </button>
     </div>

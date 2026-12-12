@@ -324,8 +324,18 @@
   display: flex !important;
 }
 
-body.member-wallet-tx-sheet-open {
+body.member-wallet-tx-sheet-open,
+body.account-notif-sheet-open {
   overflow: hidden;
+}
+
+/* Overlay z-index 220 : la nav reste sous le dim — pas de bouton coupé */
+body.member-wallet-tx-sheet-open .member-mobile-nav-bar,
+body.member-wallet-tx-sheet-open .mobile-bottom-nav,
+body.account-notif-sheet-open .member-mobile-nav-bar,
+body.account-notif-sheet-open .mobile-bottom-nav {
+  visibility: hidden;
+  pointer-events: none;
 }
 
 .member-pay-result-overlay.is-hiding {
