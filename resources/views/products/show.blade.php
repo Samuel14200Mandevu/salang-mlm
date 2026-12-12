@@ -189,22 +189,40 @@
                 </ul>
             </div>
 
-            <div class="shop-pdp__links" role="group" aria-label="Actions">
+            <div class="shop-pdp__actions {{ auth()->check() ? 'shop-pdp__actions--3' : 'shop-pdp__actions--2' }}"
+                 role="group"
+                 aria-label="Actions">
                 @auth
                     <button type="button"
                             onclick="toggleWishlist({{ $product->id }})"
-                            class="shop-pdp__link {{ $isInWishlist ? 'is-active' : '' }}"
-                            id="wishlistBtn">
-                        <span id="wishlistText">{{ $isInWishlist ? 'Dans vos favoris' : 'Ajouter aux favoris' }}</span>
+                            class="shop-pdp__action {{ $isInWishlist ? 'is-active' : '' }}"
+                            id="wishlistBtn"
+                            aria-label="{{ $isInWishlist ? 'Retirer des favoris' : 'Ajouter aux favoris' }}">
+                        <svg class="shop-pdp__action-icon" id="wishlistIcon" fill="{{ $isInWishlist ? 'currentColor' : 'none' }}" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2" aria-hidden="true">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M4.318 6.318a4.5 4.5 0 000 6.364L12 20.364l7.682-7.682a4.5 4.5 0 00-6.364-6.364L12 7.636l-1.318-1.318a4.5 4.5 0 00-6.364 0z"/>
+                        </svg>
+                        <span class="shop-pdp__action-label" id="wishlistText">{{ $isInWishlist ? 'Favoris' : 'Favoris' }}</span>
                     </button>
                 @endauth
                 <button type="button"
-                        class="shop-pdp__link"
+                        class="shop-pdp__action"
                         data-shop-share-url="{{ url()->current() }}"
-                        data-shop-share-title="{{ $product->name }}">
-                    Partager
+                        data-shop-share-title="{{ $product->name }}"
+                        aria-label="Partager">
+                    <svg class="shop-pdp__action-icon" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2" aria-hidden="true">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M8.684 13.342C8.886 12.938 9 12.482 9 12c0-.482-.114-.938-.316-1.342m0 2.684a3 3 0 110-2.684m0 2.684l6.632 3.316m-6.632-6l6.632-3.316m0 0a3 3 0 105.367-2.684 3 3 0 00-5.367 2.684zm0 9.316a3 3 0 105.368 2.684 3 3 0 00-5.368-2.684z"/>
+                    </svg>
+                    <span class="shop-pdp__action-label">Partager</span>
                 </button>
-                <button type="button" class="shop-pdp__link" onclick="copyLink()">Copier le lien</button>
+                <button type="button"
+                        class="shop-pdp__action"
+                        onclick="copyLink()"
+                        aria-label="Copier le lien">
+                    <svg class="shop-pdp__action-icon" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2" aria-hidden="true">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M13.828 10.172a4 4 0 00-5.656 0l-4 4a4 4 0 105.656 5.656l1.102-1.101m-.758-4.899a4 4 0 005.656 0l4-4a4 4 0 00-5.656-5.656l-1.1 1.1"/>
+                    </svg>
+                    <span class="shop-pdp__action-label">Copier</span>
+                </button>
             </div>
         </div>
 
@@ -614,10 +632,12 @@ function toggleWishlist(productId) {
     const btn = document.getElementById('wishlistBtn');
     const floatBtn = document.getElementById('wishlistBtnFloat');
     const text = document.getElementById('wishlistText');
+    const actionIcon = document.getElementById('wishlistIcon');
     const icons = [];
     if (floatBtn) {
         icons.push(floatBtn.querySelector('.shop-gallery-fav__icon'));
     }
+    if (actionIcon) icons.push(actionIcon);
 
     fetch(`/wishlist/toggle/${productId}`, {
         method: 'POST',
@@ -630,12 +650,15 @@ function toggleWishlist(productId) {
     .then(data => {
         if (data.success) {
             var active = !!data.added;
-            if (btn) btn.classList.toggle('is-active', active);
+            if (btn) {
+                btn.classList.toggle('is-active', active);
+                btn.setAttribute('aria-label', active ? 'Retirer des favoris' : 'Ajouter aux favoris');
+            }
             if (floatBtn) floatBtn.classList.toggle('is-active', active);
             icons.forEach(function(icon) {
                 if (icon) icon.setAttribute('fill', active ? 'currentColor' : 'none');
             });
-            if (text) text.textContent = active ? 'Dans vos favoris' : 'Ajouter aux favoris';
+            if (text) text.textContent = 'Favoris';
             showToast(data.message, 'success');
         } else {
             showToast(data.message, 'error');

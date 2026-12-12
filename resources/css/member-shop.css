@@ -1971,27 +1971,85 @@ html.dark .member-app .shop-pdp__gallery-thumb {
   margin-top: 0.25rem;
 }
 
-.member-app .shop-pdp__links {
+.member-app .shop-pdp__actions {
+  display: grid;
+  width: 100%;
+  max-width: 22rem;
+  margin: 0.35rem auto 0;
+  border: 1px solid var(--border-light);
+  border-radius: 14px;
+  overflow: hidden;
+  background: var(--bg-card);
+  box-shadow: 0 2px 10px rgba(15, 23, 42, 0.04);
+}
+
+.member-app .shop-pdp__actions--3 {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.member-app .shop-pdp__actions--2 {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.member-app .shop-pdp__action {
   display: flex;
-  flex-wrap: wrap;
-  gap: 0.35rem 0.85rem;
-  padding-top: 0.35rem;
-}
-
-.member-app .shop-pdp__link {
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.3rem;
+  min-height: 3.5rem;
+  padding: 0.55rem 0.4rem;
   border: 0;
+  border-right: 1px solid var(--border-light);
   background: transparent;
-  padding: 0;
-  font-size: 0.8125rem;
-  font-weight: 600;
-  color: var(--member-rank-accent, var(--color-primary-600, #1e5dad));
+  color: var(--text-secondary);
   cursor: pointer;
-  text-decoration: underline;
-  text-underline-offset: 2px;
+  transition: background 0.18s ease, color 0.18s ease;
+  -webkit-tap-highlight-color: transparent;
 }
 
-.member-app .shop-pdp__link.is-active {
+.member-app .shop-pdp__action:last-child {
+  border-right: 0;
+}
+
+.member-app .shop-pdp__action:active {
+  background: var(--bg-secondary);
+}
+
+@media (hover: hover) {
+  .member-app .shop-pdp__action:hover {
+    background: color-mix(in srgb, var(--bg-secondary) 70%, transparent);
+    color: var(--member-rank-accent, var(--color-primary-600, #1e5dad));
+  }
+}
+
+.member-app .shop-pdp__action-icon {
+  width: 1.35rem;
+  height: 1.35rem;
+  flex-shrink: 0;
+}
+
+.member-app .shop-pdp__action-label {
+  font-size: 0.6875rem;
+  font-weight: 700;
+  letter-spacing: 0.01em;
+  line-height: 1.1;
+  text-align: center;
+}
+
+.member-app .shop-pdp__action.is-active {
   color: #e41e3f;
+}
+
+.member-app .shop-pdp__action.is-active .shop-pdp__action-icon {
+  fill: currentColor;
+}
+
+@media (min-width: 900px) {
+  .member-app .shop-pdp__actions {
+    margin-left: 0;
+    margin-right: 0;
+  }
 }
 
 .member-app .shop-buybox {
