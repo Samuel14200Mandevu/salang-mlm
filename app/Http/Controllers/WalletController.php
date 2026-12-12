@@ -172,6 +172,10 @@ class WalletController extends Controller
                 Transaction::where('user_id', $userId)
                     ->where('type', 'refund')
                     ->where('status', 'completed')
+                    ->where(function ($q) {
+                        $q->whereNull('metadata->double_credit_reversed')
+                            ->orWhere('metadata->double_credit_reversed', false);
+                    })
             )->sum('amount'),
             'count_deposit' => $applySince(
                 Transaction::where('user_id', $userId)
@@ -187,6 +191,10 @@ class WalletController extends Controller
                 Transaction::where('user_id', $userId)
                     ->where('type', 'refund')
                     ->where('status', 'completed')
+                    ->where(function ($q) {
+                        $q->whereNull('metadata->double_credit_reversed')
+                            ->orWhere('metadata->double_credit_reversed', false);
+                    })
             )->count(),
         ];
     }
