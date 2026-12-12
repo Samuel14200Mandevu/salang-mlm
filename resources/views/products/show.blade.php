@@ -559,13 +559,10 @@ function submitProductAddForm(form) {
                     btn.innerHTML = original;
                 }, 1400);
             }
-            if (typeof updateCartCount === 'function') {
-                updateCartCount();
-            } else if (data.count != null) {
-                document.querySelectorAll('#cartCount, [data-cart-count]').forEach(function(el) {
-                    el.textContent = data.count > 99 ? '99+' : data.count;
-                    el.classList.remove('hidden');
-                });
+            if (typeof window.updateCartCount === 'function') {
+                window.updateCartCount();
+            } else if (data.count != null && typeof window.applyCartCount === 'function') {
+                window.applyCartCount(data.count);
             }
             showToast(data.message || 'Ajouté au panier', 'success');
         } else {

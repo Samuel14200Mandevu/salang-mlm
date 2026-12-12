@@ -26,45 +26,6 @@
 
 @push('scripts')
 <script>
-document.addEventListener('DOMContentLoaded', function() {
-    updateCartCount();
-});
-
-function bumpCartBadge() {
-    var btn = document.querySelector('.member-shop-cart-btn');
-    if (!btn) return;
-    btn.classList.remove('is-bump');
-    void btn.offsetWidth;
-    btn.classList.add('is-bump');
-    setTimeout(function() { btn.classList.remove('is-bump'); }, 500);
-}
-
-var lastCartCount = null;
-
-function updateCartCount() {
-    fetch('{{ route("cart.count") }}')
-        .then(function(response) { return response.json(); })
-        .then(function(data) {
-            var cartCount = document.getElementById('cartCount');
-            var count = data.count || 0;
-            if (cartCount) {
-                if (count > 0) {
-                    cartCount.textContent = count > 99 ? '99+' : count;
-                    cartCount.classList.remove('hidden');
-                    if (lastCartCount !== null && count > lastCartCount) {
-                        bumpCartBadge();
-                    }
-                } else {
-                    cartCount.classList.add('hidden');
-                }
-            }
-            lastCartCount = count;
-        })
-        .catch(function(error) {
-            console.log('Error updating cart count:', error);
-        });
-}
-
 function addToCart(event, form, productName) {
     event.preventDefault();
 
@@ -89,7 +50,11 @@ function addToCart(event, form, productName) {
         submitBtn.disabled = false;
 
         if (data.success) {
-            updateCartCount();
+            if (typeof window.updateCartCount === 'function') {
+                window.updateCartCount();
+            } else if (data.count != null && typeof window.applyCartCount === 'function') {
+                window.applyCartCount(data.count);
+            }
             submitBtn.classList.add('is-success');
             var glyph = submitBtn.querySelector('.shop-action-btn__glyph');
             var label = submitBtn.querySelector('.shop-action-btn__label');

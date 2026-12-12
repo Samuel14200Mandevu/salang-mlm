@@ -2,6 +2,9 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <meta name="csrf-token" content="{{ csrf_token() }}">
+    @auth
+        <meta name="cart-count-url" content="{{ route('cart.count') }}">
+    @endauth
     <title>@yield('title', 'Salang MLM')</title>
     
     <!-- ============================================ -->

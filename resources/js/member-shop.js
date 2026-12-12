@@ -356,8 +356,92 @@
     bindShareButtons(root);
   }
 
+  var lastCartCount = null;
+
+  function ensureTopbarCartBadge() {
+    var cartLink = document.querySelector('.member-mobile-topbar__cart');
+    if (!cartLink) {
+      return null;
+    }
+    var badge = cartLink.querySelector('[data-cart-count], #cartCount');
+    if (badge) {
+      return badge;
+    }
+    badge = document.createElement('span');
+    badge.id = 'cartCount';
+    badge.className = 'member-topbar-cart-badge is-empty';
+    badge.setAttribute('data-cart-count', 'true');
+    badge.setAttribute('aria-hidden', 'true');
+    cartLink.appendChild(badge);
+    return badge;
+  }
+
+  function bumpTopbarCart() {
+    var cartLink = document.querySelector('.member-mobile-topbar__cart');
+    if (!cartLink) {
+      return;
+    }
+    cartLink.classList.remove('is-bump');
+    void cartLink.offsetWidth;
+    cartLink.classList.add('is-bump');
+    window.setTimeout(function () {
+      cartLink.classList.remove('is-bump');
+    }, 520);
+  }
+
+  function applyCartCount(count) {
+    var badges = document.querySelectorAll('#cartCount, [data-cart-count]');
+    if (!badges.length) {
+      var created = ensureTopbarCartBadge();
+      if (created) {
+        badges = [created];
+      }
+    }
+    var label = count > 99 ? '99+' : String(count);
+    badges.forEach(function (el) {
+      if (count > 0) {
+        el.textContent = label;
+        el.classList.remove('hidden', 'is-empty');
+        el.setAttribute('aria-hidden', 'false');
+      } else {
+        el.textContent = '';
+        el.classList.add('is-empty');
+        el.setAttribute('aria-hidden', 'true');
+      }
+    });
+    if (lastCartCount !== null && count > lastCartCount) {
+      bumpTopbarCart();
+    }
+    lastCartCount = count;
+  }
+
+  window.updateCartCount = function updateCartCount() {
+    var url = (document.querySelector('meta[name="cart-count-url"]') || {}).content
+      || '/cart/count';
+    return fetch(url, {
+      headers: { 'X-Requested-With': 'XMLHttpRequest', Accept: 'application/json' },
+      credentials: 'same-origin',
+    })
+      .then(function (response) {
+        return response.json();
+      })
+      .then(function (data) {
+        applyCartCount(data.count || 0);
+        return data.count || 0;
+      })
+      .catch(function () {
+        return null;
+      });
+  };
+
+  window.applyCartCount = applyCartCount;
+
   document.addEventListener('DOMContentLoaded', function () {
     initMemberShopCatalog();
     initMemberShopDetail();
+    ensureTopbarCartBadge();
+    if (typeof window.updateCartCount === 'function') {
+      window.updateCartCount();
+    }
   });
 })();
