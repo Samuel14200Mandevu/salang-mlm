@@ -321,7 +321,8 @@
                 <h3>Photo produit</h3>
                 <p>Visible en pharmacie · JPG/PNG/WEBP · iPhone & Android · max 10 Mo</p>
             </div>
-            <div class="image-dropzone" id="imagePreview">
+            {{-- Label + input sr-only : pattern fiable iOS/Android (évite overlay opacity:0 cassé) --}}
+            <label for="imageInput" class="image-dropzone" id="imagePreview">
                 @if($currentImage)
                     <img src="{{ $currentImage }}" alt="{{ $isEdit ? $product->name : 'Aperçu' }}" id="imagePreviewImg">
                 @else
@@ -332,14 +333,13 @@
                         <span>{{ $isEdit ? 'Toucher pour changer la photo' : 'Toucher pour ajouter une photo' }}</span>
                     </div>
                 @endif
-                {{-- Input en overlay : le plus fiable sur iOS/Android (pas de click() JS) --}}
                 <input type="file"
                        id="imageInput"
                        name="image"
                        class="image-dropzone__file"
-                       accept="image/*,image/heic,image/heif,.heic,.heif"
+                       accept="image/*"
                        aria-label="{{ $isEdit ? 'Changer la photo produit' : 'Ajouter une photo produit' }}">
-            </div>
+            </label>
             <label for="imageInput" class="btn btn-outline w-full mt-2 image-pick-label">
                 {{ $isEdit && $currentImage ? 'Changer la photo' : 'Choisir une photo' }}
             </label>

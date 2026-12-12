@@ -1,3 +1,4 @@
+<script src="https://cdn.jsdelivr.net/npm/heic2any@0.0.4/dist/heic2any.min.js"></script>
 <script>
 (function () {
     var pendingFile = null;
@@ -19,26 +20,34 @@
         if (!file) return false;
         if (isHeicLike(file)) return true;
         var type = String(file.type || '').toLowerCase();
-        // iOS envoie parfois un type vide / octet-stream pour HEIC
+        // iOS envoie parfois type vide / octet-stream pour HEIC
         if (!type || type === 'application/octet-stream') {
             return isHeicLike(file) || !/\.(jpe?g|png|webp|gif)$/i.test(String(file.name || ''));
         }
         return false;
     }
 
+    function jpegFileFromBlob(blob, originalName) {
+        var base = String(originalName || 'photo').replace(/\.(heic|heif|jpeg|jpg|png|webp|gif)$/i, '');
+        if (!base) base = 'photo';
+        return new File([blob], base + '.jpg', {
+            type: 'image/jpeg',
+            lastModified: Date.now(),
+        });
+    }
+
     function canvasToJpegFile(canvas, originalName) {
         return new Promise(function (resolve, reject) {
+            if (!canvas.toBlob) {
+                reject(new Error('toBlob indisponible'));
+                return;
+            }
             canvas.toBlob(function (blob) {
                 if (!blob) {
                     reject(new Error('Conversion image impossible'));
                     return;
                 }
-                var base = String(originalName || 'photo').replace(/\.(heic|heif|jpeg|jpg|png|webp|gif)$/i, '');
-                if (!base) base = 'photo';
-                resolve(new File([blob], base + '.jpg', {
-                    type: 'image/jpeg',
-                    lastModified: Date.now(),
-                }));
+                resolve(jpegFileFromBlob(blob, originalName));
             }, 'image/jpeg', 0.86);
         });
     }
@@ -55,6 +64,21 @@
         if (!ctx) throw new Error('Canvas indisponible');
         ctx.drawImage(source, 0, 0, canvas.width, canvas.height);
         return canvas;
+    }
+
+    function transcodeViaHeic2Any(file) {
+        if (typeof heic2any !== 'function') {
+            return Promise.reject(new Error('heic2any indisponible'));
+        }
+        return heic2any({
+            blob: file,
+            toType: 'image/jpeg',
+            quality: 0.86,
+        }).then(function (result) {
+            var blob = Array.isArray(result) ? result[0] : result;
+            if (!blob) throw new Error('HEIC vide');
+            return jpegFileFromBlob(blob, file.name);
+        });
     }
 
     function transcodeViaBitmap(file) {
@@ -95,7 +119,23 @@
         });
     }
 
+    async function waitForHeic2Any(maxMs) {
+        if (typeof heic2any === 'function') return true;
+        var start = Date.now();
+        while (Date.now() - start < (maxMs || 2500)) {
+            await new Promise(function (r) { setTimeout(r, 100); });
+            if (typeof heic2any === 'function') return true;
+        }
+        return typeof heic2any === 'function';
+    }
+
     async function transcodeImageToJpeg(file) {
+        if (isHeicLike(file) || needsJpegTranscode(file)) {
+            await waitForHeic2Any(2500);
+            try {
+                return await transcodeViaHeic2Any(file);
+            } catch (e0) { /* fallbacks below */ }
+        }
         try {
             return await transcodeViaBitmap(file);
         } catch (e1) {
@@ -106,11 +146,11 @@
     async function normalizeImageFile(file) {
         if (!file) return file;
 
-        if (needsJpegTranscode(file)) {
+        if (needsJpegTranscode(file) || isHeicLike(file)) {
             try {
                 return await transcodeImageToJpeg(file);
             } catch (err) {
-                window.alert('Cette photo n’a pas pu être convertie (souvent HEIC iPhone). Choisissez JPG/PNG, ou désactivez « Formats haute efficacité » dans Réglages → Appareil photo.');
+                window.alert('Cette photo n’a pas pu être convertie (souvent HEIC iPhone). Choisissez JPG/PNG, ou dans Réglages → Appareil photo → Formats → « Le plus compatible ».');
                 throw err;
             }
         }
@@ -162,10 +202,60 @@
             var dt = new DataTransfer();
             dt.items.add(file);
             input.files = dt.files;
-            return input.files && input.files.length > 0;
+            return !!(input.files && input.files.length > 0);
         } catch (e) {
             return false;
         }
+    }
+
+    function csrfToken(form) {
+        var el = form.querySelector('input[name="_token"]');
+        return el ? el.value : '';
+    }
+
+    function submitViaFetch(form, file) {
+        var fd = new FormData(form);
+        if (file) {
+            fd.set('image', file, file.name || 'photo.jpg');
+        }
+
+        var submitBtn = form.querySelector('button[type="submit"]');
+        if (submitBtn) {
+            submitBtn.disabled = true;
+            submitBtn.textContent = 'Envoi…';
+        }
+
+        return fetch(form.action, {
+            method: 'POST',
+            body: fd,
+            credentials: 'same-origin',
+            headers: {
+                'X-Requested-With': 'XMLHttpRequest',
+                'X-CSRF-TOKEN': csrfToken(form),
+                'Accept': 'text/html,application/xhtml+xml',
+            },
+            redirect: 'follow',
+        }).then(function (res) {
+            if (res.redirected && res.url) {
+                window.location.href = res.url;
+                return;
+            }
+            if (res.url && res.url !== window.location.href && res.status >= 200 && res.status < 400) {
+                window.location.href = res.url;
+                return;
+            }
+            return res.text().then(function (html) {
+                document.open();
+                document.write(html);
+                document.close();
+            });
+        }).catch(function () {
+            window.alert('Échec de l’envoi de la photo. Vérifiez la connexion et réessayez.');
+            if (submitBtn) {
+                submitBtn.disabled = false;
+                submitBtn.textContent = submitBtn.getAttribute('data-label') || 'Enregistrer';
+            }
+        });
     }
 
     function ensurePendingOnSubmit(form, input) {
@@ -179,51 +269,28 @@
                 return;
             }
 
-            var hasInputFile = input.files && input.files.length > 0;
-            if (hasInputFile || !pendingFile) return;
-
-            // DataTransfer a échoué (certains WebViews) : envoi via fetch + FormData
-            e.preventDefault();
-            var fd = new FormData(form);
-            fd.set('image', pendingFile, pendingFile.name || 'photo.jpg');
-
-            var submitBtn = form.querySelector('button[type="submit"]');
-            if (submitBtn) {
-                submitBtn.disabled = true;
-                submitBtn.textContent = 'Envoi…';
+            // Toujours passer par FormData si une photo normalisée est prête
+            // (DataTransfer est fragile sur iOS/Android WebView)
+            if (pendingFile) {
+                e.preventDefault();
+                submitViaFetch(form, pendingFile);
+                return;
             }
 
-            fetch(form.action, {
-                method: (form.method || 'POST').toUpperCase(),
-                body: fd,
-                credentials: 'same-origin',
-                headers: {
-                    'X-Requested-With': 'XMLHttpRequest',
-                    'Accept': 'text/html,application/xhtml+xml',
-                },
-            }).then(function (res) {
-                if (res.redirected) {
-                    window.location.href = res.url;
-                    return;
-                }
-                return res.text().then(function (html) {
-                    document.open();
-                    document.write(html);
-                    document.close();
-                });
-            }).catch(function () {
-                window.alert('Échec de l’envoi de la photo. Réessayez.');
-                if (submitBtn) {
-                    submitBtn.disabled = false;
-                    submitBtn.textContent = submitBtn.getAttribute('data-label') || 'Enregistrer';
-                }
-            });
+            var hasInputFile = input.files && input.files.length > 0;
+            if (hasInputFile) {
+                e.preventDefault();
+                submitViaFetch(form, input.files[0]);
+            }
         });
     }
 
     document.addEventListener('DOMContentLoaded', function () {
         var input = document.getElementById('imageInput');
         if (!input) return;
+
+        // Galerie + pellicule : image/* seul est le plus compatible Android
+        input.setAttribute('accept', 'image/*');
 
         var form = input.closest('form') || document.getElementById('adminProductUpdateForm');
         var submitBtn = form && form.querySelector('button[type="submit"]');
@@ -242,13 +309,9 @@
             try {
                 var normalized = await normalizeImageFile(file);
                 pendingFile = normalized;
-                var assigned = assignFileToInput(input, normalized);
-                if (!assigned) {
-                    // garde pendingFile pour le submit fetch
-                    input.value = '';
-                }
+                assignFileToInput(input, normalized);
                 showPreview(normalized);
-                setStatus(assigned ? 'Photo prête — enregistrez pour publier.' : 'Photo prête (mode compatible) — enregistrez.');
+                setStatus('Photo prête — touchez Enregistrer pour publier.');
             } catch (e) {
                 pendingFile = null;
                 input.value = '';
@@ -260,7 +323,6 @@
     });
 })();
 
-// Compat anciens appels inline
 function previewProductImage(input) {
     if (!input || !input.files || !input.files[0]) return;
     var zone = document.getElementById('imagePreview');

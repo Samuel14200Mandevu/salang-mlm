@@ -44,7 +44,11 @@
         </div>
     @endif
 
-    <form action="{{ route('admin.products.store') }}" method="POST" enctype="multipart/form-data" class="animate-fadeInUp">
+    <form action="{{ route('admin.products.store') }}"
+          method="POST"
+          enctype="multipart/form-data"
+          class="animate-fadeInUp"
+          id="adminProductCreateForm">
         @csrf
         @include('admin.products.partials.form-fields', [
             'product' => null,

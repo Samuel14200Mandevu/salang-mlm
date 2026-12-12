@@ -93,8 +93,8 @@ class ProductController extends Controller
             'unit' => 'nullable|string|max:255',
             'packaging' => 'nullable|string|max:255',
             'dosage' => 'nullable|string|max:255',
-            // mimetypes souple : iOS/Android envoient parfois octet-stream / type vide
-            'image' => 'nullable|file|max:10240|mimetypes:image/jpeg,image/png,image/gif,image/webp,image/heic,image/heif,image/heic-sequence,image/heif-sequence,application/octet-stream',
+            // Souple mobile : iOS/Android envoient parfois octet-stream / type vide / HEIC
+            'image' => 'nullable|file|max:12288|mimetypes:image/jpeg,image/pjpeg,image/png,image/gif,image/webp,image/heic,image/heif,image/heic-sequence,image/heif-sequence,application/octet-stream',
             'is_active' => 'nullable|boolean',
             'is_featured' => 'nullable|boolean',
         ];
@@ -206,14 +206,15 @@ class ProductController extends Controller
 
         $request->validate($this->productValidationRules());
 
-        $data = $request->all();
+        // Ne jamais mass-assigner l'UploadedFile brut (casse Eloquent / mobile)
+        $data = $request->except(['image', '_token']);
         $data['pv_value'] = $request->pv_value ?? $this->getDefaultPV();
         $data['min_stock'] = $request->filled('min_stock') ? (int) $request->min_stock : 10;
         $data['ean'] = $request->filled('ean') ? trim((string) $request->ean) : null;
         $data['expires_at'] = $request->filled('expires_at') ? $request->expires_at : null;
         $data['member_price'] = $request->filled('member_price') ? $request->input('member_price') : null;
-        
-        if ($request->hasFile('image')) {
+
+        if ($request->hasFile('image') && $request->file('image')->isValid()) {
             try {
                 $data['image'] = $this->imageStorage->store(
                     $request->file('image'),
@@ -222,6 +223,11 @@ class ProductController extends Controller
             } catch (\InvalidArgumentException $e) {
                 return redirect()->back()->withInput()->with('error', $e->getMessage());
             }
+        } elseif ($request->hasFile('image')) {
+            return redirect()->back()->withInput()->with(
+                'error',
+                'Échec de l’envoi de la photo (fichier trop lourd ou interrompu). Réessayez avec un JPG/PNG de moins de 10 Mo.'
+            );
         }
 
         $data['is_active'] = $request->has('is_active');
@@ -274,19 +280,24 @@ class ProductController extends Controller
 
         $request->validate($this->productValidationRules((int) $id));
 
-        $data = $request->all();
+        $data = $request->except(['image', '_token', '_method']);
         $data['pv_value'] = $request->pv_value ?? $this->getDefaultPV();
         $data['min_stock'] = $request->filled('min_stock') ? (int) $request->min_stock : (int) ($product->min_stock ?? 10);
         $data['ean'] = $request->filled('ean') ? trim((string) $request->ean) : null;
         $data['expires_at'] = $request->filled('expires_at') ? $request->expires_at : null;
         $data['member_price'] = $request->filled('member_price') ? $request->input('member_price') : null;
 
-        if ($request->hasFile('image')) {
+        if ($request->hasFile('image') && $request->file('image')->isValid()) {
             try {
                 $data['image'] = $this->imageStorage->replace($product, $request->file('image'));
             } catch (\InvalidArgumentException $e) {
                 return redirect()->back()->withInput()->with('error', $e->getMessage());
             }
+        } elseif ($request->hasFile('image')) {
+            return redirect()->back()->withInput()->with(
+                'error',
+                'Échec de l’envoi de la photo (fichier trop lourd ou interrompu). Réessayez avec un JPG/PNG de moins de 10 Mo.'
+            );
         }
 
         $data['is_active'] = $request->has('is_active');

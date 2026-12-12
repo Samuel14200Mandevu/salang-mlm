@@ -98,40 +98,41 @@ textarea.form-control { resize: vertical; min-height: 6rem; }
 
 .image-dropzone {
     position: relative;
-    width: 100%;
-    aspect-ratio: 1 / 1;
-    max-height: 16rem;
-    border: 1.5px dashed var(--border-color);
-    border-radius: 0.75rem;
-    background: var(--bg-secondary);
     display: flex;
     align-items: center;
     justify-content: center;
+    width: 100%;
+    aspect-ratio: 1 / 1;
+    max-height: 16rem;
+    margin: 0;
+    border: 1.5px dashed var(--border-color);
+    border-radius: 0.75rem;
+    background: var(--bg-secondary);
     overflow: hidden;
     cursor: pointer;
     transition: border-color 0.15s ease, background 0.15s ease;
     -webkit-tap-highlight-color: transparent;
     touch-action: manipulation;
 }
-/* Couvre toute la zone : ouvre la pellicule sans input.click() (iOS/Android) */
+/* Visually hidden but still activatable via <label for> (iOS/Android) */
 .image-dropzone__file {
     position: absolute !important;
-    inset: 0 !important;
-    width: 100% !important;
-    height: 100% !important;
-    margin: 0 !important;
+    width: 1px !important;
+    height: 1px !important;
     padding: 0 !important;
-    opacity: 0 !important;
+    margin: -1px !important;
+    overflow: hidden !important;
+    clip: rect(0, 0, 0, 0) !important;
+    white-space: nowrap !important;
     border: 0 !important;
-    cursor: pointer;
-    font-size: 100px; /* iOS agrandit la zone cliquable du file input */
-    z-index: 3;
+    opacity: 0.01 !important;
 }
 .image-pick-label {
     cursor: pointer;
     text-align: center;
     -webkit-tap-highlight-color: transparent;
     touch-action: manipulation;
+    user-select: none;
 }
 .image-dropzone:hover,
 .image-dropzone:focus-within {
@@ -139,16 +140,12 @@ textarea.form-control { resize: vertical; min-height: 6rem; }
     background: color-mix(in srgb, var(--primary) 4%, var(--bg-secondary));
 }
 .image-dropzone img {
-    position: relative;
-    z-index: 1;
     width: 100%;
     height: 100%;
     object-fit: cover;
     pointer-events: none;
 }
 .image-dropzone__empty {
-    position: relative;
-    z-index: 1;
     display: flex;
     flex-direction: column;
     align-items: center;
