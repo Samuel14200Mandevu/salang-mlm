@@ -36,7 +36,7 @@ class NotificationController extends Controller
             $query->where('data', 'like', '%'.$q.'%');
         }
 
-        $notifications = $query->paginate(20)->withQueryString();
+        $notifications = $query->get();
         $pendingConsultations = Consultation::query()->where('status', 'pending')->count();
         $pendingReports = CashierReport::query()->where('status', 'submitted')->count();
 

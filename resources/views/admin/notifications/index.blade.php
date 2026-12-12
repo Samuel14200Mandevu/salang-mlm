@@ -324,12 +324,6 @@
             'financeSheetInline' => true,
             'accountSheetInline' => true,
         ])
-
-        @if($notifications->hasPages())
-            <div class="mt-2">
-                <x-salang-pagination :paginator="$notifications" />
-            </div>
-        @endif
     </section>
 
     @include('wallet.partials.transaction-detail-sheet')
