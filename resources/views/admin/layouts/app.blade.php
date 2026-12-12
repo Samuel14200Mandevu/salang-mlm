@@ -520,7 +520,16 @@
                             </div>
                         </div>
 
-                        <div class="flex items-center gap-1 sm:gap-2 lg:gap-3 flex-shrink-0">
+                        <div class="flex items-center gap-1.5 sm:gap-2 flex-shrink-0">
+
+                            <a href="{{ route('cart.index') }}"
+                               class="member-topbar-icon-btn"
+                               aria-label="Panier">
+                                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 3h2l.4 2M7 13h10l4-8H5.4M7 13L5.4 5M7 13l-2.4 8M17 13l2.4 8M9 21a2 2 0 11-4 0 2 2 0 014 0zm8 0a2 2 0 11-4 0 2 2 0 014 0z"/>
+                                </svg>
+                                <x-ui.cart-badge variant="topbar" />
+                            </a>
 
                             @include('partials.shell.workflow-bell-dropdown', [
                                 'workflowBell' => [
@@ -535,14 +544,15 @@
                                     'reportsHint' => 'Rapports journaliers soumis',
                                     'emptyText' => 'Aucune validation en attente.',
                                     'urgentLabel' => 'Traiter en priorité',
+                                    'buttonClass' => 'member-topbar-icon-btn',
                                 ],
                             ])
 
                             <!-- Theme Toggle -->
                             <button type="button" id="theme-toggle"
-                                    class="p-1.5 sm:p-2 rounded-md hover:bg-[var(--bg-secondary)] transition-colors"
+                                    class="member-topbar-icon-btn"
                                     aria-label="Changer le thème">
-                                <svg class="w-4 h-4 sm:w-5 sm:h-5 text-[var(--text-primary)]" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2">
+                                <svg class="w-5 h-5 text-[var(--text-primary)]" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2" aria-hidden="true">
                                     <path stroke-linecap="round" stroke-linejoin="round" d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z" id="theme-icon"/>
                                 </svg>
                             </button>
@@ -551,18 +561,18 @@
                             @auth
                                 <div class="relative" x-data="{ open: false }">
                                     <button @click="open = !open"
-                                            class="flex items-center gap-1 sm:gap-2 p-1.5 sm:p-2 rounded-md hover:bg-[var(--bg-secondary)] transition-colors">
-                                        <span class="hidden sm:inline text-xs sm:text-sm text-[var(--text-primary)] truncate max-w-[60px] md:max-w-[100px]">
-                                            {{ Auth::user()?->name }}
-                                        </span>
-                                        <div class="w-8 h-8 rounded-full bg-[var(--primary)] flex items-center justify-center text-[var(--text-inverse)] font-medium text-sm flex-shrink-0">
+                                            type="button"
+                                            class="member-topbar-icon-btn overflow-hidden"
+                                            aria-label="Menu profil"
+                                            :aria-expanded="open">
+                                        <span class="flex h-full w-full items-center justify-center rounded-full bg-[var(--primary)] text-[var(--text-inverse)] font-bold text-sm">
                                             @if(Auth::user()?->avatar && file_exists(public_path('storage/avatars/' . Auth::user()?->avatar)))
                                                 <img src="{{ asset('storage/avatars/' . Auth::user()?->avatar) }}"
-                                                     alt="Avatar" class="w-8 h-8 rounded-full object-cover">
+                                                     alt="" class="h-full w-full rounded-full object-cover">
                                             @else
-                                                {{ strtoupper(substr(Auth::user()?->name, 0, 1)) }}
+                                                {{ strtoupper(substr((string) Auth::user()?->name, 0, 1)) }}
                                             @endif
-                                        </div>
+                                        </span>
                                     </button>
 
                                     <div x-show="open" @click.away="open = false"

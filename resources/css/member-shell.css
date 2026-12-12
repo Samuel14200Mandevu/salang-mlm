@@ -228,8 +228,8 @@ html.shell-is-desktop.shell-sidebar-rail .member-app #sidebar .sidebar-logo-full
   line-height: 1.25;
 }
 
-/* Pastilles rondes topbar : panier / cloche / thème */
-.member-app .member-topbar-icon-btn {
+/* Pastilles rondes topbar : panier / cloche / thème (membre + admin) */
+:is(.member-app, .admin-app, .cashier-app) .member-topbar-icon-btn {
   position: relative;
   display: inline-flex;
   align-items: center;
@@ -248,28 +248,28 @@ html.shell-is-desktop.shell-sidebar-rail .member-app #sidebar .sidebar-logo-full
   -webkit-tap-highlight-color: transparent;
 }
 
-.member-app .member-topbar-icon-btn:hover {
+:is(.member-app, .admin-app, .cashier-app) .member-topbar-icon-btn:hover {
   background: color-mix(in srgb, var(--color-primary-600, #1e5dad) 10%, var(--bg-secondary, #f1f5f9));
   border-color: color-mix(in srgb, var(--color-primary-500, #1e5dad) 28%, var(--border-color, #e2e8f0));
   color: var(--color-primary-700, #1e5dad);
 }
 
-.member-app .member-topbar-icon-btn:active {
+:is(.member-app, .admin-app, .cashier-app) .member-topbar-icon-btn:active {
   transform: scale(0.94);
 }
 
-html.dark .member-app .member-topbar-icon-btn {
+html.dark :is(.member-app, .admin-app, .cashier-app) .member-topbar-icon-btn {
   background: color-mix(in srgb, var(--bg-card, #161b24) 80%, #fff 6%);
   border-color: color-mix(in srgb, var(--border-color, #334155) 90%, transparent);
   color: var(--text-primary, #e2e8f0);
 }
 
-html.dark .member-app .member-topbar-icon-btn:hover {
+html.dark :is(.member-app, .admin-app, .cashier-app) .member-topbar-icon-btn:hover {
   background: color-mix(in srgb, var(--color-primary-500, #3b82f6) 16%, var(--bg-card, #161b24));
   color: var(--color-primary-300, #93c5fd);
 }
 
-.member-app .member-topbar-icon-btn svg {
+:is(.member-app, .admin-app, .cashier-app) .member-topbar-icon-btn svg {
   width: 1.15rem;
   height: 1.15rem;
   flex-shrink: 0;
