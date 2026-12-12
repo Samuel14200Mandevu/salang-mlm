@@ -51,5 +51,12 @@
             <h3 class="member-pay-result__details-title">Informations</h3>
             <dl class="member-pay-result__rows" data-account-notif-rows></dl>
         </div>
+
+        <a href="#"
+           class="member-pay-result__btn"
+           data-account-notif-cta
+           hidden>
+            Ouvrir
+        </a>
     </div>
 </div>
