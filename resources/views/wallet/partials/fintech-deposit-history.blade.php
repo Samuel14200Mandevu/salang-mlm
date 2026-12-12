@@ -5,7 +5,10 @@
         'failed' => 'Échec',
         'cancelled' => 'Annulé',
     ];
-    $count = ($deposits ?? collect())->count();
+    $visibleDeposits = ($deposits ?? collect())->reject(
+        fn ($deposit) => $deposit->isWithdrawalFundReturn()
+    )->values();
+    $count = $visibleDeposits->count();
 @endphp
 <section class="member-fintech-panel member-fintech-feed member-deposit-history member-fintech-animate member-fintech-animate--d4">
     <div class="member-fintech-panel__head">
@@ -18,7 +21,7 @@
 
     @if($count > 0)
         <ul class="member-fintech-feed__list">
-            @foreach($deposits as $deposit)
+            @foreach($visibleDeposits as $deposit)
                 <li class="member-wallet-history-row flex items-center gap-1.5">
                     <a
                         href="{{ route('wallet.transactions.show', $deposit->id) }}"

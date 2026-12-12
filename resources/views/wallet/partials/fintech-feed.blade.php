@@ -23,12 +23,16 @@
                     $meta = $typeIcons[$transaction->type] ?? ['bg' => 'var(--color-primary-600)', 'letter' => strtoupper(substr($transaction->type, 0, 1))];
                     $isCredit = (float) $transaction->amount > 0;
                     $isGuichetRefund = $transaction->isGuichetFundReturn();
-                    if ($isGuichetRefund) {
+                    $isWithdrawalFundReturn = $transaction->isWithdrawalFundReturn();
+                    $isRefundLike = $transaction->isRefundLike();
+                    if ($isRefundLike) {
                         $meta = ['bg' => '#0891b2', 'letter' => '↩'];
                     }
                     $subtitle = $isGuichetRefund
-                        ? 'Retrait guichet annulé — remis au solde'
-                        : ($transaction->description ? \Illuminate\Support\Str::limit($transaction->description, 42) : null);
+                        ? 'Retrait annulé — remis au solde'
+                        : ($isWithdrawalFundReturn
+                            ? 'Retrait échoué — remis au solde'
+                            : ($transaction->description ? \Illuminate\Support\Str::limit($transaction->description, 42) : null));
                     $statusHint = match ($transaction->status) {
                         'failed' => 'Échec',
                         'cancelled' => 'Annulé',
@@ -61,7 +65,12 @@
                             {{ $isCredit ? '+' : '' }}${{ number_format($transaction->amount, 2) }}
                         </span>
                     </a>
-                    @if($transaction->type === 'deposit')
+                    @if($isRefundLike)
+                        @include('wallet.partials.dismiss-refund-form', [
+                            'transaction' => $transaction,
+                            'iconOnly' => true,
+                        ])
+                    @elseif($transaction->type === 'deposit')
                         @include('wallet.partials.cancel-deposit-form', [
                             'deposit' => $transaction,
                             'iconOnly' => true,

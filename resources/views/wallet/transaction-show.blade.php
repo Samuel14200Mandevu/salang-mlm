@@ -7,6 +7,8 @@
     $status = (string) $transaction->status;
     $type = (string) $transaction->type;
     $isGuichetRefund = $transaction->isGuichetFundReturn();
+    $isWithdrawalFundReturn = $transaction->isWithdrawalFundReturn();
+    $isRefundLike = $transaction->isRefundLike();
     $typeLabel = $transaction->type_label;
     $amount = (float) $transaction->amount;
     $dateSource = $transaction->completed_at ?? $transaction->created_at;
@@ -15,18 +17,42 @@
         ?: ($transaction->transaction_id
             ?: ('#TX-'.str_pad((string) $transaction->id, 6, '0', STR_PAD_LEFT)));
 
-    $isCancelled = $status === 'cancelled' || $isGuichetRefund;
+    $isCancelled = $status === 'cancelled';
     $isFailed = $status === 'failed';
     $isPending = in_array($status, ['pending', 'processing'], true);
     $isSuccess = ! $isFailed && ! $isCancelled && ! $isPending;
 
-    if ($isCancelled) {
+    if ($isRefundLike && ! $isFailed && ! $isPending) {
+        if ($isGuichetRefund) {
+            $screen = [
+                'variant' => 'approved',
+                'title' => 'Retour de fonds',
+                'subtitle' => 'Ce retrait a été annulé. Le montant a été recrédité sur votre portefeuille.',
+                'button' => 'Terminé',
+                'icon' => 'check',
+            ];
+        } elseif ($isWithdrawalFundReturn) {
+            $screen = [
+                'variant' => 'approved',
+                'title' => 'Remboursement effectué',
+                'subtitle' => 'Ce retrait a échoué. Le montant a été remis sur votre portefeuille.',
+                'button' => 'Terminé',
+                'icon' => 'check',
+            ];
+        } else {
+            $screen = [
+                'variant' => 'approved',
+                'title' => 'Remboursement effectué',
+                'subtitle' => $transaction->description ?: 'Le montant a été recrédité sur votre portefeuille.',
+                'button' => 'Terminé',
+                'icon' => 'check',
+            ];
+        }
+    } elseif ($isCancelled) {
         $screen = [
             'variant' => 'cancelled',
-            'title' => 'Retrait annulé',
-            'subtitle' => $isGuichetRefund
-                ? 'Ce retrait a été annulé. Le montant a été recrédité sur votre portefeuille.'
-                : ($transaction->description ?: 'Cette opération a été annulée.'),
+            'title' => 'Opération annulée',
+            'subtitle' => $transaction->description ?: 'Cette opération a été annulée.',
             'button' => 'Retour',
             'icon' => 'x',
         ];
@@ -42,7 +68,7 @@
     } elseif ($isPending) {
         $screen = [
             'variant' => $status === 'processing' ? 'processing' : 'pending',
-            'title' => $type === 'withdrawal' ? 'Retrait en attente' : 'Paiement en cours',
+            'title' => $type === 'withdrawal' ? 'Retrait en attente' : ($type === 'deposit' ? 'Dépôt en cours' : 'Opération en cours'),
             'subtitle' => $transaction->description
                 ?: 'Cette opération est encore en cours de traitement.',
             'button' => 'Terminé',
@@ -143,7 +169,14 @@
                 </dl>
             </div>
 
-            @include('wallet.partials.cancel-deposit-form', ['deposit' => $transaction])
+            @if($isRefundLike)
+                @include('wallet.partials.dismiss-refund-form', [
+                    'transaction' => $transaction,
+                    'iconOnly' => false,
+                ])
+            @elseif($type === 'deposit')
+                @include('wallet.partials.cancel-deposit-form', ['deposit' => $transaction])
+            @endif
 
             <a href="{{ route('wallet.index') }}" class="member-pay-result__btn">
                 {{ $screen['button'] }}

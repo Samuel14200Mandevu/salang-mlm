@@ -199,19 +199,19 @@ class WithdrawalController extends Controller
                 Transaction::create([
                     'user_id' => $withdrawal->user_id,
                     'wallet_id' => $wallet->id,
-                    'type' => 'deposit',
+                    'type' => 'refund',
                     'amount' => $withdrawal->amount,
                     'fee' => 0,
                     'net_amount' => $withdrawal->amount,
                     'balance_before' => $balanceBefore,
                     'balance_after' => $wallet->balance,
                     'status' => 'completed',
-                    'description' => 'Remboursement pour retrait rejeté #' . $withdrawal->id,
-                    'metadata' => json_encode([
+                    'description' => 'Remboursement pour retrait rejeté #'.$withdrawal->id,
+                    'metadata' => [
                         'withdrawal_id' => $withdrawal->id,
                         'admin_id' => auth()->id(),
                         'reason' => $request->reason,
-                    ]),
+                    ],
                     'completed_at' => now(),
                 ]);
             }

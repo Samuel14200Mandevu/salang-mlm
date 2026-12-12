@@ -105,13 +105,16 @@
                                 </td>
                                 <td class="hidden sm:table-cell">
                                     @php
-                                        $typeBadge = match ($transaction->type) {
-                                            'deposit' => 'badge-info',
-                                            'withdrawal' => 'badge-warning',
-                                            'refund' => 'badge-info',
-                                            'commission' => 'badge-success',
-                                            default => 'badge-neutral',
-                                        };
+                                        $isRefundLike = $transaction->isRefundLike();
+                                        $typeBadge = $isRefundLike
+                                            ? 'badge-neutral'
+                                            : match ($transaction->type) {
+                                                'deposit' => 'badge-info',
+                                                'withdrawal' => 'badge-warning',
+                                                'commission' => 'badge-success',
+                                                'refund' => 'badge-neutral',
+                                                default => 'badge-neutral',
+                                            };
                                     @endphp
                                     <span class="badge {{ $typeBadge }} text-[10px] sm:text-xs">
                                         {{ $transaction->type_label }}
@@ -135,7 +138,12 @@
                                     </span>
                                 </td>
                                 <td class="text-right">
-                                    @if($transaction->type === 'deposit')
+                                    @if($transaction->isRefundLike())
+                                        @include('wallet.partials.dismiss-refund-form', [
+                                            'transaction' => $transaction,
+                                            'iconOnly' => true,
+                                        ])
+                                    @elseif($transaction->type === 'deposit')
                                         @include('wallet.partials.cancel-deposit-form', [
                                             'deposit' => $transaction,
                                             'iconOnly' => true,

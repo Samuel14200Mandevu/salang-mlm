@@ -256,8 +256,11 @@ class WalletController extends Controller
             ->where('type', 'deposit')
             ->visibleToMember()
             ->orderBy('created_at', 'desc')
+            ->take(20)
+            ->get()
+            ->reject(fn (Transaction $tx) => $tx->isWithdrawalFundReturn())
             ->take(10)
-            ->get();
+            ->values();
 
         $pendingDepositCount = $deposits->where('status', 'pending')->count();
         $autoRefreshPending = $pendingDepositCount > 0;
@@ -445,6 +448,10 @@ class WalletController extends Controller
                 return ['ok' => false, 'message' => 'Seuls les dépôts peuvent être gérés ici.', 'status' => 422];
             }
 
+            if ($locked->isWithdrawalFundReturn()) {
+                return ['ok' => false, 'message' => 'Utilisez la suppression du remboursement.', 'status' => 422];
+            }
+
             if (! in_array($locked->status, ['pending', 'failed', 'cancelled', 'completed'], true)) {
                 return [
                     'ok' => false,
@@ -498,6 +505,71 @@ class WalletController extends Controller
         return redirect()
             ->route('wallet.index')
             ->with('success', $result['message'] ?? 'Dépôt mis à jour.');
+    }
+
+    /**
+     * Retire un remboursement / retour de fonds de l’historique membre (solde inchangé).
+     */
+    public function dismissRefund(Request $request, Transaction $transaction)
+    {
+        $user = Auth::user();
+
+        $result = DB::transaction(function () use ($user, $transaction) {
+            $locked = Transaction::query()
+                ->whereKey($transaction->id)
+                ->lockForUpdate()
+                ->first();
+
+            if (! $locked || (int) $locked->user_id !== (int) $user->id) {
+                return ['ok' => false, 'message' => 'Opération introuvable.', 'status' => 404];
+            }
+
+            if (! $locked->isRefundLike() && $locked->type !== 'refund') {
+                return ['ok' => false, 'message' => 'Seuls les remboursements peuvent être gérés ici.', 'status' => 422];
+            }
+
+            // Legacy : recrédit retrait stocké en type deposit — masquer via le même flux.
+            if ($locked->type === 'deposit' && $locked->isWithdrawalFundReturn()) {
+                if (! $locked->canBeDismissedByMember()) {
+                    return ['ok' => false, 'message' => 'Cette opération ne peut pas être retirée.', 'status' => 422];
+                }
+            } elseif ($locked->type !== 'refund' || ! $locked->canBeDismissedByMember()) {
+                return ['ok' => false, 'message' => 'Cette opération ne peut pas être retirée.', 'status' => 422];
+            }
+
+            $meta = is_array($locked->metadata) ? $locked->metadata : [];
+            $statusBefore = $locked->status;
+            $meta['hidden_by_member'] = true;
+            $meta['hidden_by_member_at'] = now()->toIso8601String();
+            $locked->metadata = $meta;
+            $locked->save();
+
+            $label = $locked->type_label;
+            $message = $label.' retiré de votre historique.';
+
+            app(\App\Services\MemberTrashService::class)->recordRefundDismiss($user, $locked, [
+                'action' => 'hidden',
+                'status_before' => $statusBefore,
+                'status_after' => $locked->status,
+                'summary' => $message,
+            ]);
+
+            Log::info('Wallet refund dismissed by member', [
+                'user_id' => $user->id,
+                'transaction_id' => $locked->id,
+                'type' => $locked->type,
+            ]);
+
+            return ['ok' => true, 'message' => $message, 'status' => 200];
+        });
+
+        if (! ($result['ok'] ?? false)) {
+            return back()->with('error', $result['message'] ?? 'Action impossible.');
+        }
+
+        return redirect()
+            ->route('wallet.index')
+            ->with('success', $result['message'] ?? 'Opération retirée.');
     }
 
     /**

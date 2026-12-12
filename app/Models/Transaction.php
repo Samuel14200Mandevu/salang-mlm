@@ -110,6 +110,11 @@ class Transaction extends Model
             return in_array($this->status, ['pending', 'failed', 'cancelled', 'completed'], true);
         }
 
+        // Remboursements / retours de fonds : masquage historique uniquement.
+        if ($this->type === 'refund') {
+            return in_array($this->status, ['completed', 'failed', 'cancelled'], true);
+        }
+
         return false;
     }
 
@@ -197,11 +202,9 @@ class Transaction extends Model
     
     public function getTypeLabelAttribute()
     {
-        $description = (string) ($this->description ?? '');
-
-        // Retour portefeuille après annulation guichet (type = refund, jamais deposit).
-        if ($this->isGuichetFundReturn()) {
-            return 'Retour de fonds';
+        // Crédit après retrait annulé / échoué / rejeté — jamais « Dépôt ».
+        if ($this->isWithdrawalFundReturn()) {
+            return $this->isGuichetFundReturn() ? 'Retour de fonds' : 'Remboursement';
         }
 
         $labels = [
@@ -215,18 +218,50 @@ class Transaction extends Model
         return $labels[$this->type] ?? ucfirst($this->type);
     }
 
-    public function isGuichetFundReturn(): bool
+    /**
+     * Recrédit portefeuille lié à un retrait (guichet annulé, rejet admin, échec).
+     * Inclut le legacy type=deposit « Remboursement pour retrait rejeté ».
+     */
+    public function isWithdrawalFundReturn(): bool
     {
         if (! in_array($this->type, ['refund', 'deposit'], true)) {
             return false;
         }
 
-        $description = (string) ($this->description ?? '');
+        $description = mb_strtolower((string) ($this->description ?? ''));
 
-        return str_contains($description, 'Retour de fonds')
-            || str_contains($description, 'Recréditation retrait guichet')
-            || (str_contains($description, 'retrait guichet annulé') && $this->type === 'refund')
-            || str_contains($description, 'Cancellation of withdrawal');
+        return str_contains($description, 'retour de fonds')
+            || str_contains($description, 'recréditation retrait')
+            || str_contains($description, 'recredit')
+            || str_contains($description, 'retrait guichet annulé')
+            || str_contains($description, 'retrait annulé')
+            || str_contains($description, 'remboursement pour retrait')
+            || str_contains($description, 'retrait rejeté')
+            || str_contains($description, 'cancellation of withdrawal');
+    }
+
+    /**
+     * Annulation guichet (libellé « Retour de fonds »).
+     */
+    public function isGuichetFundReturn(): bool
+    {
+        if (! $this->isWithdrawalFundReturn()) {
+            return false;
+        }
+
+        $description = mb_strtolower((string) ($this->description ?? ''));
+
+        return str_contains($description, 'retour de fonds')
+            || str_contains($description, 'retrait guichet')
+            || str_contains($description, 'recréditation retrait');
+    }
+
+    /**
+     * Crédit portefeuille qui ne doit jamais être présenté comme un dépôt.
+     */
+    public function isRefundLike(): bool
+    {
+        return $this->type === 'refund' || $this->isWithdrawalFundReturn();
     }
 
     public function getStatusLabelAttribute()
@@ -262,23 +297,46 @@ class Transaction extends Model
         $status = (string) $this->status;
         $type = (string) $this->type;
         $isGuichetRefund = $this->isGuichetFundReturn();
+        $isWithdrawalFundReturn = $this->isWithdrawalFundReturn();
+        $isRefundLike = $this->isRefundLike();
         $amount = (float) $this->amount;
         $dateSource = $this->completed_at ?? $this->created_at;
         $reference = $this->reference
             ?: ($this->transaction_id
                 ?: ('#TX-'.str_pad((string) $this->id, 6, '0', STR_PAD_LEFT)));
 
-        $isCancelled = $status === 'cancelled' || $isGuichetRefund;
+        $isCancelled = $status === 'cancelled';
         $isFailed = $status === 'failed';
         $isPending = in_array($status, ['pending', 'processing'], true);
 
-        if ($isCancelled) {
+        if ($isRefundLike && ! $isFailed && ! $isPending) {
+            if ($isGuichetRefund) {
+                $screen = [
+                    'variant' => 'approved',
+                    'title' => 'Retour de fonds',
+                    'subtitle' => 'Ce retrait a été annulé. Le montant a été recrédité sur votre portefeuille.',
+                    'icon' => 'check',
+                ];
+            } elseif ($isWithdrawalFundReturn) {
+                $screen = [
+                    'variant' => 'approved',
+                    'title' => 'Remboursement effectué',
+                    'subtitle' => 'Ce retrait a échoué. Le montant a été remis sur votre portefeuille.',
+                    'icon' => 'check',
+                ];
+            } else {
+                $screen = [
+                    'variant' => 'approved',
+                    'title' => 'Remboursement effectué',
+                    'subtitle' => $this->description ?: 'Le montant a été recrédité sur votre portefeuille.',
+                    'icon' => 'check',
+                ];
+            }
+        } elseif ($isCancelled) {
             $screen = [
                 'variant' => 'cancelled',
-                'title' => 'Retrait annulé',
-                'subtitle' => $isGuichetRefund
-                    ? 'Ce retrait a été annulé. Le montant a été recrédité sur votre portefeuille.'
-                    : ($this->description ?: 'Cette opération a été annulée.'),
+                'title' => 'Opération annulée',
+                'subtitle' => $this->description ?: 'Cette opération a été annulée.',
                 'icon' => 'x',
             ];
         } elseif ($isFailed) {
@@ -291,7 +349,7 @@ class Transaction extends Model
         } elseif ($isPending) {
             $screen = [
                 'variant' => $status === 'processing' ? 'processing' : 'pending',
-                'title' => $type === 'withdrawal' ? 'Retrait en attente' : 'Paiement en cours',
+                'title' => $type === 'withdrawal' ? 'Retrait en attente' : ($type === 'deposit' ? 'Dépôt en cours' : 'Opération en cours'),
                 'subtitle' => $this->description ?: 'Cette opération est encore en cours de traitement.',
                 'icon' => 'clock',
             ];
