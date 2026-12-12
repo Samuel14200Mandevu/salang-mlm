@@ -2289,8 +2289,9 @@ html.shop-pdp-lightbox-open body {
   color: inherit;
   background: var(--bg-card);
   border: 1px solid var(--border-light);
-  border-radius: 12px;
-  padding: 0.55rem;
+  border-radius: 14px;
+  padding: 0.45rem;
+  overflow: hidden;
   transition: border-color 0.15s ease, box-shadow 0.15s ease;
 }
 
@@ -2300,25 +2301,39 @@ html.shop-pdp-lightbox-open body {
 }
 
 .member-app .shop-pdp__related-media {
+  position: relative;
   aspect-ratio: 1;
-  border-radius: 10px;
+  border-radius: 12px;
   overflow: hidden;
-  background: linear-gradient(180deg, #ffffff 0%, #f7f8fa 100%);
-  border: 1px solid var(--border-light);
-  display: grid;
-  place-items: center;
-  padding: 0.45rem;
+  background: #fff;
+  border: 0;
+  display: block;
+  padding: 0;
 }
 
 html.dark .member-app .shop-pdp__related-media {
-  background: linear-gradient(180deg, #1a1f2a 0%, #12161e 100%);
+  background: #161b24;
 }
 
 .member-app .shop-pdp__related-media img {
+  position: absolute;
+  inset: 0;
+  display: block;
   width: 100%;
   height: 100%;
-  object-fit: contain;
+  object-fit: cover;
   object-position: center;
+}
+
+.member-app .shop-pdp__related-ph {
+  position: absolute;
+  inset: 0;
+  display: block;
+  background:
+    linear-gradient(135deg, #eef1f5 25%, transparent 25%) -8px 0 / 16px 16px,
+    linear-gradient(225deg, #eef1f5 25%, transparent 25%) -8px 0 / 16px 16px,
+    linear-gradient(315deg, #eef1f5 25%, transparent 25%) 0 0 / 16px 16px,
+    linear-gradient(45deg, #eef1f5 25%, #f7f8fa 25%) 0 0 / 16px 16px;
 }
 
 .member-app .shop-pdp__related-name {
