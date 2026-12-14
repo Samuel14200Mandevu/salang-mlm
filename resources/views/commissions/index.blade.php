@@ -239,7 +239,7 @@
                 $typeStatCount += (int) ($bonusByType[$typeKey]['count'] ?? 0);
             }
         @endphp
-        <div class="commissions-type-stats grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-2 sm:gap-3 animate-fadeInUp delay-7">
+        <div class="commissions-type-stats grid grid-cols-2 gap-2 sm:gap-3 animate-fadeInUp delay-7">
             @foreach($typeStatOrder as $typeKey => $color)
                 @php
                     $row = $bonusByType[$typeKey] ?? [
