@@ -83,22 +83,22 @@
     @include('commissions.partials.catalog-head', compact('stats', 'commissions', 'exportPdfQuery'))
 
     <div class="commissions-stats stats-grid grid grid-cols-2 md:grid-cols-4 gap-2 sm:gap-3 animate-fadeInUp delay-1">
-        <div class="card-stats border-l-4 border-primary-500">
+        <div class="card-stats">
             <p class="text-[10px] sm:text-xs text-[var(--text-secondary)] uppercase tracking-wider">Total gagne</p>
             <p class="text-lg sm:text-xl md:text-2xl font-bold text-primary-500">${{ number_format($stats['total'] ?? 0, 2) }}</p>
         </div>
-        <a href="{{ route('withdrawal.index') }}" class="card-stats border-l-4 border-green-500 animate-fadeInUp delay-2 block no-underline hover:opacity-95">
+        <a href="{{ route('withdrawal.index') }}" class="card-stats animate-fadeInUp delay-2 block no-underline hover:opacity-95">
             <p class="text-[10px] sm:text-xs text-[var(--text-secondary)] uppercase tracking-wider">Payé</p>
             <p class="text-lg sm:text-xl md:text-2xl font-bold text-green-500">${{ number_format($stats['paid'] ?? 0, 2) }}</p>
             <p class="text-[10px] text-[var(--text-tertiary)] mt-0.5">Déjà retiré</p>
         </a>
-        <a href="{{ route('wallet.index') }}" class="card-stats border-l-4 border-sky-500 animate-fadeInUp delay-3 block no-underline hover:opacity-95">
+        <a href="{{ route('wallet.index') }}" class="card-stats animate-fadeInUp delay-3 block no-underline hover:opacity-95">
             <p class="text-[10px] sm:text-xs text-[var(--text-secondary)] uppercase tracking-wider">Portefeuille</p>
             <p class="text-lg sm:text-xl md:text-2xl font-bold text-sky-500">${{ number_format($stats['wallet_balance'] ?? 0, 2) }}</p>
         </a>
-        <div class="card-stats border-l-4 border-purple-500 animate-fadeInUp delay-4">
+        <div class="card-stats animate-fadeInUp delay-4">
             <p class="text-[10px] sm:text-xs text-[var(--text-secondary)] uppercase tracking-wider">Total</p>
-            <p class="text-lg sm:text-xl md:text-2xl font-bold text-purple-500">{{ $stats['total_count'] ?? 0 }}</p>
+            <p class="text-lg sm:text-xl md:text-2xl font-bold" style="color: var(--member-rank-accent, var(--color-primary-600, #1e5dad));">{{ $stats['total_count'] ?? 0 }}</p>
         </div>
     </div>
 
@@ -255,7 +255,7 @@
                 @endphp
                 <a
                     href="{{ route('commissions.index', array_filter(['type' => $typeKey, 'period' => ($bonusMonth ?? null) ?: null])) }}"
-                    class="card-stats border-l-4 border-{{ $color }}-500 block no-underline hover:opacity-95"
+                    class="card-stats block no-underline hover:opacity-95"
                 >
                     <p class="text-[10px] sm:text-xs text-[var(--text-secondary)]">{{ $row['label'] }}</p>
                     <p class="text-lg sm:text-xl md:text-2xl font-bold text-{{ $color }}-500">
@@ -264,7 +264,7 @@
                     <p class="text-[10px] sm:text-xs text-[var(--text-secondary)]">{{ $rowMeta }}</p>
                 </a>
             @endforeach
-            <div class="card-stats card-stats--total border-l-4" style="border-left-color: var(--member-rank-accent, var(--color-primary-500, #1e5dad));">
+            <div class="card-stats card-stats--total">
                 <p class="text-[10px] sm:text-xs text-[var(--text-secondary)]">Total</p>
                 <p class="text-lg sm:text-xl md:text-2xl font-bold" style="color: var(--member-rank-accent, var(--color-primary-600, #1e5dad));">
                     ${{ number_format($typeStatTotal, 2) }}

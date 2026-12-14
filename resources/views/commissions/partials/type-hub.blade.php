@@ -5,11 +5,11 @@
     $selectedType = $selectedType ?? '';
     $typeOrder = ['sponsor', 'direct', 'indirect', 'leadership', 'cash_pos'];
     $typeMeta = [
-        'sponsor' => ['tone' => 'sponsor', 'icon' => 'sponsor'],
-        'direct' => ['tone' => 'direct', 'icon' => 'direct'],
-        'indirect' => ['tone' => 'indirect', 'icon' => 'indirect'],
-        'leadership' => ['tone' => 'leadership', 'icon' => 'leadership'],
-        'cash_pos' => ['tone' => 'cash_pos', 'icon' => 'cash_pos'],
+        'sponsor' => ['tone' => 'sponsor'],
+        'direct' => ['tone' => 'direct'],
+        'indirect' => ['tone' => 'indirect'],
+        'leadership' => ['tone' => 'leadership'],
+        'cash_pos' => ['tone' => 'cash_pos'],
     ];
     $typeFallbackLabels = [
         'sponsor' => 'Commission de parrainage',
@@ -44,9 +44,6 @@
                 class="commissions-type-card commissions-type-card--{{ $typeMeta[$key]['tone'] }}{{ $isActive ? ' is-active' : '' }}"
                 @if($isActive) aria-current="page" @endif
             >
-                <span class="commissions-type-card__icon" aria-hidden="true">
-                    @include('wallet.partials.fintech-wallet-icon', ['name' => $typeMeta[$key]['icon']])
-                </span>
                 <span class="commissions-type-card__text">
                     <span class="commissions-type-card__label">{{ $row['label'] }}</span>
                     <span class="commissions-type-card__value">${{ number_format((float) ($row['total'] ?? 0), 2) }}</span>

@@ -4,13 +4,6 @@
     $bonusMonth = $bonusMonth ?? '';
     $bonusMonthLabel = $bonusMonthLabel ?? '';
     $activityPeriod = $activityPeriod ?? 'week';
-    $bonusIcons = [
-        'sponsor' => 'sponsor',
-        'direct' => 'direct',
-        'indirect' => 'indirect',
-        'leadership' => 'leadership',
-        'cash_pos' => 'cash_pos',
-    ];
     $bonusTotal = 0.0;
     $bonusCount = 0;
     foreach ($bonusByType as $row) {
@@ -51,7 +44,6 @@
     <div class="member-wallet-salang-grid member-wallet-salang-grid--bonus">
         @foreach($bonusByType as $key => $row)
             <a href="{{ route('commissions.index', array_filter(['type' => $key, 'period' => ($bonusMonth ?? null) ?: null])) }}" class="member-wallet-bonus-card">
-                @include('wallet.partials.fintech-wallet-icon', ['name' => $bonusIcons[$key] ?? 'document'])
                 <div class="member-wallet-bonus-card__text">
                     <span class="member-wallet-bonus-card__label">{{ $row['label'] }}</span>
                     <span class="member-wallet-bonus-card__value">${{ number_format($row['total'], 2) }}</span>
@@ -64,7 +56,6 @@
             </a>
         @endforeach
         <a href="{{ route('commissions.index', array_filter(['period' => ($bonusMonth ?? null) ?: null])) }}" class="member-wallet-bonus-card member-wallet-bonus-card--total">
-            @include('wallet.partials.fintech-wallet-icon', ['name' => 'coins'])
             <div class="member-wallet-bonus-card__text">
                 <span class="member-wallet-bonus-card__label">Total</span>
                 <span class="member-wallet-bonus-card__value">${{ number_format($bonusTotal, 2) }}</span>

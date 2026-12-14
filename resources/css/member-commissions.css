@@ -522,6 +522,8 @@
   .member-app .commissions-stats .card-stats {
     padding: 0.65rem 0.75rem;
     border-radius: 14px;
+    border-left-width: 1px;
+    border-left-color: var(--border-color, var(--border-light));
   }
 
   .member-app .commissions-stats .card-stats p:nth-child(2) {
@@ -537,10 +539,15 @@
   .member-app .commissions-type-stats .card-stats {
     border-radius: 14px;
     padding: 0.65rem 0.75rem;
+    border-left-width: 1px !important;
+    border-left-color: var(--border-color, var(--border-light)) !important;
+    border-left-style: solid;
   }
 
   .member-app .commissions-type-stats .card-stats--total {
     text-align: center;
+    border-left-width: 1px !important;
+    border-left-color: var(--border-color, var(--border-light)) !important;
   }
 
   .member-app .commissions-type-stats .card-stats--total p {
@@ -548,14 +555,27 @@
   }
 }
 
-/* Stats types : 6 cartes = 3 lignes × 2 colonnes */
+/* Stats types : 6 cartes = 3 lignes × 2 colonnes — sans bande colorée à gauche */
 .member-app .commissions-type-stats {
   margin-top: 0.35rem;
   grid-template-columns: repeat(2, minmax(0, 1fr));
 }
 
-.member-app .commissions-type-stats .card-stats {
+.member-app .commissions-type-stats .card-stats,
+.member-app .commissions-type-stats .card-stats.border-l-4,
+.member-app .commissions-type-stats a.card-stats,
+.member-app .commissions-type-stats .card-stats--total {
   border-radius: 14px;
+  border-left-width: 1px !important;
+  border-left-color: var(--border-color, var(--border-light)) !important;
+  border-left-style: solid !important;
+}
+
+.member-app .commissions-stats .card-stats,
+.member-app .commissions-stats .card-stats.border-l-4 {
+  border-left-width: 1px !important;
+  border-left-color: var(--border-color, var(--border-light)) !important;
+  border-left-style: solid !important;
 }
 
 @media (min-width: 769px) {
