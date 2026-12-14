@@ -1284,19 +1284,6 @@
                                     @enderror
                                 </div>
 
-                                <div class="form-group">
-                                    <label for="sponsor_present_for_cash">Remise</label>
-                                    <label class="cash-pos-toggle" id="sponsorPresentCashWrap" title="Remise cash maintenant · sinon crédit portefeuille">
-                                        <input type="checkbox"
-                                               name="sponsor_present_for_cash"
-                                               id="sponsor_present_for_cash"
-                                               value="1"
-                                               class="cash-pos-toggle__input"
-                                               {{ old('sponsor_present_for_cash') ? 'checked' : '' }}>
-                                        <span class="cash-pos-toggle__dot" aria-hidden="true"></span>
-                                        <span>Parrain présent</span>
-                                    </label>
-                                </div>
                             </div>
                             <p id="cashPosMemberHint"
                                class="md:col-span-2 text-[11px] text-[var(--text-tertiary)]"

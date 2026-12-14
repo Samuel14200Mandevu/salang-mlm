@@ -1583,10 +1583,9 @@ public function createCheckoutOrder(Request $request)
             }
             
             if ($commissionAmount > 0) {
-                $remitNow = $request->boolean('sponsor_present_for_cash');
+                // Toujours crédit portefeuille ; le parrain retire ensuite (guichet / OPT).
                 $commissionNotes = "Montant: $" . number_format($commissionAmount, 2) . " - Tarif normal - "
-                    . count($cart) . " produits - Payé en espèce"
-                    . ($remitNow ? ' - Remis au parrain présent' : ' - Crédité wallet (parrain absent)');
+                    . count($cart) . " produits - Payé en espèce - Crédité wallet";
                 if ($consultationId) {
                     $commissionNotes .= " - Consultation #{$consultationId}"
                         . " - Bénéficiaire: {$sponsor->name} ({$sponsor->sponsor_id})";
@@ -1598,8 +1597,7 @@ public function createCheckoutOrder(Request $request)
                     $order,
                     $orderNumber,
                     $commissionAmount,
-                    $commissionNotes,
-                    $remitNow
+                    $commissionNotes
                 );
             }
             
@@ -2856,22 +2854,6 @@ public function destroyProfile(Request $request)
                     'commission_types' => collect($commissions)->pluck('type')->unique()->toArray(),
                 ]);
 
-                // Parrain présent au guichet → remise espèces immédiate (débit wallet + mail + notif finance)
-                if ($request->boolean('sponsor_present_for_cash')) {
-                    $sponsorCommission = collect($commissions)->first(
-                        fn ($c) => $c instanceof \App\Models\Commission && $c->type === 'sponsor'
-                    );
-                    if ($sponsorCommission) {
-                        $this->remitCommissionImmediately(
-                            $sponsor,
-                            $sponsorCommission,
-                            $order,
-                            bonusPhase: 'sponsor',
-                            note: 'Commission parrainage remise au parrain présent à l\'adhésion'
-                        );
-                    }
-                }
-
             } catch (\Exception $e) {
                 Log::error('❌ Erreur CommissionDistributor: ' . $e->getMessage(), [
                     'trace' => $e->getTraceAsString(),
@@ -3500,9 +3482,8 @@ public function destroyProfile(Request $request)
     }
 
     /**
-     * Cash POS : toujours status=paid.
-     * - Parrain présent ($remitNow) → crédit wallet puis retrait guichet completed (espèces remises).
-     * - Parrain absent → crédit wallet seul ; retrait guichet phase cash_pos plus tard.
+     * Cash POS : toujours status=paid + crédit portefeuille.
+     * Le parrain retire ensuite lui-même (guichet ou OPT) — jamais de remise auto à la vente.
      */
     private function createPaidCashPosCommission(
         User $sponsor,
@@ -3510,8 +3491,7 @@ public function destroyProfile(Request $request)
         Order $order,
         string $orderNumber,
         float $commissionAmount,
-        string $notes,
-        bool $remitNow = false
+        string $notes
     ): Commission {
         $periodValue = MlmPeriod::current();
         $period = CommissionPeriod::findOrCreateForValue($periodValue);
@@ -3559,117 +3539,9 @@ public function destroyProfile(Request $request)
                     'error' => $e->getMessage(),
                 ]);
             }
-
-            if ($remitNow) {
-                $this->remitCashPosImmediately($sponsor, $commission, $order);
-            }
         }
 
         return $commission;
-    }
-
-    /**
-     * Remise espèces immédiate au parrain présent (retrait guichet completed).
-     */
-    private function remitCashPosImmediately(User $sponsor, Commission $commission, Order $order): void
-    {
-        $this->remitCommissionImmediately(
-            $sponsor,
-            $commission,
-            $order,
-            bonusPhase: 'cash_pos',
-            note: 'Cash POS remis au parrain présent à la vente'
-        );
-    }
-
-    /**
-     * Débite le wallet, crée un retrait guichet completed, mail + notif finance.
-     */
-    private function remitCommissionImmediately(
-        User $sponsor,
-        Commission $commission,
-        Order $order,
-        string $bonusPhase,
-        string $note
-    ): void {
-        $amount = round((float) $commission->amount, 2);
-        if ($amount <= 0) {
-            return;
-        }
-
-        $wallet = Wallet::query()->where('user_id', $sponsor->id)->lockForUpdate()->first();
-        if (! $wallet || (float) $wallet->balance < $amount) {
-            Log::warning('Remise commission immédiate impossible (solde insuffisant)', [
-                'sponsor_id' => $sponsor->id,
-                'commission_id' => $commission->id,
-                'bonus_phase' => $bonusPhase,
-                'amount' => $amount,
-                'balance' => $wallet?->balance,
-            ]);
-
-            return;
-        }
-
-        $balanceBefore = (float) $wallet->balance;
-        $wallet->balance = $balanceBefore - $amount;
-        $wallet->total_withdrawn = (float) $wallet->total_withdrawn + $amount;
-        $wallet->save();
-
-        $paidOnTag = now()->toDateString();
-        $phaseLabel = $bonusPhase === 'sponsor' ? 'parrainage' : 'Cash POS';
-        $withdrawal = Withdrawal::create([
-            'user_id' => $sponsor->id,
-            'wallet_id' => $wallet->id,
-            'amount' => $amount,
-            'fee' => 0,
-            'net_amount' => $amount,
-            'method' => 'guichet',
-            'status' => 'completed',
-            'cashier_id' => auth()->id(),
-            'processed_at' => now(),
-            'completed_at' => now(),
-            'notes' => $note
-                .' · Commande #'.($order->order_number ?? $order->id)
-                .' · Commission #'.$commission->id
-                ."\n[bonus_phase={$bonusPhase}]"
-                ."\n[paid_on={$paidOnTag}]"
-                ."\n[commission_id={$commission->id}]",
-        ]);
-
-        Transaction::create([
-            'user_id' => $sponsor->id,
-            'wallet_id' => $wallet->id,
-            'type' => 'withdrawal',
-            'amount' => -$amount,
-            'fee' => 0,
-            'net_amount' => -$amount,
-            'balance_before' => $balanceBefore,
-            'balance_after' => (float) $wallet->balance,
-            'status' => 'completed',
-            'description' => "Remise {$phaseLabel} (parrain présent) #{$withdrawal->id}",
-            'metadata' => [
-                'bonus_phase' => $bonusPhase,
-                'source' => $bonusPhase === 'sponsor' ? 'adhesion_present' : 'pos_sale_present',
-                'commission_id' => $commission->id,
-                'order_id' => $order->id,
-                'paid_on' => $paidOnTag,
-            ],
-            'completed_at' => now(),
-        ]);
-
-        try {
-            $sponsor->notifyNow(new \App\Notifications\GuichetWithdrawalCompletedNotification(
-                $withdrawal->fresh(['user', 'cashier']),
-                withMail: true
-            ));
-        } catch (\Throwable $e) {
-            Log::warning('Notification remise commission immédiate échouée', [
-                'sponsor_id' => $sponsor->id,
-                'withdrawal_id' => $withdrawal->id,
-                'bonus_phase' => $bonusPhase,
-                'error' => $e->getMessage(),
-            ]);
-        }
     }
 
     /**

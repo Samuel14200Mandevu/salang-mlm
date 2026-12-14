@@ -172,7 +172,7 @@ class CashPosRemittanceTest extends TestCase
         $this->assertSame(0, Withdrawal::where('user_id', $sponsor->id)->count());
     }
 
-    public function test_present_sponsor_remits_cash_immediately_at_sale(): void
+    public function test_cash_pos_always_stays_in_wallet_even_if_present_flag_sent(): void
     {
         Notification::fake();
 
@@ -188,6 +188,7 @@ class CashPosRemittanceTest extends TestCase
                 'sponsor_code' => $sponsor->sponsor_id,
                 'price_tier' => 'normal',
                 'commission_amount' => 8,
+                // Ancien flag : ignoré — plus de remise auto
                 'sponsor_present_for_cash' => '1',
             ])
             ->assertRedirect();
@@ -197,16 +198,11 @@ class CashPosRemittanceTest extends TestCase
         $this->assertSame('paid', $commission->status);
 
         $wallet = $sponsor->fresh()->wallet;
-        $this->assertEqualsWithDelta(0.0, (float) $wallet->balance, 0.01);
-        $this->assertEqualsWithDelta(8.0, (float) $wallet->total_withdrawn, 0.01);
-
-        $withdrawal = Withdrawal::where('user_id', $sponsor->id)->where('method', 'guichet')->first();
-        $this->assertNotNull($withdrawal);
-        $this->assertSame('completed', $withdrawal->status);
-        $this->assertStringContainsString('[bonus_phase=cash_pos]', (string) $withdrawal->notes);
+        $this->assertEqualsWithDelta(8.0, (float) $wallet->balance, 0.01);
+        $this->assertSame(0, Withdrawal::where('user_id', $sponsor->id)->count());
 
         Notification::assertSentTo($sponsor, CommissionPaidNotification::class);
-        Notification::assertSentTo($sponsor, GuichetWithdrawalCompletedNotification::class);
+        Notification::assertNotSentTo($sponsor, GuichetWithdrawalCompletedNotification::class);
     }
 
     public function test_guichet_can_withdraw_cash_pos_phase_later(): void

@@ -286,21 +286,6 @@
                         </option>
                     @endforeach
                 </select>
-                <div class="form-group" style="margin-top: 0.75rem;">
-                    <label class="inline-flex items-center gap-2 cursor-pointer">
-                        <input type="checkbox"
-                               name="sponsor_present_for_cash"
-                               id="sponsor_present_for_cash"
-                               value="1"
-                               class="rounded border-gray-300"
-                               {{ old('sponsor_present_for_cash') ? 'checked' : '' }}>
-                        <span>Parrain présent — remettre la commission en espèces maintenant</span>
-                    </label>
-                    <p class="text-xs text-[var(--text-tertiary)] mt-1">
-                        Sinon la commission reste sur le portefeuille ; le parrain pourra la retirer au guichet.
-                    </p>
-                </div>
-
                 @error('package_id')
                     <div class="invalid-feedback">{{ $message }}</div>
                 @enderror
