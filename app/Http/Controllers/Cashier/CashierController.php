@@ -2856,6 +2856,22 @@ public function destroyProfile(Request $request)
                     'commission_types' => collect($commissions)->pluck('type')->unique()->toArray(),
                 ]);
 
+                // Parrain présent au guichet → remise espèces immédiate (débit wallet + mail + notif finance)
+                if ($request->boolean('sponsor_present_for_cash')) {
+                    $sponsorCommission = collect($commissions)->first(
+                        fn ($c) => $c instanceof \App\Models\Commission && $c->type === 'sponsor'
+                    );
+                    if ($sponsorCommission) {
+                        $this->remitCommissionImmediately(
+                            $sponsor,
+                            $sponsorCommission,
+                            $order,
+                            bonusPhase: 'sponsor',
+                            note: 'Commission parrainage remise au parrain présent à l\'adhésion'
+                        );
+                    }
+                }
+
             } catch (\Exception $e) {
                 Log::error('❌ Erreur CommissionDistributor: ' . $e->getMessage(), [
                     'trace' => $e->getTraceAsString(),
@@ -3529,8 +3545,24 @@ public function destroyProfile(Request $request)
                 'commission_id' => $commission->id,
                 'amount' => $commissionAmount,
             ]);
-        } elseif ($remitNow) {
-            $this->remitCashPosImmediately($sponsor, $commission, $order);
+        } else {
+            try {
+                $sponsor->notifyNow(new CommissionPaidNotification(
+                    (float) $commissionAmount,
+                    'cash_pos',
+                    (int) $commission->id
+                ));
+            } catch (\Throwable $e) {
+                Log::warning('Notification cash_pos créditée échouée', [
+                    'sponsor_id' => $sponsor->id,
+                    'commission_id' => $commission->id,
+                    'error' => $e->getMessage(),
+                ]);
+            }
+
+            if ($remitNow) {
+                $this->remitCashPosImmediately($sponsor, $commission, $order);
+            }
         }
 
         return $commission;
@@ -3541,6 +3573,25 @@ public function destroyProfile(Request $request)
      */
     private function remitCashPosImmediately(User $sponsor, Commission $commission, Order $order): void
     {
+        $this->remitCommissionImmediately(
+            $sponsor,
+            $commission,
+            $order,
+            bonusPhase: 'cash_pos',
+            note: 'Cash POS remis au parrain présent à la vente'
+        );
+    }
+
+    /**
+     * Débite le wallet, crée un retrait guichet completed, mail + notif finance.
+     */
+    private function remitCommissionImmediately(
+        User $sponsor,
+        Commission $commission,
+        Order $order,
+        string $bonusPhase,
+        string $note
+    ): void {
         $amount = round((float) $commission->amount, 2);
         if ($amount <= 0) {
             return;
@@ -3548,9 +3599,10 @@ public function destroyProfile(Request $request)
 
         $wallet = Wallet::query()->where('user_id', $sponsor->id)->lockForUpdate()->first();
         if (! $wallet || (float) $wallet->balance < $amount) {
-            Log::warning('Remise cash_pos immédiate impossible (solde insuffisant)', [
+            Log::warning('Remise commission immédiate impossible (solde insuffisant)', [
                 'sponsor_id' => $sponsor->id,
                 'commission_id' => $commission->id,
+                'bonus_phase' => $bonusPhase,
                 'amount' => $amount,
                 'balance' => $wallet?->balance,
             ]);
@@ -3564,6 +3616,7 @@ public function destroyProfile(Request $request)
         $wallet->save();
 
         $paidOnTag = now()->toDateString();
+        $phaseLabel = $bonusPhase === 'sponsor' ? 'parrainage' : 'Cash POS';
         $withdrawal = Withdrawal::create([
             'user_id' => $sponsor->id,
             'wallet_id' => $wallet->id,
@@ -3575,10 +3628,10 @@ public function destroyProfile(Request $request)
             'cashier_id' => auth()->id(),
             'processed_at' => now(),
             'completed_at' => now(),
-            'notes' => 'Cash POS remis au parrain présent à la vente'
+            'notes' => $note
                 .' · Commande #'.($order->order_number ?? $order->id)
                 .' · Commission #'.$commission->id
-                ."\n[bonus_phase=cash_pos]"
+                ."\n[bonus_phase={$bonusPhase}]"
                 ."\n[paid_on={$paidOnTag}]"
                 ."\n[commission_id={$commission->id}]",
         ]);
@@ -3593,16 +3646,30 @@ public function destroyProfile(Request $request)
             'balance_before' => $balanceBefore,
             'balance_after' => (float) $wallet->balance,
             'status' => 'completed',
-            'description' => 'Remise Cash POS (parrain présent) #'.$withdrawal->id,
+            'description' => "Remise {$phaseLabel} (parrain présent) #{$withdrawal->id}",
             'metadata' => [
-                'bonus_phase' => 'cash_pos',
-                'source' => 'pos_sale_present',
+                'bonus_phase' => $bonusPhase,
+                'source' => $bonusPhase === 'sponsor' ? 'adhesion_present' : 'pos_sale_present',
                 'commission_id' => $commission->id,
                 'order_id' => $order->id,
                 'paid_on' => $paidOnTag,
             ],
             'completed_at' => now(),
         ]);
+
+        try {
+            $sponsor->notifyNow(new \App\Notifications\GuichetWithdrawalCompletedNotification(
+                $withdrawal->fresh(['user', 'cashier']),
+                withMail: true
+            ));
+        } catch (\Throwable $e) {
+            Log::warning('Notification remise commission immédiate échouée', [
+                'sponsor_id' => $sponsor->id,
+                'withdrawal_id' => $withdrawal->id,
+                'bonus_phase' => $bonusPhase,
+                'error' => $e->getMessage(),
+            ]);
+        }
     }
 
     /**

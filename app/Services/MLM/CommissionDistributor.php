@@ -408,6 +408,33 @@ class CommissionDistributor
             ]);
             throw $e;
         }
+
+        $this->notifyCommissionCredited($commission);
+    }
+
+    /**
+     * Mail + notification in-app (Finances) pour le bénéficiaire.
+     */
+    private function notifyCommissionCredited(Commission $commission): void
+    {
+        try {
+            $beneficiary = User::query()->find($commission->user_id);
+            if (! $beneficiary) {
+                return;
+            }
+
+            $beneficiary->notifyNow(new \App\Notifications\CommissionPaidNotification(
+                (float) $commission->amount,
+                (string) $commission->type,
+                (int) $commission->id
+            ));
+        } catch (\Throwable $e) {
+            Log::warning('Notification commission créditée échouée', [
+                'commission_id' => $commission->id,
+                'user_id' => $commission->user_id,
+                'error' => $e->getMessage(),
+            ]);
+        }
     }
 
     // ═══════════════════════════════════════════════════════════════

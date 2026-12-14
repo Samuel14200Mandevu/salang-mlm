@@ -493,6 +493,11 @@ Cache::forget("descendants_{$user->id}");
                 'status' => 'completed',
                 'payment_status' => 'completed',
                 'paid_at' => now(),
+                'source' => 'membership',
+                'metadata' => [
+                    'is_membership' => true,
+                    'activation' => true,
+                ],
             ]);
 
             OrderItem::create([

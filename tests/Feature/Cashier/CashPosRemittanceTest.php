@@ -8,8 +8,11 @@ use App\Models\Product;
 use App\Models\User;
 use App\Models\Wallet;
 use App\Models\Withdrawal;
+use App\Notifications\CommissionPaidNotification;
+use App\Notifications\GuichetWithdrawalCompletedNotification;
 use Database\Seeders\PermissionSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Str;
 use Spatie\Permission\Models\Role;
@@ -171,6 +174,8 @@ class CashPosRemittanceTest extends TestCase
 
     public function test_present_sponsor_remits_cash_immediately_at_sale(): void
     {
+        Notification::fake();
+
         $cashier = $this->createCashier();
         $sponsor = $this->createSponsor('CASHPRES01');
         $product = $this->createProduct();
@@ -199,6 +204,9 @@ class CashPosRemittanceTest extends TestCase
         $this->assertNotNull($withdrawal);
         $this->assertSame('completed', $withdrawal->status);
         $this->assertStringContainsString('[bonus_phase=cash_pos]', (string) $withdrawal->notes);
+
+        Notification::assertSentTo($sponsor, CommissionPaidNotification::class);
+        Notification::assertSentTo($sponsor, GuichetWithdrawalCompletedNotification::class);
     }
 
     public function test_guichet_can_withdraw_cash_pos_phase_later(): void

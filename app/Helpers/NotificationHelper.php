@@ -18,6 +18,7 @@ class NotificationHelper
             'bonus' => 'Bonus',
             'unilevel' => 'Commission Unilevel',
             'sponsor' => 'Commission de parrainage',
+            'cash_pos' => 'Commission Cash POS',
             'team' => 'Commission d\'équipe',
         ];
 

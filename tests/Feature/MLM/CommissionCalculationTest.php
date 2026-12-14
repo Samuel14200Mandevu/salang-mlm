@@ -7,9 +7,11 @@ use App\Models\Package;
 use App\Models\Order;
 use App\Models\PVHistory;
 use App\Models\CommissionPeriod;
+use App\Notifications\CommissionPaidNotification;
 use App\Services\MLM\CommissionDistributor;
 use App\Support\MlmPeriod;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Queue;
 use Tests\TestCase;
 
@@ -108,6 +110,8 @@ class CommissionCalculationTest extends TestCase
 
     public function test_cashier_adhesion_pos_order_pays_sponsor_bonus_only(): void
     {
+        Notification::fake();
+
         $period = $this->currentPeriod();
 
         $sponsor = User::factory()->create([
@@ -166,5 +170,7 @@ class CommissionCalculationTest extends TestCase
             'period' => $period->period,
             'amount' => (int) $package->pv_value,
         ]);
+
+        Notification::assertSentTo($sponsor, CommissionPaidNotification::class);
     }
 }

@@ -396,13 +396,6 @@ class UserController extends Controller
 
                 // Pas de portefeuille à la création : créé au premier dépôt membre
 
-                if ($request->package_id) {
-                    $createdPackage = Package::find($request->package_id);
-                    if ($createdPackage && (float) $createdPackage->pv_value > 0) {
-                        $this->recordPackageAdhesionPvHistory($user, $createdPackage, 'admin_create');
-                    }
-                }
-
                 Genealogy::create([
                     'user_id' => $user->id,
                     'sponsor_id' => $parrain?->id,
@@ -422,6 +415,18 @@ class UserController extends Controller
 
                 if ($parrain) {
                     $parrain->increment('total_sponsors');
+                }
+
+                if ($request->package_id) {
+                    $createdPackage = Package::find($request->package_id);
+                    if ($createdPackage && (float) $createdPackage->pv_value > 0) {
+                        // Membre actif + parrain → sponsor wallet + mail + notif (+ pv_history)
+                        if ($user->is_active && $parrain) {
+                            $this->payAdhesionSponsorCommission($user, $createdPackage, 'admin_create');
+                        } else {
+                            $this->recordPackageAdhesionPvHistory($user, $createdPackage, 'admin_create');
+                        }
+                    }
                 }
 
                 DB::commit();
@@ -941,7 +946,11 @@ class UserController extends Controller
         $user->save();
 
         if ((float) $package->pv_value > 0) {
-            $this->recordPackageAdhesionPvHistory($user, $package, 'admin_assign_package');
+            if ($user->is_active && $user->parrain_id && $user->user_type === 'member') {
+                $this->payAdhesionSponsorCommission($user, $package, 'admin_assign_package');
+            } else {
+                $this->recordPackageAdhesionPvHistory($user, $package, 'admin_assign_package');
+            }
         }
 
         // Recalcul SYNCHRONE immédiat
@@ -1219,6 +1228,68 @@ class UserController extends Controller
                 'source' => $source,
                 'error' => $e->getMessage(),
             ]);
+        }
+    }
+
+    /**
+     * Crée l’order d’adhésion + sponsor bonus (wallet + mail + notif) + pv_history.
+     */
+    private function payAdhesionSponsorCommission(User $user, Package $package, string $source): void
+    {
+        try {
+            $period = \App\Models\CommissionPeriod::findOrCreateForValue(MlmPeriod::current());
+
+            $order = \App\Models\Order::create([
+                'user_id' => $user->id,
+                'order_number' => 'ADM-'.date('Ymd').'-'.strtoupper(Str::random(6)),
+                'subtotal' => $package->price ?? 0,
+                'tax' => 0,
+                'shipping' => 0,
+                'discount' => 0,
+                'total' => $package->price ?? 0,
+                'total_pv' => $package->pv_value ?? 0,
+                'status' => 'completed',
+                'payment_status' => 'completed',
+                'payment_method' => 'admin',
+                'paid_at' => now(),
+                'source' => 'membership',
+                'created_by' => auth()->id(),
+                'metadata' => [
+                    'is_membership' => true,
+                    'admin_registration' => true,
+                    'source_action' => $source,
+                ],
+            ]);
+
+            \App\Models\OrderItem::create([
+                'order_id' => $order->id,
+                'package_id' => $package->id,
+                'name' => $package->name,
+                'sku' => 'PKG-'.$package->slug,
+                'quantity' => 1,
+                'price' => $package->price ?? 0,
+                'total' => $package->price ?? 0,
+                'pv_value' => $package->pv_value ?? 0,
+                'bv_value' => $package->bv_value ?? 0,
+            ]);
+
+            // PV déjà sur le profil — commissionsOnly = sponsor + pv_history
+            app(\App\Services\MLM\CommissionDistributor::class)->distributeCommissions(
+                $user->fresh(['parrain']),
+                $package,
+                $order->id,
+                $period,
+                true
+            );
+        } catch (\Throwable $e) {
+            Log::error('Admin adhesion sponsor commission failed', [
+                'user_id' => $user->id,
+                'package_id' => $package->id,
+                'source' => $source,
+                'error' => $e->getMessage(),
+            ]);
+            // Fallback : au moins le PV pour D/I/L
+            $this->recordPackageAdhesionPvHistory($user, $package, $source.'_fallback');
         }
     }
 }

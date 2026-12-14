@@ -54,8 +54,15 @@ class CommissionPaidNotification extends Notification implements ShouldQueue
 
     public function toArray($notifiable)
     {
+        $typeLabel = NotificationHelper::getCommissionTypeLabel($this->type);
+        $amount = NotificationHelper::formatAmount($this->amount);
+
         return [
             'type' => 'commission_paid',
+            'category' => 'finance',
+            'ui' => 'success',
+            'ui_type' => 'success',
+            'title' => 'Commission créditée',
             'amount' => $this->amount,
             'commission_type' => $this->type,
             'commission_id' => $this->commissionId,
@@ -64,6 +71,9 @@ class CommissionPaidNotification extends Notification implements ShouldQueue
                 'amount' => $this->amount,
                 'commission_type' => $this->type,
             ]),
+            'action_url' => url('/wallet'),
+            'url' => url('/wallet'),
+            'detail' => "{$typeLabel} · {$amount}",
         ];
     }
 }

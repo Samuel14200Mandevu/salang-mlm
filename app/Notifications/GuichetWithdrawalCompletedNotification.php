@@ -106,6 +106,7 @@ class GuichetWithdrawalCompletedNotification extends Notification
 
         return [
             'type' => 'guichet_withdrawal_completed',
+            'category' => 'finance',
             'ui' => 'success',
             'ui_type' => 'success',
             'title' => 'Paiement réussi !',
@@ -122,11 +123,16 @@ class GuichetWithdrawalCompletedNotification extends Notification
     protected function bonusPhaseLabel(): ?string
     {
         $notes = $this->withdrawal->notes;
-        if (! is_string($notes) || ! preg_match('/\[bonus_phase=(direct|il)\]/', $notes, $m)) {
+        if (! is_string($notes) || ! preg_match('/\[bonus_phase=(direct|il|cash_pos|sponsor)\]/', $notes, $m)) {
             return null;
         }
 
-        return $m[1] === 'il' ? 'Indirect & Leadership' : 'Direct';
+        return match ($m[1]) {
+            'il' => 'Indirect & Leadership',
+            'cash_pos' => 'Cash POS',
+            'sponsor' => 'Commission de parrainage',
+            default => 'Direct',
+        };
     }
 
     protected function paidOnDate(): ?\Carbon\Carbon
