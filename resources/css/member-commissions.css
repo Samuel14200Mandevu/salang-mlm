@@ -587,111 +587,32 @@
   border-left-style: solid !important;
 }
 
-.member-app .commissions-career-panel {
-  margin: 0 0.75rem;
-}
-
-.member-app .commissions-career-panel__card {
-  display: flex;
-  flex-direction: column;
-  gap: 0.85rem;
-  padding: 1.1rem 1rem 1.15rem;
-  border-radius: 16px;
-  background: var(--bg-card);
-  border: 1px solid var(--border-light);
-  box-shadow: 0 1px 4px rgba(15, 23, 42, 0.04);
-  text-align: center;
-}
-
-.member-app .commissions-career-panel__media {
-  width: 100%;
-  max-width: 16rem;
-  margin: 0 auto;
-  aspect-ratio: 4 / 3;
+.member-app .commissions-career-empty__image {
+  display: block;
+  width: 7.5rem;
+  height: 7.5rem;
+  margin: 0 auto 0.85rem;
+  object-fit: cover;
   border-radius: 14px;
-  overflow: hidden;
   background: color-mix(in srgb, var(--bg-secondary) 80%, transparent);
 }
 
-.member-app .commissions-career-panel__media img {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  display: block;
-}
-
-.member-app .commissions-career-panel__media--placeholder {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  color: var(--text-tertiary);
-}
-
-.member-app .commissions-career-panel__media--placeholder svg {
-  width: 3rem;
-  height: 3rem;
-}
-
-.member-app .commissions-career-panel__eyebrow {
-  margin: 0;
-  font-size: 0.6875rem;
-  font-weight: 700;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  color: var(--text-tertiary);
-}
-
-.member-app .commissions-career-panel__title {
-  margin: 0.25rem 0 0;
-  font-size: 1.25rem;
-  font-weight: 750;
-  color: var(--text-primary);
-}
-
-.member-app .commissions-career-panel__rank,
-.member-app .commissions-career-panel__meta {
-  margin: 0.25rem 0 0;
-  font-size: 0.8125rem;
-  color: var(--text-secondary);
-}
-
-.member-app .commissions-career-panel__next {
-  margin-top: 0.85rem;
-  padding-top: 0.85rem;
-  border-top: 1px solid var(--border-light);
-}
-
-.member-app .commissions-career-panel__next-label {
-  margin: 0;
-  font-size: 0.6875rem;
-  font-weight: 700;
-  letter-spacing: 0.05em;
-  text-transform: uppercase;
-  color: var(--text-tertiary);
-}
-
-.member-app .commissions-career-panel__next-reward {
-  margin: 0.3rem 0 0;
-  font-size: 1.05rem;
-  font-weight: 750;
-  color: var(--member-rank-accent, var(--color-primary-600, #1e5dad));
-}
-
-.member-app .commissions-career-panel__message {
-  margin: 0.45rem 0 0;
-  font-size: 0.875rem;
-  line-height: 1.45;
-  color: var(--text-secondary);
+.member-app .commissions-career-desktop {
+  display: none;
 }
 
 @media (min-width: 769px) {
-  .member-app .commissions-career-panel {
-    margin-left: 0;
-    margin-right: 0;
+  .member-app .commissions-mobile-feed--career {
+    display: none !important;
   }
 
-  .member-app .commissions-career-panel__card {
-    max-width: 28rem;
+  .member-app .commissions-career-desktop {
+    display: block;
+  }
+
+  .member-app .commissions-career-empty__image {
+    width: 9rem;
+    height: 9rem;
   }
 
   .member-app .commissions-type-stats {
