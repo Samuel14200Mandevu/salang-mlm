@@ -418,6 +418,7 @@ class GuichetWithdrawalController extends Controller
                 'status' => 'pending',
                 'description' => 'Retrait guichet ('.$bonusPhaseLabel.') #'.$withdrawal->id,
                 'metadata' => [
+                    'withdrawal_id' => $withdrawal->id,
                     'bonus_phase' => $bonusPhase,
                     'source' => 'guichet_cashier',
                     'paid_on' => $paidOnTag,
@@ -514,21 +515,25 @@ class GuichetWithdrawalController extends Controller
             'paid_on' => ['nullable', 'date', 'before_or_equal:today', 'after_or_equal:'.now()->subDays(90)->toDateString()],
         ]);
 
-        $withdrawal = Withdrawal::query()
-            ->where('method', 'guichet')
-            ->findOrFail($id);
-
-        if ($withdrawal->status !== 'pending') {
-            return back()->with('error', 'Ce retrait n’est plus en attente.');
-        }
-
-        $paidOnDate = $this->resolveGuichetPaidOnDate($withdrawal, $data['paid_on'] ?? null);
-        $paidAt = $paidOnDate->isToday()
-            ? now()
-            : $paidOnDate->copy()->setTimeFrom(now());
-
         DB::beginTransaction();
         try {
+            $withdrawal = Withdrawal::query()
+                ->where('method', 'guichet')
+                ->whereKey($id)
+                ->lockForUpdate()
+                ->firstOrFail();
+
+            if ($withdrawal->status !== 'pending') {
+                DB::rollBack();
+
+                return back()->with('error', 'Ce retrait n’est plus en attente.');
+            }
+
+            $paidOnDate = $this->resolveGuichetPaidOnDate($withdrawal, $data['paid_on'] ?? null);
+            $paidAt = $paidOnDate->isToday()
+                ? now()
+                : $paidOnDate->copy()->setTimeFrom(now());
+
             $wallet = Wallet::whereKey($withdrawal->wallet_id)->lockForUpdate()->first();
             if (! $wallet) {
                 throw new \RuntimeException('Portefeuille introuvable.');
@@ -544,18 +549,28 @@ class GuichetWithdrawalController extends Controller
             $wallet->total_withdrawn = (float) $wallet->total_withdrawn + (float) $withdrawal->amount;
             $wallet->save();
 
-            Transaction::query()
+            $ledgerQuery = Transaction::query()
                 ->where('user_id', $withdrawal->user_id)
                 ->where('type', 'withdrawal')
                 ->where('status', 'pending')
-                ->where('amount', -1 * (float) $withdrawal->amount)
+                ->where(function ($q) use ($withdrawal) {
+                    $q->where('metadata->withdrawal_id', $withdrawal->id)
+                        ->orWhere(function ($inner) use ($withdrawal) {
+                            $inner->where('amount', -1 * (float) $withdrawal->amount)
+                                ->whereBetween('created_at', [
+                                    $withdrawal->created_at->copy()->subMinutes(10),
+                                    $withdrawal->created_at->copy()->addMinutes(10),
+                                ]);
+                        });
+                })
                 ->latest('id')
-                ->limit(1)
-                ->update([
-                    'status' => 'completed',
-                    'completed_at' => $paidAt,
-                    'description' => 'Retrait guichet remis en espèces #'.$receiptNumber,
-                ]);
+                ->limit(1);
+
+            $ledgerQuery->update([
+                'status' => 'completed',
+                'completed_at' => $paidAt,
+                'description' => 'Retrait guichet remis en espèces #'.$receiptNumber,
+            ]);
 
             $withdrawal->status = 'completed';
             $withdrawal->processed_at = $paidAt;
@@ -628,39 +643,59 @@ class GuichetWithdrawalController extends Controller
             'reason' => ['nullable', 'string', 'max:500'],
         ]);
 
-        $withdrawal = Withdrawal::query()
-            ->with('user')
-            ->where('method', 'guichet')
-            ->findOrFail($id);
-
-        if ($withdrawal->status !== 'pending') {
-            return back()->with('error', 'Ce retrait n’est plus en attente.');
-        }
-
         $reason = trim((string) $request->input('reason', ''));
         if ($reason === '') {
             $reason = 'Annulé au guichet par '.auth()->user()->name.' — montant recrédité au portefeuille.';
         }
 
-        $amount = (float) $withdrawal->amount;
-
         DB::beginTransaction();
         try {
+            $withdrawal = Withdrawal::query()
+                ->with('user')
+                ->where('method', 'guichet')
+                ->whereKey($id)
+                ->lockForUpdate()
+                ->firstOrFail();
+
+            if ($withdrawal->status !== 'pending') {
+                DB::rollBack();
+
+                return back()->with('error', 'Ce retrait n’est plus en attente.');
+            }
+
+            $amount = (float) $withdrawal->amount;
+
             $wallet = Wallet::whereKey($withdrawal->wallet_id)->lockForUpdate()->first();
             if (! $wallet) {
                 throw new \RuntimeException('Portefeuille introuvable.');
             }
 
-            $balanceBefore = (float) $wallet->balance;
-            $wallet->balance = $balanceBefore + $amount;
-            $wallet->pending_balance = max(0, (float) $wallet->pending_balance - $amount);
-            $wallet->save();
+            $alreadyRefunded = Transaction::query()
+                ->where('user_id', $withdrawal->user_id)
+                ->where('type', 'refund')
+                ->where('status', 'completed')
+                ->where(function ($q) use ($withdrawal) {
+                    $q->where('metadata->withdrawal_id', $withdrawal->id)
+                        ->orWhere('description', 'like', '%retrait guichet annulé #'.$withdrawal->id.'%')
+                        ->orWhere('description', 'like', '%retrait annulé #'.$withdrawal->id.'%')
+                        ->orWhere('description', 'like', '%retrait rejeté #'.$withdrawal->id.'%');
+                })
+                ->exists();
 
             Transaction::query()
                 ->where('user_id', $withdrawal->user_id)
                 ->where('type', 'withdrawal')
                 ->where('status', 'pending')
-                ->where('amount', -1 * $amount)
+                ->where(function ($q) use ($withdrawal, $amount) {
+                    $q->where('metadata->withdrawal_id', $withdrawal->id)
+                        ->orWhere(function ($inner) use ($withdrawal, $amount) {
+                            $inner->where('amount', -1 * $amount)
+                                ->whereBetween('created_at', [
+                                    $withdrawal->created_at->copy()->subMinutes(10),
+                                    $withdrawal->created_at->copy()->addMinutes(10),
+                                ]);
+                        });
+                })
                 ->latest('id')
                 ->limit(1)
                 ->update([
@@ -669,19 +704,34 @@ class GuichetWithdrawalController extends Controller
                     'completed_at' => now(),
                 ]);
 
-            Transaction::create([
-                'user_id' => $withdrawal->user_id,
-                'wallet_id' => $wallet->id,
-                'type' => 'refund',
-                'amount' => $amount,
-                'fee' => 0,
-                'net_amount' => $amount,
-                'balance_before' => $balanceBefore,
-                'balance_after' => (float) $wallet->balance,
-                'status' => 'completed',
-                'description' => 'Retour de fonds — retrait guichet annulé #'.$withdrawal->id,
-                'completed_at' => now(),
-            ]);
+            if (! $alreadyRefunded) {
+                $balanceBefore = (float) $wallet->balance;
+                $wallet->balance = $balanceBefore + $amount;
+                $wallet->pending_balance = max(0, (float) $wallet->pending_balance - $amount);
+                $wallet->save();
+
+                Transaction::create([
+                    'user_id' => $withdrawal->user_id,
+                    'wallet_id' => $wallet->id,
+                    'type' => 'refund',
+                    'amount' => $amount,
+                    'fee' => 0,
+                    'net_amount' => $amount,
+                    'balance_before' => $balanceBefore,
+                    'balance_after' => (float) $wallet->balance,
+                    'status' => 'completed',
+                    'description' => 'Retour de fonds — retrait guichet annulé #'.$withdrawal->id,
+                    'metadata' => [
+                        'withdrawal_id' => $withdrawal->id,
+                        'cancelled_by' => 'cashier',
+                        'cashier_id' => auth()->id(),
+                    ],
+                    'completed_at' => now(),
+                ]);
+            } else {
+                $wallet->pending_balance = max(0, (float) $wallet->pending_balance - $amount);
+                $wallet->save();
+            }
 
             $withdrawal->status = 'cancelled';
             $withdrawal->processed_at = now();

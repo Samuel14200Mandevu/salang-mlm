@@ -95,25 +95,30 @@ class WithdrawalController extends Controller
      */
     public function approve(Request $request, $id)
     {
-        $withdrawal = Withdrawal::findOrFail($id);
-
-        if ($withdrawal->status !== 'pending' && $withdrawal->status !== 'processing') {
-            return redirect()->route('admin.withdrawals')
-                ->with('error', 'Ce retrait ne peut pas être approuvé.');
-        }
-
         DB::beginTransaction();
 
         try {
-            $wallet = Wallet::find($withdrawal->wallet_id);
+            $withdrawal = Withdrawal::query()->whereKey($id)->lockForUpdate()->firstOrFail();
 
-            if (!$wallet) {
+            if (! in_array($withdrawal->status, ['pending', 'processing'], true)) {
+                DB::rollBack();
+
+                return redirect()->route('admin.withdrawals')
+                    ->with('error', 'Ce retrait ne peut pas être approuvé.');
+            }
+
+            $wallet = Wallet::query()->whereKey($withdrawal->wallet_id)->lockForUpdate()->first();
+
+            if (! $wallet) {
+                DB::rollBack();
+
                 return back()->with('error', 'Portefeuille non trouvé.');
             }
 
             // Solde déjà réservé à la demande (balance → pending_balance) : ne pas redébiter.
-            $wallet = Wallet::whereKey($wallet->id)->lockForUpdate()->first();
             if ((float) $wallet->pending_balance < (float) $withdrawal->amount) {
+                DB::rollBack();
+
                 return back()->with('error', 'Montant en attente insuffisant pour ce retrait.');
             }
 
@@ -122,23 +127,41 @@ class WithdrawalController extends Controller
             $wallet->total_withdrawn += $withdrawal->amount;
             $wallet->save();
 
-            Transaction::create([
-                'user_id' => $withdrawal->user_id,
-                'wallet_id' => $wallet->id,
-                'type' => 'withdrawal',
-                'amount' => -$withdrawal->amount,
-                'fee' => $withdrawal->fee,
-                'net_amount' => -$withdrawal->net_amount,
-                'balance_before' => $balanceBefore,
-                'balance_after' => $wallet->balance,
-                'status' => 'completed',
-                'description' => "Retrait approuvé via {$withdrawal->method}",
-                'metadata' => json_encode([
-                    'withdrawal_id' => $withdrawal->id,
-                    'admin_id' => auth()->id(),
-                ]),
-                'completed_at' => now(),
-            ]);
+            // Aligner la ligne pending d’origine (évite 2e ligne completed + fantôme « En attente »).
+            $pendingTx = $this->findPendingWithdrawalLedger($withdrawal);
+
+            if ($pendingTx) {
+                $meta = is_array($pendingTx->metadata) ? $pendingTx->metadata : [];
+                $meta['withdrawal_id'] = $withdrawal->id;
+                $meta['admin_id'] = auth()->id();
+                $pendingTx->status = 'completed';
+                $pendingTx->fee = $withdrawal->fee;
+                $pendingTx->net_amount = -1 * (float) $withdrawal->net_amount;
+                $pendingTx->balance_before = $balanceBefore;
+                $pendingTx->balance_after = $wallet->balance;
+                $pendingTx->description = "Retrait approuvé via {$withdrawal->method}";
+                $pendingTx->metadata = $meta;
+                $pendingTx->completed_at = now();
+                $pendingTx->save();
+            } else {
+                Transaction::create([
+                    'user_id' => $withdrawal->user_id,
+                    'wallet_id' => $wallet->id,
+                    'type' => 'withdrawal',
+                    'amount' => -$withdrawal->amount,
+                    'fee' => $withdrawal->fee,
+                    'net_amount' => -$withdrawal->net_amount,
+                    'balance_before' => $balanceBefore,
+                    'balance_after' => $wallet->balance,
+                    'status' => 'completed',
+                    'description' => "Retrait approuvé via {$withdrawal->method}",
+                    'metadata' => [
+                        'withdrawal_id' => $withdrawal->id,
+                        'admin_id' => auth()->id(),
+                    ],
+                    'completed_at' => now(),
+                ]);
+            }
 
             $withdrawal->status = 'completed';
             $withdrawal->processed_at = now();
@@ -177,21 +200,21 @@ class WithdrawalController extends Controller
             'reason' => 'required|string|min:5|max:500',
         ]);
 
-        $withdrawal = Withdrawal::findOrFail($id);
-
-        if ($withdrawal->status !== 'pending' && $withdrawal->status !== 'processing') {
-            return redirect()->route('admin.withdrawals')
-                ->with('error', 'Ce retrait ne peut pas être rejeté.');
-        }
-
         DB::beginTransaction();
 
         try {
-            $wallet = Wallet::find($withdrawal->wallet_id);
+            $withdrawal = Withdrawal::query()->whereKey($id)->lockForUpdate()->firstOrFail();
+
+            if (! in_array($withdrawal->status, ['pending', 'processing'], true)) {
+                DB::rollBack();
+
+                return redirect()->route('admin.withdrawals')
+                    ->with('error', 'Ce retrait ne peut pas être rejeté.');
+            }
+
+            $wallet = Wallet::query()->whereKey($withdrawal->wallet_id)->lockForUpdate()->first();
 
             if ($wallet) {
-                $wallet = Wallet::whereKey($wallet->id)->lockForUpdate()->first();
-
                 $alreadyRefunded = Transaction::query()
                     ->where('user_id', $withdrawal->user_id)
                     ->where('type', 'refund')
@@ -199,7 +222,8 @@ class WithdrawalController extends Controller
                     ->where(function ($q) use ($withdrawal) {
                         $q->where('metadata->withdrawal_id', $withdrawal->id)
                             ->orWhere('description', 'like', '%retrait rejeté #'.$withdrawal->id.'%')
-                            ->orWhere('description', 'like', '%retrait annulé #'.$withdrawal->id.'%');
+                            ->orWhere('description', 'like', '%retrait annulé #'.$withdrawal->id.'%')
+                            ->orWhere('description', 'like', '%retrait guichet annulé #'.$withdrawal->id.'%');
                     })
                     ->exists();
 
@@ -235,25 +259,11 @@ class WithdrawalController extends Controller
 
             $withdrawal->status = 'failed';
             $withdrawal->processed_at = now();
-            $withdrawal->notes = 'Rejeté: ' . $request->reason;
+            $withdrawal->notes = 'Rejeté: '.$request->reason;
             $withdrawal->save();
 
             // Aligner la ligne ledger portefeuille (sinon reste « En attente »).
-            $pendingTx = Transaction::query()
-                ->where('user_id', $withdrawal->user_id)
-                ->where('type', 'withdrawal')
-                ->where('status', 'pending')
-                ->where(function ($q) use ($withdrawal) {
-                    $q->where('metadata->withdrawal_id', $withdrawal->id)
-                        ->orWhere(function ($inner) use ($withdrawal) {
-                            $inner->whereBetween('created_at', [
-                                $withdrawal->created_at->copy()->subMinutes(5),
-                                $withdrawal->created_at->copy()->addMinutes(5),
-                            ])->where('amount', -1 * (float) $withdrawal->amount);
-                        });
-                })
-                ->latest('id')
-                ->first();
+            $pendingTx = $this->findPendingWithdrawalLedger($withdrawal);
 
             if ($pendingTx) {
                 $pendingTx->status = 'failed';
@@ -346,5 +356,27 @@ class WithdrawalController extends Controller
         };
 
         return response()->stream($callback, 200, $headers);
+    }
+
+    /**
+     * Ligne ledger withdrawal encore pending liée à ce retrait.
+     */
+    private function findPendingWithdrawalLedger(Withdrawal $withdrawal): ?Transaction
+    {
+        return Transaction::query()
+            ->where('user_id', $withdrawal->user_id)
+            ->where('type', 'withdrawal')
+            ->where('status', 'pending')
+            ->where(function ($q) use ($withdrawal) {
+                $q->where('metadata->withdrawal_id', $withdrawal->id)
+                    ->orWhere(function ($inner) use ($withdrawal) {
+                        $inner->whereBetween('created_at', [
+                            $withdrawal->created_at->copy()->subMinutes(5),
+                            $withdrawal->created_at->copy()->addMinutes(5),
+                        ])->where('amount', -1 * (float) $withdrawal->amount);
+                    });
+            })
+            ->latest('id')
+            ->first();
     }
 }
