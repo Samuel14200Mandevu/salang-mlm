@@ -2686,6 +2686,11 @@
   box-sizing: border-box;
 }
 
+/* Descend Parrainage au bas de la 1ʳᵉ rangée (= juste au-dessus d’Indirect) */
+.member-app .member-dashboard-hero__back-stat--sponsor {
+  align-self: end;
+}
+
 .member-app .member-dashboard-hero__back-stat {
   display: flex;
   flex-direction: column;

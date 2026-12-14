@@ -195,7 +195,7 @@
                     </div>
                     <a
                         href="{{ route('commissions.index', array_filter(['type' => 'sponsor', 'period' => ($bonusMonth ?? null) ?: null])) }}"
-                        class="member-dashboard-hero__back-stat"
+                        class="member-dashboard-hero__back-stat member-dashboard-hero__back-stat--sponsor"
                     >
                         <span class="member-dashboard-hero__back-stat-label">{{ $sponsorRow['short'] ?? 'Parrainage' }}</span>
                         <span class="member-dashboard-hero__back-stat-value" data-bonus-amount>
