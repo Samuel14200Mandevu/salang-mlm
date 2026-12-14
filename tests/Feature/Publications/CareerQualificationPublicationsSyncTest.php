@@ -83,4 +83,46 @@ class CareerQualificationPublicationsSyncTest extends TestCase
 
         $this->assertSame(0, PublicationMedia::query()->where('publication_id', $publication->id)->count());
     }
+
+    public function test_image_url_follows_renamed_services_publication_upload(): void
+    {
+        Storage::fake('public');
+        $admin = $this->admin();
+
+        $exactTitle = config('career_qualification_prizes.levels.9.publication.title');
+        $legacy = Publication::query()->create([
+            'title' => $exactTitle,
+            'type' => Publication::TYPE_PROMOTION,
+            'user_id' => $admin->id,
+            'description' => 'legacy',
+            'is_published' => true,
+        ]);
+        $legacy->delete();
+
+        $publication = Publication::query()->create([
+            'title' => 'Bonus carrière · Niveau 9 : Grande voiture',
+            'type' => Publication::TYPE_PROMOTION,
+            'user_id' => $admin->id,
+            'description' => 'modifiée',
+            'is_published' => true,
+        ]);
+
+        $path = 'publications/'.$publication->id.'/voiture-custom.png';
+        Storage::disk('public')->put($path, 'fake-image');
+
+        PublicationMedia::query()->create([
+            'publication_id' => $publication->id,
+            'type' => PublicationMedia::TYPE_PHOTO,
+            'path' => $path,
+            'original_name' => 'voiture-custom.png',
+            'mime_type' => 'image/png',
+            'size' => 10,
+            'order' => 1,
+        ]);
+
+        $url = \App\Support\CareerQualificationPrizes::imageUrlForLevel(9);
+
+        $this->assertNotNull($url);
+        $this->assertStringContainsString($path, $url);
+    }
 }

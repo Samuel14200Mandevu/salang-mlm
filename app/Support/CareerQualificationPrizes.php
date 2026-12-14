@@ -24,46 +24,18 @@ class CareerQualificationPrizes
     }
 
     /**
-     * URL image d’un niveau : média publication (admin) en priorité, sinon fichier public/.
+     * URL image d’un niveau : même source que Services (média publication),
+     * y compris si le titre a été renommé (ex. « Niveau 9 : … » vs « Niveau 9 — … »).
      */
     public static function imageUrlForLevel(int $level): ?string
     {
         $data = self::levels()[$level] ?? [];
         $disk = Storage::disk('public');
 
-        // 1) Média lié à la publication « Bonus carrière » (peut avoir été remplacé en admin)
-        $title = $data['publication']['title'] ?? null;
-        if (is_string($title) && $title !== '' && Schema::hasTable('publications') && Schema::hasTable('publication_media')) {
-            try {
-                $publicationId = Publication::query()
-                    ->where('title', $title)
-                    ->where('type', Publication::TYPE_PROMOTION)
-                    ->value('id');
-
-                if ($publicationId) {
-                    $media = PublicationMedia::query()
-                        ->where('publication_id', $publicationId)
-                        ->orderBy('order')
-                        ->get()
-                        ->first(function (PublicationMedia $m) {
-                            $path = (string) $m->path;
-                            if ($path === '') {
-                                return false;
-                            }
-                            if (str_starts_with((string) $m->mime_type, 'image/')) {
-                                return true;
-                            }
-
-                            return (bool) preg_match('/\.(jpe?g|png|webp|gif)$/i', $path);
-                        });
-
-                    if ($media && $disk->exists($media->path)) {
-                        return $media->url;
-                    }
-                }
-            } catch (Throwable) {
-                // Repli public/storage si la BDD publications est indisponible.
-            }
+        // 1) Média de la publication Services « Bonus carrière · Niveau N … »
+        $fromPublication = self::publicationImageUrlForLevel($level, $data['publication']['title'] ?? null);
+        if (is_string($fromPublication) && $fromPublication !== '') {
+            return $fromPublication;
         }
 
         // 2) Copie storage sync publications/career/level-{n}.*
@@ -87,6 +59,68 @@ class CareerQualificationPrizes
         }
 
         return $imageUrl;
+    }
+
+    /**
+     * Image affichée comme dans Services : 1ʳᵉ photo de la pub carrière du niveau,
+     * en préférant un upload admin (publications/{id}/…) au fichier sync career/.
+     */
+    protected static function publicationImageUrlForLevel(int $level, ?string $exactTitle): ?string
+    {
+        if (! Schema::hasTable('publications') || ! Schema::hasTable('publication_medias')) {
+            return null;
+        }
+
+        try {
+            $publication = Publication::query()
+                ->where('type', Publication::TYPE_PROMOTION)
+                ->where(function ($query) use ($exactTitle, $level) {
+                    if (is_string($exactTitle) && $exactTitle !== '') {
+                        $query->where('title', $exactTitle);
+                    }
+                    $query->orWhere('title', 'like', 'Bonus carrière%Niveau '.$level.'%');
+                })
+                ->orderByRaw(
+                    'CASE WHEN title = ? THEN 0 ELSE 1 END',
+                    [is_string($exactTitle) ? $exactTitle : '']
+                )
+                ->orderByDesc('id')
+                ->first();
+
+            if (! $publication) {
+                return null;
+            }
+
+            $photos = $publication->medias
+                ->filter(function (PublicationMedia $media) {
+                    $path = (string) $media->path;
+                    if ($path === '') {
+                        return false;
+                    }
+                    if ($media->type === PublicationMedia::TYPE_PHOTO) {
+                        return true;
+                    }
+                    if (str_starts_with((string) $media->mime_type, 'image/')) {
+                        return true;
+                    }
+
+                    return (bool) preg_match('/\.(jpe?g|png|webp|gif)$/i', $path);
+                })
+                ->values();
+
+            if ($photos->isEmpty()) {
+                return null;
+            }
+
+            // Upload Services / admin en priorité sur le fichier catalogue sync.
+            $cover = $photos->first(
+                fn (PublicationMedia $media) => ! str_starts_with((string) $media->path, 'publications/career/')
+            ) ?? $photos->first();
+
+            return $cover?->url;
+        } catch (Throwable) {
+            return null;
+        }
     }
 
     /**
