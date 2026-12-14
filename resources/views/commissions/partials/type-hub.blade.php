@@ -56,24 +56,43 @@
                         ? ((int) ($row['count'] ?? 0)).' ligne(s) · cash inclus'
                         : ((int) ($row['count'] ?? 0)).' ligne(s)';
                 }
-                $isActive = $selectedType === $key;
+                $isActive = ! $isCareer && $selectedType === $key;
             @endphp
-            <a
-                href="{{ route('commissions.index', array_filter(['type' => $key, 'period' => $bonusMonth ?: null])) }}"
-                class="commissions-type-card commissions-type-card--{{ $typeMeta[$key]['tone'] }}{{ $isActive ? ' is-active' : '' }}"
-                @if($isActive) aria-current="page" @endif
-            >
-                <span class="commissions-type-card__text">
-                    <span class="commissions-type-card__label">{{ $row['label'] }}</span>
-                    <span class="commissions-type-card__value">{{ $row['value_text'] }}</span>
-                    <span class="commissions-type-card__meta">{{ $row['meta'] }}</span>
-                </span>
-                <span class="commissions-type-card__chevron" aria-hidden="true">
-                    <svg fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2">
-                        <path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7"/>
-                    </svg>
-                </span>
-            </a>
+            @if($isCareer)
+                <button
+                    type="button"
+                    class="commissions-type-card commissions-type-card--career"
+                    data-career-bonus-open
+                >
+                    <span class="commissions-type-card__text">
+                        <span class="commissions-type-card__label">{{ $row['label'] }}</span>
+                        <span class="commissions-type-card__value">{{ $row['value_text'] }}</span>
+                        <span class="commissions-type-card__meta">{{ $row['meta'] }}</span>
+                    </span>
+                    <span class="commissions-type-card__chevron" aria-hidden="true">
+                        <svg fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7"/>
+                        </svg>
+                    </span>
+                </button>
+            @else
+                <a
+                    href="{{ route('commissions.index', array_filter(['type' => $key, 'period' => $bonusMonth ?: null])) }}"
+                    class="commissions-type-card commissions-type-card--{{ $typeMeta[$key]['tone'] }}{{ $isActive ? ' is-active' : '' }}"
+                    @if($isActive) aria-current="page" @endif
+                >
+                    <span class="commissions-type-card__text">
+                        <span class="commissions-type-card__label">{{ $row['label'] }}</span>
+                        <span class="commissions-type-card__value">{{ $row['value_text'] }}</span>
+                        <span class="commissions-type-card__meta">{{ $row['meta'] }}</span>
+                    </span>
+                    <span class="commissions-type-card__chevron" aria-hidden="true">
+                        <svg fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7"/>
+                        </svg>
+                    </span>
+                </a>
+            @endif
         @endforeach
     </div>
 </section>

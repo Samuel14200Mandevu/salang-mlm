@@ -60,7 +60,7 @@
                 </span>
             </a>
         @endforeach
-        <a href="{{ route('commissions.index', array_filter(['type' => 'career', 'period' => ($bonusMonth ?? null) ?: null])) }}" class="member-wallet-bonus-card">
+        <button type="button" class="member-wallet-bonus-card" data-career-bonus-open>
             <div class="member-wallet-bonus-card__text">
                 <span class="member-wallet-bonus-card__label">Bonus carrière</span>
                 <span class="member-wallet-bonus-card__value">{{ $careerCurrent ?: '—' }}</span>
@@ -73,7 +73,7 @@
                     <path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7"/>
                 </svg>
             </span>
-        </a>
+        </button>
         <a href="{{ route('commissions.index', array_filter(['period' => ($bonusMonth ?? null) ?: null])) }}" class="member-wallet-bonus-card member-wallet-bonus-card--total member-wallet-bonus-card--total-wide">
             <div class="member-wallet-bonus-card__text">
                 <span class="member-wallet-bonus-card__label">Total</span>

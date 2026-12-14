@@ -6,14 +6,13 @@
 @section('content')
 @php
     $selectedType = $selectedType ?? '';
-    $isCareerView = (bool) ($isCareerView ?? ($selectedType === 'career'));
     $careerProgress = $careerProgress ?? \App\Support\CareerQualificationPrizes::memberProgress(auth()->user());
     $bonusByType = $bonusByType ?? [];
     $bonusMonth = $bonusMonth ?? '';
     $bonusMonthLabel = $bonusMonthLabel ?? '';
     $exportPdfQuery = array_filter([
         'period' => $bonusMonth !== '' ? $bonusMonth : null,
-        'type' => ($selectedType !== '' && $selectedType !== 'career') ? $selectedType : null,
+        'type' => $selectedType !== '' ? $selectedType : null,
         'date_from' => request('date_from'),
         'date_to' => request('date_to'),
     ], fn ($v) => filled($v));
@@ -104,14 +103,9 @@
         </div>
     </div>
 
-    @if($selectedType === '' || $isCareerView)
+    @if($selectedType === '')
         @include('commissions.partials.type-hub')
-        @if($isCareerView)
-            <p class="commissions-history-label">Bonus carrière</p>
-            @include('commissions.partials.career-detail', ['careerProgress' => $careerProgress])
-        @else
-            <p class="commissions-hub-hint">Touchez un bonus (y compris POS cash ou carrière) pour voir le détail</p>
-        @endif
+        <p class="commissions-hub-hint">Touchez un bonus (y compris POS cash ou carrière) pour voir le détail</p>
     @else
         @php
             $selectedLabel = $bonusByType[$selectedType]['label'] ?? ucfirst($selectedType);
@@ -226,7 +220,7 @@
         @endif
     @endif
 
-    @if($selectedType === '' || $isCareerView)
+    @if($selectedType === '')
         @php
             $typeStatOrder = [
                 'sponsor' => 'indigo',
@@ -275,9 +269,10 @@
                     <p class="text-[10px] sm:text-xs text-[var(--text-secondary)]">{{ $rowMeta }}</p>
                 </a>
             @endforeach
-            <a
-                href="{{ route('commissions.index', array_filter(['type' => 'career', 'period' => ($bonusMonth ?? null) ?: null])) }}"
-                class="card-stats block no-underline hover:opacity-95"
+            <button
+                type="button"
+                class="card-stats block text-left hover:opacity-95"
+                data-career-bonus-open
             >
                 <p class="text-[10px] sm:text-xs text-[var(--text-secondary)]">Bonus carrière</p>
                 <p class="text-lg sm:text-xl md:text-2xl font-bold" style="color: var(--member-rank-accent, var(--color-primary-600, #1e5dad));">
@@ -286,7 +281,7 @@
                 <p class="text-[10px] sm:text-xs text-[var(--text-secondary)]">
                     {{ $careerNext ? 'Prochain : '.$careerNext : ($careerUnlocked.'/'.$careerTotalLevels.' débloqué(s)') }}
                 </p>
-            </a>
+            </button>
             <div class="card-stats card-stats--total card-stats--total-wide">
                 <p class="text-[10px] sm:text-xs text-[var(--text-secondary)]">Total</p>
                 <p class="text-lg sm:text-xl md:text-2xl font-bold" style="color: var(--member-rank-accent, var(--color-primary-600, #1e5dad));">
@@ -298,6 +293,8 @@
     @endif
 
 </div>
+
+@include('commissions.partials.career-detail-sheet', ['careerProgress' => $careerProgress])
 
 <!-- ===== MODAL DETAILS ===== -->
 <div id="commissionModal" class="modal-overlay">

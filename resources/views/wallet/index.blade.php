@@ -197,6 +197,7 @@
 </div>
 
 @include('wallet.partials.transaction-detail-sheet')
+@include('commissions.partials.career-detail-sheet', ['careerProgress' => $careerProgress ?? \App\Support\CareerQualificationPrizes::memberProgress(auth()->user())])
 @endsection
 
 @if(!empty($autoRefreshPending))

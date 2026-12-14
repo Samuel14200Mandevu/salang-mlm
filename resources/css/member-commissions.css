@@ -121,6 +121,10 @@
   border: 1px solid var(--border-light);
   text-decoration: none;
   color: inherit;
+  font: inherit;
+  text-align: left;
+  width: 100%;
+  cursor: pointer;
   transition: border-color 0.15s ease, box-shadow 0.15s ease, transform 0.12s ease;
   -webkit-tap-highlight-color: transparent;
 }
@@ -587,38 +591,20 @@
   border-left-style: solid !important;
 }
 
-.member-app .commissions-career-empty__image {
-  display: block;
-  width: 7.5rem;
-  height: 7.5rem;
+.career-bonus-sheet__media {
+  width: 6.5rem;
+  height: 6.5rem;
   margin: 0 auto 0.85rem;
+  border-radius: 16px;
+  overflow: hidden;
+  background: color-mix(in srgb, var(--bg-secondary, #f1f5f9) 80%, transparent);
+}
+
+.career-bonus-sheet__media img {
+  width: 100%;
+  height: 100%;
   object-fit: cover;
-  border-radius: 14px;
-  background: color-mix(in srgb, var(--bg-secondary) 80%, transparent);
-}
-
-.member-app .commissions-career-desktop {
-  display: none;
-}
-
-@media (min-width: 769px) {
-  .member-app .commissions-mobile-feed--career {
-    display: none !important;
-  }
-
-  .member-app .commissions-career-desktop {
-    display: block;
-  }
-
-  .member-app .commissions-career-empty__image {
-    width: 9rem;
-    height: 9rem;
-  }
-
-  .member-app .commissions-type-stats {
-    margin-left: 0;
-    margin-right: 0;
-  }
+  display: block;
 }
 
 @media (max-width: 768px) {

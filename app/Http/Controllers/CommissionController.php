@@ -62,42 +62,16 @@ class CommissionController extends Controller
         }
         $bonusMonthLabel = $bonusMonths[$bonusMonth] ?? $bonusMonth;
 
-        // Hub : Direct / Indirect / Leadership / POS (même payé cash) + vue Bonus carrière
+        // Hub : Direct / Indirect / Leadership / POS (même payé cash)
+        // Bonus carrière = feuille détail (comme historique portefeuille), pas un filtre type
         $allowedTypes = array_keys(CareerQualificationPrizes::walletBonusTypes());
         $selectedType = (string) $request->query('type', '');
-        $isCareerView = $selectedType === 'career';
-        if ($selectedType !== '' && ! $isCareerView && ! in_array($selectedType, $allowedTypes, true)) {
+        if ($selectedType !== '' && ! in_array($selectedType, $allowedTypes, true)) {
             $selectedType = '';
         }
 
         $bonusByType = $this->commissionBreakdown->paidByType($user->id, $bonusMonth ?: null);
         $careerProgress = CareerQualificationPrizes::memberProgress($user);
-
-        if ($isCareerView) {
-            $stats = $this->getUserStats($user->id);
-            $user->loadMissing('wallet');
-            $stats['wallet_balance'] = (float) ($user->wallet?->balance ?? 0);
-            $stats['paid'] = (float) Withdrawal::query()
-                ->where('user_id', $user->id)
-                ->where('status', 'completed')
-                ->sum('amount');
-
-            return view('commissions.index', [
-                'commissions' => new \Illuminate\Pagination\LengthAwarePaginator([], 0, 20),
-                'stats' => $stats,
-                'byType' => collect(),
-                'monthly' => collect(),
-                'periods' => collect(),
-                'types' => collect($allowedTypes),
-                'selectedType' => 'career',
-                'isCareerView' => true,
-                'careerProgress' => $careerProgress,
-                'bonusByType' => $bonusByType,
-                'bonusMonths' => $bonusMonths,
-                'bonusMonth' => $bonusMonth,
-                'bonusMonthLabel' => $bonusMonthLabel,
-            ]);
-        }
 
         $query = Commission::where('user_id', $user->id)
             ->visibleToMember()
@@ -201,7 +175,6 @@ class CommissionController extends Controller
             'bonusMonth' => $bonusMonth,
             'bonusMonthLabel' => $bonusMonthLabel,
             'selectedType' => $selectedType,
-            'isCareerView' => false,
             'careerProgress' => $careerProgress,
         ]);
     }

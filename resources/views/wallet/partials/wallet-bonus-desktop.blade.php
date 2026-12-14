@@ -86,8 +86,9 @@
                     @endif
                 </div>
             @endforeach
-            <a href="{{ route('commissions.index', ['type' => 'career']) }}"
-               class="wallet-bonus-desktop__stat border border-[var(--border-light)] rounded-xl p-3 block no-underline"
+            <button type="button"
+               class="wallet-bonus-desktop__stat border border-[var(--border-light)] rounded-xl p-3 block text-left w-full"
+               data-career-bonus-open
                data-bonus-key="career"
                data-bonus-search="bonus carriere carriere prochain">
                 <p class="text-[10px] sm:text-xs font-semibold uppercase text-[var(--text-secondary)]">Bonus carrière</p>
@@ -95,7 +96,7 @@
                 <p class="text-[10px] sm:text-xs text-[var(--text-tertiary)] mt-0.5">
                     {{ $desktopCareerNext ? 'Prochain : '.$desktopCareerNext : ($desktopCareerUnlocked.'/'.$desktopCareerTotal.' débloqué(s)') }}
                 </p>
-            </a>
+            </button>
             <div class="wallet-bonus-desktop__stat wallet-bonus-desktop__stat--wide border border-[var(--border-light)] rounded-xl p-3 col-span-2"
                  data-bonus-key="total"
                  data-bonus-search="total somme">
