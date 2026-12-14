@@ -757,8 +757,16 @@
   }
 
   .member-app .member-wallet-bonus-card--total {
-    border-color: color-mix(in srgb, #a855f7 35%, var(--border-light));
-    background: color-mix(in srgb, #a855f7 8%, var(--bg-card));
+    border-color: color-mix(in srgb, var(--member-rank-accent, var(--color-primary-500, #1e5dad)) 40%, var(--border-light));
+    background: color-mix(in srgb, var(--member-rank-accent, var(--color-primary-500, #1e5dad)) 10%, var(--bg-card));
+  }
+
+  .member-app .member-wallet-bonus-card--total .member-wallet-bonus-card__value {
+    color: var(--member-rank-accent, var(--color-primary-600, #1e5dad));
+  }
+
+  html.dark .member-app .member-wallet-bonus-card--total .member-wallet-bonus-card__value {
+    color: color-mix(in srgb, var(--member-rank-accent, #60a5fa) 70%, #fff);
   }
 
   .member-app .member-wallet-bonus-card__chevron {

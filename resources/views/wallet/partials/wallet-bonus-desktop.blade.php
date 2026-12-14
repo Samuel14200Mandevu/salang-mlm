@@ -85,7 +85,7 @@
                  data-bonus-key="total"
                  data-bonus-search="total somme">
                 <p class="text-[10px] sm:text-xs font-semibold uppercase text-[var(--text-secondary)]">Total</p>
-                <p class="text-lg sm:text-xl font-bold text-purple-500 mt-1">${{ number_format($desktopBonusTotal, 2) }}</p>
+                <p class="text-lg sm:text-xl font-bold mt-1" style="color: var(--member-rank-accent, var(--color-primary-600, #1e5dad));">${{ number_format($desktopBonusTotal, 2) }}</p>
                 <p class="text-[10px] sm:text-xs text-[var(--text-tertiary)] mt-0.5">Tous les bonus</p>
                 <p class="text-[10px] text-[var(--text-secondary)] mt-1">{{ $desktopBonusCount }} commission(s)</p>
             </div>

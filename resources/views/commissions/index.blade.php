@@ -264,9 +264,9 @@
                     <p class="text-[10px] sm:text-xs text-[var(--text-secondary)]">{{ $rowMeta }}</p>
                 </a>
             @endforeach
-            <div class="card-stats card-stats--total border-l-4 border-purple-500">
+            <div class="card-stats card-stats--total border-l-4" style="border-left-color: var(--member-rank-accent, var(--color-primary-500, #1e5dad));">
                 <p class="text-[10px] sm:text-xs text-[var(--text-secondary)]">Total</p>
-                <p class="text-lg sm:text-xl md:text-2xl font-bold text-purple-500">
+                <p class="text-lg sm:text-xl md:text-2xl font-bold" style="color: var(--member-rank-accent, var(--color-primary-600, #1e5dad));">
                     ${{ number_format($typeStatTotal, 2) }}
                 </p>
                 <p class="text-[10px] sm:text-xs text-[var(--text-secondary)]">{{ $typeStatCount }} commission(s)</p>
