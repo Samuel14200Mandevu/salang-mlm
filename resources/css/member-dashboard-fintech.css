@@ -2526,9 +2526,9 @@
 .member-app .member-dashboard-hero.is-flipped .member-dashboard-hero__inner {
   -webkit-transform: rotateY(180deg);
   transform: rotateY(180deg);
-  /* Verso : assez haut pour Parrainage + Direct + Indirect + Leadership + POS */
+  /* Verso compact : lignes + POS + total de tous, sans bande vide */
   aspect-ratio: auto;
-  min-height: 20.5rem;
+  min-height: 16.85rem;
 }
 
 .member-app .member-dashboard-hero__face {
@@ -2575,8 +2575,9 @@
 
 .member-app .member-dashboard-hero__face--back {
   z-index: 1;
-  gap: 0.35rem;
-  padding: 0.55rem 0.75rem 0.7rem;
+  gap: 0.28rem;
+  padding: 0.5rem 0.7rem 0.55rem;
+  justify-content: flex-start;
   -webkit-transform: rotateY(180deg) translateZ(1px);
   transform: rotateY(180deg) translateZ(1px);
   background:
@@ -2669,9 +2670,9 @@
   z-index: 1;
   display: grid;
   grid-template-columns: 1fr 1fr;
-  gap: 0.32rem 0.4rem;
-  margin-top: 0.3rem;
-  flex: 1 1 auto;
+  gap: 0.28rem 0.35rem;
+  margin-top: 0.2rem;
+  flex: 0 0 auto;
   align-content: start;
   min-height: 0;
 }
@@ -2679,8 +2680,8 @@
 .member-app .member-dashboard-hero__back-stat {
   display: flex;
   flex-direction: column;
-  gap: 0.1rem;
-  padding: 0.35rem 0.45rem;
+  gap: 0.08rem;
+  padding: 0.3rem 0.4rem;
   border-radius: 0.5rem;
   text-decoration: none;
   color: inherit;
@@ -2695,6 +2696,21 @@
   align-items: center;
   justify-content: space-between;
   gap: 0.5rem;
+}
+
+.member-app .member-dashboard-hero__back-stat--all {
+  margin-top: 0.05rem;
+  background: rgba(255, 255, 255, 0.14);
+  border-color: rgba(255, 255, 255, 0.2);
+}
+
+.member-app .member-dashboard-hero__back-stat--all .member-dashboard-hero__back-stat-label {
+  color: rgba(248, 250, 252, 0.78);
+}
+
+.member-app .member-dashboard-hero__back-stat--all .member-dashboard-hero__back-stat-value {
+  color: #f8fafc;
+  font-size: 0.9375rem;
 }
 
 .member-app .member-dashboard-hero__back-stat:active {

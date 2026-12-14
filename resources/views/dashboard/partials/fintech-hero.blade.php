@@ -20,6 +20,8 @@
         + ($bonusRows['indirect']['total'] ?? 0)
         + ($bonusRows['leadership']['total'] ?? 0)
     );
+    // Somme de tous les types du mois sélectionné (parrainage inclus + POS).
+    $bonusAllTotal = (float) collect($bonusRows)->sum(fn (array $row) => (float) ($row['total'] ?? 0));
     $bonusTotal = (float) ($bonusTotal ?? $bonusNetworkTotal);
 @endphp
 
@@ -174,8 +176,8 @@
             <div class="member-dashboard-hero__face member-dashboard-hero__face--back">
                 <div class="member-fintech-hero__mesh" aria-hidden="true"></div>
                 <div class="member-dashboard-hero__back-head">
-                    <p class="member-dashboard-hero__back-title">Total bonus réseau</p>
-                    <p class="member-dashboard-hero__back-sub">Parrainage · Direct · Indirect · Leadership · POS</p>
+                    <p class="member-dashboard-hero__back-title">Total bonus</p>
+                    <p class="member-dashboard-hero__back-sub">Direct · Indirect · Leadership</p>
                     <p class="member-dashboard-hero__back-total" data-bonus-amount>
                         $<span
                             data-count-up="{{ $bonusNetworkTotal }}"
@@ -198,6 +200,15 @@
                             </span>
                         </a>
                     @endforeach
+                    <div class="member-dashboard-hero__back-stat member-dashboard-hero__back-stat--wide member-dashboard-hero__back-stat--all" aria-label="Total de tous les bonus du mois">
+                        <span class="member-dashboard-hero__back-stat-label">Total de tous</span>
+                        <span class="member-dashboard-hero__back-stat-value" data-bonus-amount>
+                            $<span
+                                data-count-up="{{ $bonusAllTotal }}"
+                                data-count-decimals="2"
+                            >{{ number_format($bonusAllTotal, 2) }}</span>
+                        </span>
+                    </div>
                 </div>
             </div>
         </div>
