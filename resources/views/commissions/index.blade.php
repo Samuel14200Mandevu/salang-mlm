@@ -104,14 +104,17 @@
         </div>
     </div>
 
-    @if($selectedType === '')
+    @if($selectedType === '' || $isCareerView)
         @include('commissions.partials.type-hub')
-        <p class="commissions-hub-hint">Touchez un bonus (y compris POS cash ou carrière) pour voir le détail</p>
+        @if($isCareerView)
+            <p class="commissions-history-label">Bonus carrière</p>
+            @include('commissions.partials.career-detail', ['careerProgress' => $careerProgress])
+        @else
+            <p class="commissions-hub-hint">Touchez un bonus (y compris POS cash ou carrière) pour voir le détail</p>
+        @endif
     @else
         @php
-            $selectedLabel = $isCareerView
-                ? 'Bonus carrière'
-                : ($bonusByType[$selectedType]['label'] ?? ucfirst($selectedType));
+            $selectedLabel = $bonusByType[$selectedType]['label'] ?? ucfirst($selectedType);
         @endphp
         <div class="commissions-detail-panel">
             <a href="{{ route('commissions.index', array_filter(['period' => ($bonusMonth ?? null) ?: null])) }}" class="commissions-detail-back">
@@ -124,9 +127,6 @@
 
         <p class="commissions-history-label">{{ $selectedLabel }}</p>
 
-        @if($isCareerView)
-            @include('commissions.partials.career-detail', ['careerProgress' => $careerProgress])
-        @else
         <div class="commissions-mobile-feed commissions-mobile-feed--detail animate-fadeInUp delay-6" data-salang-page-swipe>
             @include('commissions.partials.mobile-list', ['commissions' => $commissions])
         </div>
@@ -224,10 +224,9 @@
                 <x-salang-pagination :paginator="$commissions" />
             </div>
         @endif
-        @endif
     @endif
 
-    @if($selectedType === '')
+    @if($selectedType === '' || $isCareerView)
         @php
             $typeStatOrder = [
                 'sponsor' => 'indigo',

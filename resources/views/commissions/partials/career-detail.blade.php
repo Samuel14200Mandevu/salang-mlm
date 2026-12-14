@@ -6,7 +6,6 @@
         'total_count' => 0,
         'complete' => false,
     ];
-    $bonusMonth = $bonusMonth ?? '';
     $current = $careerProgress['current'] ?? null;
     $next = $careerProgress['next'] ?? null;
     $hero = $current ?? $next;
@@ -28,7 +27,8 @@
         $message = 'Les récompenses de carrière apparaîtront lorsque vous progresserez en grade.';
     }
 @endphp
-<div class="commissions-mobile-feed commissions-mobile-feed--detail commissions-mobile-feed--career animate-fadeInUp delay-6">
+{{-- Même chrome que l’historique vide, sous le hub Mes commissions --}}
+<div class="commissions-mobile-feed commissions-mobile-feed--career animate-fadeInUp delay-6" id="career-bonus-panel">
     <ul class="commissions-mobile-feed__list">
         <li class="commissions-mobile-feed__empty">
             @if($heroImage)
@@ -51,13 +51,11 @@
                     · {{ $current['rank_name'] }}
                 </p>
             @endif
-            <a href="{{ route('commissions.index', array_filter(['period' => $bonusMonth ?: null])) }}" class="btn btn-outline btn-sm mt-3 inline-flex w-auto">Retour aux bonus</a>
         </li>
     </ul>
 </div>
 
-{{-- Desktop : même message dans la carte détail --}}
-<div class="commissions-table-card card animate-fadeInUp delay-6 commissions-career-desktop">
+<div class="commissions-table-card card animate-fadeInUp delay-6 commissions-career-desktop" id="career-bonus-panel-desktop">
     <div class="commissions-mobile-feed__empty py-8">
         @if($heroImage)
             <img
@@ -75,6 +73,5 @@
                 · {{ $current['rank_name'] }}
             </p>
         @endif
-        <a href="{{ route('commissions.index', array_filter(['period' => $bonusMonth ?: null])) }}" class="btn btn-outline btn-sm mt-4 inline-flex w-auto">Retour aux bonus</a>
     </div>
 </div>
