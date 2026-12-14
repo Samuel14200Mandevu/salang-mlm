@@ -10,11 +10,17 @@
 
     $bonusRows = [
         'sponsor' => $bonusByType['sponsor'] ?? ['label' => 'Commission de parrainage', 'short' => 'Parrainage', 'total' => 0],
-        'direct' => $bonusByType['direct'] ?? ['label' => 'Direct', 'short' => 'Bonus direct', 'total' => 0],
-        'indirect' => $bonusByType['indirect'] ?? ['label' => 'Indirect', 'short' => 'Bonus indirect', 'total' => 0],
-        'leadership' => $bonusByType['leadership'] ?? ['label' => 'Leadership', 'short' => 'Bonus leadership', 'total' => 0],
-        'cash_pos' => $bonusByType['cash_pos'] ?? ['label' => 'Profit POS', 'short' => 'Profit POS', 'total' => 0],
+        'direct' => $bonusByType['direct'] ?? ['label' => 'Direct', 'short' => 'Direct', 'total' => 0],
+        'indirect' => $bonusByType['indirect'] ?? ['label' => 'Indirect', 'short' => 'Indirect', 'total' => 0],
+        'leadership' => $bonusByType['leadership'] ?? ['label' => 'Leadership', 'short' => 'Leadership', 'total' => 0],
+        'cash_pos' => $bonusByType['cash_pos'] ?? ['label' => 'Profit POS', 'short' => 'Détail profit', 'total' => 0],
     ];
+    // Libellés courts pour la grille 2×2 du verso.
+    foreach (['direct' => 'Direct', 'indirect' => 'Indirect', 'leadership' => 'Leadership', 'cash_pos' => 'Détail profit'] as $key => $short) {
+        $bonusRows[$key]['short'] = $short;
+    }
+    $bonusRows['sponsor']['short'] = 'Parrainage';
+    $bonusGridKeys = ['direct', 'indirect', 'leadership', 'cash_pos'];
     $bonusNetworkTotal = (float) (
         ($bonusRows['direct']['total'] ?? 0)
         + ($bonusRows['indirect']['total'] ?? 0)
@@ -23,6 +29,7 @@
     // Somme de tous les types du mois sélectionné (parrainage inclus + POS).
     $bonusAllTotal = (float) collect($bonusRows)->sum(fn (array $row) => (float) ($row['total'] ?? 0));
     $bonusTotal = (float) ($bonusTotal ?? $bonusNetworkTotal);
+    $sponsorRow = $bonusRows['sponsor'];
 @endphp
 
 <section
@@ -176,20 +183,35 @@
             <div class="member-dashboard-hero__face member-dashboard-hero__face--back">
                 <div class="member-fintech-hero__mesh" aria-hidden="true"></div>
                 <div class="member-dashboard-hero__back-head">
-                    <p class="member-dashboard-hero__back-title">Total bonus</p>
-                    <p class="member-dashboard-hero__back-sub">Direct · Indirect · Leadership</p>
-                    <p class="member-dashboard-hero__back-total" data-bonus-amount>
-                        $<span
-                            data-count-up="{{ $bonusNetworkTotal }}"
-                            data-count-decimals="2"
-                        >{{ number_format($bonusNetworkTotal, 2) }}</span>
-                    </p>
+                    <div class="member-dashboard-hero__back-head-main">
+                        <p class="member-dashboard-hero__back-title">Total bonus</p>
+                        <p class="member-dashboard-hero__back-sub">Direct · Indirect · Leadership</p>
+                        <p class="member-dashboard-hero__back-total" data-bonus-amount>
+                            $<span
+                                data-count-up="{{ $bonusNetworkTotal }}"
+                                data-count-decimals="2"
+                            >{{ number_format($bonusNetworkTotal, 2) }}</span>
+                        </p>
+                    </div>
+                    <a
+                        href="{{ route('commissions.index', array_filter(['type' => 'sponsor', 'period' => ($bonusMonth ?? null) ?: null])) }}"
+                        class="member-dashboard-hero__back-stat member-dashboard-hero__back-stat--sponsor"
+                    >
+                        <span class="member-dashboard-hero__back-stat-label">{{ $sponsorRow['short'] ?? 'Parrainage' }}</span>
+                        <span class="member-dashboard-hero__back-stat-value" data-bonus-amount>
+                            $<span
+                                data-count-up="{{ (float) ($sponsorRow['total'] ?? 0) }}"
+                                data-count-decimals="2"
+                            >{{ number_format((float) ($sponsorRow['total'] ?? 0), 2) }}</span>
+                        </span>
+                    </a>
                 </div>
                 <div class="member-dashboard-hero__back-grid" aria-label="Répartition des bonus">
-                    @foreach($bonusRows as $key => $row)
+                    @foreach($bonusGridKeys as $key)
+                        @php $row = $bonusRows[$key]; @endphp
                         <a
                             href="{{ route('commissions.index', array_filter(['type' => $key, 'period' => ($bonusMonth ?? null) ?: null])) }}"
-                            class="member-dashboard-hero__back-stat{{ $key === 'cash_pos' ? ' member-dashboard-hero__back-stat--wide' : '' }}"
+                            class="member-dashboard-hero__back-stat"
                         >
                             <span class="member-dashboard-hero__back-stat-label">{{ $row['short'] ?? $row['label'] }}</span>
                             <span class="member-dashboard-hero__back-stat-value" data-bonus-amount>

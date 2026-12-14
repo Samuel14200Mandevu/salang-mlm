@@ -2526,9 +2526,9 @@
 .member-app .member-dashboard-hero.is-flipped .member-dashboard-hero__inner {
   -webkit-transform: rotateY(180deg);
   transform: rotateY(180deg);
-  /* Verso compact : lignes + POS + total de tous, sans bande vide */
+  /* Verso compact : tête + grille 2×2 + total de tous */
   aspect-ratio: auto;
-  min-height: 16.85rem;
+  min-height: 15.75rem;
 }
 
 .member-app .member-dashboard-hero__face {
@@ -2634,12 +2634,31 @@
 
 .member-app .member-dashboard-hero__back-head {
   display: flex;
-  flex-direction: column;
-  gap: 0.12rem;
+  flex-direction: row;
+  align-items: stretch;
+  justify-content: space-between;
+  gap: 0.45rem;
   padding-top: 0.05rem;
   position: relative;
   z-index: 1;
   flex-shrink: 0;
+}
+
+.member-app .member-dashboard-hero__back-head-main {
+  display: flex;
+  flex-direction: column;
+  gap: 0.1rem;
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+.member-app .member-dashboard-hero__back-stat--sponsor {
+  flex: 0 0 auto;
+  align-self: stretch;
+  justify-content: center;
+  min-width: 6.5rem;
+  max-width: 42%;
+  padding: 0.35rem 0.5rem;
 }
 
 .member-app .member-dashboard-hero__back-title {
