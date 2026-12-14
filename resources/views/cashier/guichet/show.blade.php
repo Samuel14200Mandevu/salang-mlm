@@ -422,7 +422,7 @@
         <div class="guichet-detail-card__head">
             <h2>Détails du retrait</h2>
             <div class="guichet-detail-card__head-actions">
-                @if($withdrawal->status === 'pending')
+                @if(in_array($withdrawal->status, ['pending', 'approved'], true))
                     <button type="submit"
                             form="guichetCancelForm"
                             class="btn btn-danger btn-sm">
@@ -488,15 +488,25 @@
             @endif
         </div>
 
-        @if($withdrawal->status === 'pending')
+        @if(in_array($withdrawal->status, ['pending', 'approved'], true))
             <div class="guichet-detail-actions">
+                @if($withdrawal->awaitsSecondApproval())
+                    <p class="text-sm text-[var(--text-secondary)] mb-2">
+                        1ʳᵉ confirmation faite — un <strong>autre</strong> caissier doit confirmer la remise
+                        (≥ ${{ number_format(\App\Models\Withdrawal::dualApprovalThreshold(), 0) }}).
+                    </p>
+                @elseif($withdrawal->requiresDualApproval() && $withdrawal->status === 'pending')
+                    <p class="text-sm text-[var(--text-secondary)] mb-2">
+                        Gros montant : la 1ʳᵉ confirmation enregistre une validation ; la remise attend un 2ᵉ caissier.
+                    </p>
+                @endif
                 <form method="POST"
                       action="{{ route('cashier.guichet.fulfill', $withdrawal->id) }}"
                       id="guichetFulfillForm"
                       class="guichet-fulfill-form">
                     @csrf
                     <button type="submit" class="btn btn-success">
-                        Confirmer la remise
+                        {{ $withdrawal->awaitsSecondApproval() ? '2ᵉ confirmation — remettre les espèces' : ($withdrawal->requiresDualApproval() ? '1ʳᵉ confirmation' : 'Confirmer la remise') }}
                     </button>
                 </form>
 

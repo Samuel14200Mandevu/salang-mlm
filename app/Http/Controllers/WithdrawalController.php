@@ -342,8 +342,8 @@ class WithdrawalController extends Controller
             $meta = is_array($withdrawal->metadata) ? $withdrawal->metadata : [];
             $statusBefore = $withdrawal->status;
 
-            // Pending : recréditer le solde. Autres (y compris completed) : masquer de l’historique.
-            if ($withdrawal->status === 'pending') {
+            // Pending / 1ʳᵉ validation (pas encore payé) : recréditer. Autres : masquer.
+            if (in_array($withdrawal->status, ['pending', 'approved'], true)) {
                 $wallet = Wallet::query()->whereKey($withdrawal->wallet_id)->lockForUpdate()->first();
                 if (! $wallet) {
                     return ['ok' => false, 'message' => 'Portefeuille introuvable.', 'status' => 404];

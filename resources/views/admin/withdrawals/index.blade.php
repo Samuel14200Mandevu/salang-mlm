@@ -381,6 +381,7 @@
     $statusLabels = [
         'pending' => 'En attente',
         'processing' => 'En traitement',
+        'approved' => '2ᵉ validation',
         'completed' => 'Terminé',
         'failed' => 'Échoué',
     ];
@@ -452,6 +453,10 @@
                         <a href="{{ $filterUrl(['status' => 'processing']) }}" class="{{ $statusFilter === 'processing' ? 'is-active' : '' }}">
                             <span>En traitement</span>
                             <span class="filter-count">{{ $stats['processing'] ?? 0 }}</span>
+                        </a>
+                        <a href="{{ $filterUrl(['status' => 'approved']) }}" class="{{ $statusFilter === 'approved' ? 'is-active' : '' }}">
+                            <span>2ᵉ validation</span>
+                            <span class="filter-count">{{ $stats['approved'] ?? 0 }}</span>
                         </a>
                         <a href="{{ $filterUrl(['status' => 'completed']) }}" class="{{ $statusFilter === 'completed' ? 'is-active' : '' }}">
                             <span>Terminé</span>
@@ -553,6 +558,10 @@
                     <a href="{{ $filterUrl(['status' => 'processing']) }}" class="{{ $statusFilter === 'processing' ? 'is-active' : '' }}">
                         <span>En traitement</span>
                         <span class="filter-count">{{ $stats['processing'] ?? 0 }}</span>
+                    </a>
+                    <a href="{{ $filterUrl(['status' => 'approved']) }}" class="{{ $statusFilter === 'approved' ? 'is-active' : '' }}">
+                        <span>2ᵉ validation</span>
+                        <span class="filter-count">{{ $stats['approved'] ?? 0 }}</span>
                     </a>
                     <a href="{{ $filterUrl(['status' => 'completed']) }}" class="{{ $statusFilter === 'completed' ? 'is-active' : '' }}">
                         <span>Terminé</span>

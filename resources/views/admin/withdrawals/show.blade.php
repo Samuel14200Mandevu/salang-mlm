@@ -338,8 +338,23 @@
                 </div>
                 @endif
 
-                @if($withdrawal->status == 'pending' || $withdrawal->status == 'processing')
+                @if(in_array($withdrawal->status, ['pending', 'processing', 'approved'], true))
                 <div class="mt-4 pt-4 border-t border-[var(--border-color)]">
+                    @if($withdrawal->awaitsSecondApproval())
+                        <p class="text-xs sm:text-sm text-[var(--text-secondary)] mb-3">
+                            1ʳᵉ validation faite
+                            @if($withdrawal->firstApproverId())
+                                (admin #{{ $withdrawal->firstApproverId() }})
+                            @endif
+                            — un <strong>autre</strong> admin doit confirmer le paiement
+                            (≥ ${{ number_format(\App\Models\Withdrawal::dualApprovalThreshold(), 0) }}).
+                        </p>
+                    @elseif($withdrawal->requiresDualApproval() && in_array($withdrawal->status, ['pending', 'processing'], true))
+                        <p class="text-xs sm:text-sm text-[var(--text-secondary)] mb-3">
+                            Montant ≥ seuil double validation (${{ number_format(\App\Models\Withdrawal::dualApprovalThreshold(), 0) }}) :
+                            la 1ʳᵉ action enregistre une validation, le paiement attend un 2ᵉ admin.
+                        </p>
+                    @endif
                     <div class="action-buttons flex flex-col sm:flex-row gap-2 sm:gap-3">
                         @if($withdrawal->status == 'pending')
                         <form action="{{ route('admin.withdrawals.process', $withdrawal->id) }}" method="POST" class="w-full sm:flex-1">
@@ -355,11 +370,11 @@
                         <form action="{{ route('admin.withdrawals.approve', $withdrawal->id) }}" method="POST" class="w-full sm:flex-1">
                             @csrf
                             <button type="submit" class="btn btn-success w-full text-sm"
-                                    onclick="return confirm('Approuver ce retrait ?')">
+                                    onclick="return confirm('{{ $withdrawal->awaitsSecondApproval() ? 'Confirmer le paiement (2ᵉ validation) ?' : ($withdrawal->requiresDualApproval() ? 'Enregistrer la 1ʳᵉ validation ?' : 'Approuver ce retrait ?') }}')">
                                 <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2">
                                     <path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/>
                                 </svg>
-                                Approuver
+                                {{ $withdrawal->awaitsSecondApproval() ? 'Confirmer le paiement' : ($withdrawal->requiresDualApproval() ? '1ʳᵉ validation' : 'Approuver') }}
                             </button>
                         </form>
                         <button onclick="showRejectModal('{{ $withdrawal->id }}')"

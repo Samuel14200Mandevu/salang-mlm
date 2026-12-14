@@ -103,7 +103,7 @@ class Withdrawal extends Model
     {
         $labels = [
             'pending' => 'En attente',
-            'approved' => 'Approuvé',
+            'approved' => '2ᵉ validation',
             'processing' => 'En cours',
             'completed' => 'Terminé',
             'rejected' => 'Refusé',
@@ -111,6 +111,30 @@ class Withdrawal extends Model
             'cancelled' => 'Annulé',
         ];
         return $labels[$this->status] ?? ucfirst($this->status);
+    }
+
+    public static function dualApprovalThreshold(): float
+    {
+        return max(0.0, (float) config('payment.limits.dual_approval_threshold', 200));
+    }
+
+    public function requiresDualApproval(): bool
+    {
+        $threshold = self::dualApprovalThreshold();
+
+        return $threshold > 0 && (float) $this->amount >= $threshold;
+    }
+
+    public function firstApproverId(): ?int
+    {
+        $id = data_get($this->metadata, 'first_approver_id');
+
+        return filled($id) ? (int) $id : null;
+    }
+
+    public function awaitsSecondApproval(): bool
+    {
+        return $this->status === 'approved' && $this->requiresDualApproval();
     }
 
     /**

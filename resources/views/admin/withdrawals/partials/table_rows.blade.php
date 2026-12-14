@@ -4,12 +4,14 @@
         $statusLabels = [
             'pending' => 'En attente',
             'processing' => 'En traitement',
+            'approved' => '2ᵉ validation',
             'completed' => 'Terminé',
             'failed' => 'Échoué',
         ];
         $statusClasses = [
             'pending' => 'badge-warning',
             'processing' => 'badge-info',
+            'approved' => 'badge-info',
             'completed' => 'badge-success',
             'failed' => 'badge-danger',
         ];
@@ -47,11 +49,12 @@
                         <path stroke-linecap="round" stroke-linejoin="round" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/>
                     </svg>
                 </a>
-                @if($withdrawal->status == 'pending' || $withdrawal->status == 'processing')
+                @if(in_array($withdrawal->status, ['pending', 'processing', 'approved'], true))
                     <form action="{{ route('admin.withdrawals.approve', $withdrawal->id) }}" method="POST" class="inline">
                         @csrf
                         <button type="submit" class="btn btn-success btn-sm btn-icon"
-                                onclick="return confirm('Approuver ce retrait ?')" title="Approuver">
+                                onclick="return confirm('{{ $withdrawal->awaitsSecondApproval() ? 'Confirmer le paiement (2ᵉ validation) ?' : 'Approuver ce retrait ?' }}')"
+                                title="{{ $withdrawal->awaitsSecondApproval() ? '2ᵉ validation' : 'Approuver' }}">
                             <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2">
                                 <path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/>
                             </svg>

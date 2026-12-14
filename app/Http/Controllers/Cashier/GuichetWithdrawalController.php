@@ -523,7 +523,43 @@ class GuichetWithdrawalController extends Controller
                 ->lockForUpdate()
                 ->firstOrFail();
 
-            if ($withdrawal->status !== 'pending') {
+            $actorId = (int) auth()->id();
+
+            // Gros montant : 1ʳᵉ confirmation caissier → approved ; 2ᵉ caissier différent → paiement.
+            if ($withdrawal->status === 'pending' && $withdrawal->requiresDualApproval()) {
+                $meta = is_array($withdrawal->metadata) ? $withdrawal->metadata : [];
+                $meta['first_approver_id'] = $actorId;
+                $meta['first_approved_at'] = now()->toIso8601String();
+                $meta['dual_approval_threshold'] = Withdrawal::dualApprovalThreshold();
+                $withdrawal->status = 'approved';
+                $withdrawal->processed_at = now();
+                $withdrawal->cashier_id = $actorId;
+                $withdrawal->notes = trim(($withdrawal->notes ? $withdrawal->notes.' | ' : '')
+                    .'1ʳᵉ confirmation guichet par '.auth()->user()->name);
+                $withdrawal->metadata = $meta;
+                $withdrawal->save();
+                DB::commit();
+
+                return redirect()
+                    ->route('cashier.guichet.show', $withdrawal->id)
+                    ->with(
+                        'success',
+                        '1ʳᵉ confirmation enregistrée. Un autre caissier doit confirmer la remise (seuil $'
+                        .number_format(Withdrawal::dualApprovalThreshold(), 0).').'
+                    );
+            }
+
+            if ($withdrawal->status === 'approved' && $withdrawal->requiresDualApproval()) {
+                $firstId = $withdrawal->firstApproverId();
+                if ($firstId && $firstId === $actorId) {
+                    DB::rollBack();
+
+                    return back()->with(
+                        'error',
+                        'La 2ᵉ confirmation guichet doit être faite par un autre caissier.'
+                    );
+                }
+            } elseif ($withdrawal->status !== 'pending') {
                 DB::rollBack();
 
                 return back()->with('error', 'Ce retrait n’est plus en attente.');
@@ -572,11 +608,18 @@ class GuichetWithdrawalController extends Controller
                 'description' => 'Retrait guichet remis en espèces #'.$receiptNumber,
             ]);
 
+            $wMeta = is_array($withdrawal->metadata) ? $withdrawal->metadata : [];
+            if ($withdrawal->awaitsSecondApproval() || data_get($wMeta, 'first_approver_id')) {
+                $wMeta['second_approver_id'] = $actorId;
+                $wMeta['second_approved_at'] = now()->toIso8601String();
+            }
+
             $withdrawal->status = 'completed';
             $withdrawal->processed_at = $paidAt;
             $withdrawal->completed_at = $paidAt;
-            $withdrawal->cashier_id = auth()->id();
+            $withdrawal->cashier_id = $actorId;
             $withdrawal->receipt_number = $receiptNumber;
+            $withdrawal->metadata = $wMeta;
             $withdrawal->notes = trim(($withdrawal->notes ? $withdrawal->notes.' | ' : '').
                 'Remis au guichet par '.auth()->user()->name.
                 ' le '.$paidAt->format('d/m/Y'));
@@ -657,7 +700,7 @@ class GuichetWithdrawalController extends Controller
                 ->lockForUpdate()
                 ->firstOrFail();
 
-            if ($withdrawal->status !== 'pending') {
+            if (! in_array($withdrawal->status, ['pending', 'approved'], true)) {
                 DB::rollBack();
 
                 return back()->with('error', 'Ce retrait n’est plus en attente.');

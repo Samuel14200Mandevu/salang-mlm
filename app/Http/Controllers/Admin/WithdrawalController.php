@@ -4,9 +4,10 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
-use App\Models\Withdrawal;
-use App\Models\Wallet;
 use App\Models\Transaction;
+use App\Models\User;
+use App\Models\Wallet;
+use App\Models\Withdrawal;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
@@ -63,6 +64,7 @@ class WithdrawalController extends Controller
         $stats = [
             'pending' => Withdrawal::where('status', 'pending')->count(),
             'processing' => Withdrawal::where('status', 'processing')->count(),
+            'approved' => Withdrawal::where('status', 'approved')->count(),
             'total_amount' => Withdrawal::where('status', 'completed')->sum('amount'),
             'total_fees' => Withdrawal::where('status', 'completed')->sum('fee'),
         ];
@@ -91,7 +93,9 @@ class WithdrawalController extends Controller
     }
 
     /**
-     * Approuver un retrait
+     * Approuver un retrait.
+     * Au-delà du seuil dual_approval : 1ʳᵉ validation → status approved,
+     * 2ᵉ validation par un autre admin → paiement (completed).
      */
     public function approve(Request $request, $id)
     {
@@ -99,6 +103,54 @@ class WithdrawalController extends Controller
 
         try {
             $withdrawal = Withdrawal::query()->whereKey($id)->lockForUpdate()->firstOrFail();
+            $actorId = (int) auth()->id();
+
+            if (in_array($withdrawal->status, ['pending', 'processing'], true)
+                && $withdrawal->requiresDualApproval()
+            ) {
+                $meta = is_array($withdrawal->metadata) ? $withdrawal->metadata : [];
+                $meta['first_approver_id'] = $actorId;
+                $meta['first_approved_at'] = now()->toIso8601String();
+                $meta['dual_approval_threshold'] = Withdrawal::dualApprovalThreshold();
+                $withdrawal->status = 'approved';
+                $withdrawal->processed_at = now();
+                $withdrawal->notes = trim(($withdrawal->notes ? $withdrawal->notes.' | ' : '')
+                    .'1ʳᵉ validation par '.auth()->user()->name);
+                $withdrawal->metadata = $meta;
+                $withdrawal->save();
+
+                DB::commit();
+
+                $this->notifyOtherAdminsDualApproval($withdrawal->fresh(['user']), auth()->user());
+
+                Log::info('Retrait 1re validation (dual approval)', [
+                    'withdrawal_id' => $withdrawal->id,
+                    'admin_id' => $actorId,
+                    'amount' => $withdrawal->amount,
+                ]);
+
+                return redirect()->route('admin.withdrawals')
+                    ->with(
+                        'success',
+                        "Retrait #{$withdrawal->id} : 1ʳᵉ validation enregistrée. "
+                        .'Un autre administrateur doit confirmer le paiement (seuil $'
+                        .number_format(Withdrawal::dualApprovalThreshold(), 0).').'
+                    );
+            }
+
+            if ($withdrawal->status === 'approved' && $withdrawal->requiresDualApproval()) {
+                $firstId = $withdrawal->firstApproverId();
+                if ($firstId && $firstId === $actorId) {
+                    DB::rollBack();
+
+                    return back()->with(
+                        'error',
+                        'La 2ᵉ validation doit être faite par un autre administrateur.'
+                    );
+                }
+
+                return $this->finalizeApprovedWithdrawal($request, $withdrawal, $actorId, isSecondApproval: true);
+            }
 
             if (! in_array($withdrawal->status, ['pending', 'processing'], true)) {
                 DB::rollBack();
@@ -107,79 +159,7 @@ class WithdrawalController extends Controller
                     ->with('error', 'Ce retrait ne peut pas être approuvé.');
             }
 
-            $wallet = Wallet::query()->whereKey($withdrawal->wallet_id)->lockForUpdate()->first();
-
-            if (! $wallet) {
-                DB::rollBack();
-
-                return back()->with('error', 'Portefeuille non trouvé.');
-            }
-
-            // Solde déjà réservé à la demande (balance → pending_balance) : ne pas redébiter.
-            if ((float) $wallet->pending_balance < (float) $withdrawal->amount) {
-                DB::rollBack();
-
-                return back()->with('error', 'Montant en attente insuffisant pour ce retrait.');
-            }
-
-            $balanceBefore = $wallet->balance;
-            $wallet->pending_balance = max(0, (float) $wallet->pending_balance - (float) $withdrawal->amount);
-            $wallet->total_withdrawn += $withdrawal->amount;
-            $wallet->save();
-
-            // Aligner la ligne pending d’origine (évite 2e ligne completed + fantôme « En attente »).
-            $pendingTx = $this->findPendingWithdrawalLedger($withdrawal);
-
-            if ($pendingTx) {
-                $meta = is_array($pendingTx->metadata) ? $pendingTx->metadata : [];
-                $meta['withdrawal_id'] = $withdrawal->id;
-                $meta['admin_id'] = auth()->id();
-                $pendingTx->status = 'completed';
-                $pendingTx->fee = $withdrawal->fee;
-                $pendingTx->net_amount = -1 * (float) $withdrawal->net_amount;
-                $pendingTx->balance_before = $balanceBefore;
-                $pendingTx->balance_after = $wallet->balance;
-                $pendingTx->description = "Retrait approuvé via {$withdrawal->method}";
-                $pendingTx->metadata = $meta;
-                $pendingTx->completed_at = now();
-                $pendingTx->save();
-            } else {
-                Transaction::create([
-                    'user_id' => $withdrawal->user_id,
-                    'wallet_id' => $wallet->id,
-                    'type' => 'withdrawal',
-                    'amount' => -$withdrawal->amount,
-                    'fee' => $withdrawal->fee,
-                    'net_amount' => -$withdrawal->net_amount,
-                    'balance_before' => $balanceBefore,
-                    'balance_after' => $wallet->balance,
-                    'status' => 'completed',
-                    'description' => "Retrait approuvé via {$withdrawal->method}",
-                    'metadata' => [
-                        'withdrawal_id' => $withdrawal->id,
-                        'admin_id' => auth()->id(),
-                    ],
-                    'completed_at' => now(),
-                ]);
-            }
-
-            $withdrawal->status = 'completed';
-            $withdrawal->processed_at = now();
-            $withdrawal->completed_at = now();
-            $withdrawal->notes = $request->notes ?? 'Retrait approuvé par l\'administrateur';
-            $withdrawal->save();
-
-            DB::commit();
-
-            Log::info('Retrait approuvé', [
-                'withdrawal_id' => $withdrawal->id,
-                'user_id' => $withdrawal->user_id,
-                'amount' => $withdrawal->amount,
-                'admin_id' => auth()->id(),
-            ]);
-
-            return redirect()->route('admin.withdrawals')
-                ->with('success', "Retrait #{$withdrawal->id} approuvé avec succès.");
+            return $this->finalizeApprovedWithdrawal($request, $withdrawal, $actorId, isSecondApproval: false);
 
         } catch (\Exception $e) {
             DB::rollBack();
@@ -189,6 +169,110 @@ class WithdrawalController extends Controller
             ]);
             return back()->with('error', 'Erreur: ' . $e->getMessage());
         }
+    }
+
+    /**
+     * Paiement effectif (sous le seuil, ou 2ᵉ validation).
+     */
+    private function finalizeApprovedWithdrawal(
+        Request $request,
+        Withdrawal $withdrawal,
+        int $actorId,
+        bool $isSecondApproval,
+    ) {
+        $wallet = Wallet::query()->whereKey($withdrawal->wallet_id)->lockForUpdate()->first();
+
+        if (! $wallet) {
+            DB::rollBack();
+
+            return back()->with('error', 'Portefeuille non trouvé.');
+        }
+
+        // Solde déjà réservé à la demande (balance → pending_balance) : ne pas redébiter.
+        if ((float) $wallet->pending_balance < (float) $withdrawal->amount) {
+            DB::rollBack();
+
+            return back()->with('error', 'Montant en attente insuffisant pour ce retrait.');
+        }
+
+        $balanceBefore = $wallet->balance;
+        $wallet->pending_balance = max(0, (float) $wallet->pending_balance - (float) $withdrawal->amount);
+        $wallet->total_withdrawn += $withdrawal->amount;
+        $wallet->save();
+
+        // Aligner la ligne pending d’origine (évite 2e ligne completed + fantôme « En attente »).
+        $pendingTx = $this->findPendingWithdrawalLedger($withdrawal);
+
+        if ($pendingTx) {
+            $meta = is_array($pendingTx->metadata) ? $pendingTx->metadata : [];
+            $meta['withdrawal_id'] = $withdrawal->id;
+            $meta['admin_id'] = $actorId;
+            if ($isSecondApproval) {
+                $meta['second_approver_id'] = $actorId;
+            }
+            $pendingTx->status = 'completed';
+            $pendingTx->fee = $withdrawal->fee;
+            $pendingTx->net_amount = -1 * (float) $withdrawal->net_amount;
+            $pendingTx->balance_before = $balanceBefore;
+            $pendingTx->balance_after = $wallet->balance;
+            $pendingTx->description = "Retrait approuvé via {$withdrawal->method}";
+            $pendingTx->metadata = $meta;
+            $pendingTx->completed_at = now();
+            $pendingTx->save();
+        } else {
+            Transaction::create([
+                'user_id' => $withdrawal->user_id,
+                'wallet_id' => $wallet->id,
+                'type' => 'withdrawal',
+                'amount' => -$withdrawal->amount,
+                'fee' => $withdrawal->fee,
+                'net_amount' => -$withdrawal->net_amount,
+                'balance_before' => $balanceBefore,
+                'balance_after' => $wallet->balance,
+                'status' => 'completed',
+                'description' => "Retrait approuvé via {$withdrawal->method}",
+                'metadata' => array_filter([
+                    'withdrawal_id' => $withdrawal->id,
+                    'admin_id' => $actorId,
+                    'second_approver_id' => $isSecondApproval ? $actorId : null,
+                ]),
+                'completed_at' => now(),
+            ]);
+        }
+
+        $wMeta = is_array($withdrawal->metadata) ? $withdrawal->metadata : [];
+        if ($isSecondApproval) {
+            $wMeta['second_approver_id'] = $actorId;
+            $wMeta['second_approved_at'] = now()->toIso8601String();
+        }
+
+        $withdrawal->status = 'completed';
+        $withdrawal->processed_at = now();
+        $withdrawal->completed_at = now();
+        $withdrawal->metadata = $wMeta;
+        $withdrawal->notes = $request->notes
+            ?? ($isSecondApproval
+                ? 'Retrait payé après 2ᵉ validation par '.auth()->user()->name
+                : 'Retrait approuvé par l\'administrateur');
+        $withdrawal->save();
+
+        DB::commit();
+
+        Log::info('Retrait approuvé / payé', [
+            'withdrawal_id' => $withdrawal->id,
+            'user_id' => $withdrawal->user_id,
+            'amount' => $withdrawal->amount,
+            'admin_id' => $actorId,
+            'second_approval' => $isSecondApproval,
+        ]);
+
+        return redirect()->route('admin.withdrawals')
+            ->with(
+                'success',
+                $isSecondApproval
+                    ? "Retrait #{$withdrawal->id} payé après 2ᵉ validation."
+                    : "Retrait #{$withdrawal->id} approuvé avec succès."
+            );
     }
 
     /**
@@ -205,7 +289,7 @@ class WithdrawalController extends Controller
         try {
             $withdrawal = Withdrawal::query()->whereKey($id)->lockForUpdate()->firstOrFail();
 
-            if (! in_array($withdrawal->status, ['pending', 'processing'], true)) {
+            if (! in_array($withdrawal->status, ['pending', 'processing', 'approved'], true)) {
                 DB::rollBack();
 
                 return redirect()->route('admin.withdrawals')
@@ -378,5 +462,28 @@ class WithdrawalController extends Controller
             })
             ->latest('id')
             ->first();
+    }
+
+    private function notifyOtherAdminsDualApproval(Withdrawal $withdrawal, $firstApprover): void
+    {
+        $admins = User::query()
+            ->whereHas('roles', fn ($q) => $q->whereIn('name', ['admin', 'it_manager']))
+            ->where('id', '!=', $firstApprover->id)
+            ->get();
+
+        foreach ($admins as $admin) {
+            try {
+                $admin->notify(new \App\Notifications\WithdrawalDualApprovalAdminNotification(
+                    $withdrawal,
+                    $firstApprover
+                ));
+            } catch (\Throwable $e) {
+                Log::error('Dual approval notify failed', [
+                    'admin_id' => $admin->id,
+                    'withdrawal_id' => $withdrawal->id,
+                    'error' => $e->getMessage(),
+                ]);
+            }
+        }
     }
 }
