@@ -2517,8 +2517,8 @@
   min-height: 14.75rem;
   -webkit-transform-style: preserve-3d;
   transform-style: preserve-3d;
-  -webkit-transition: -webkit-transform 0.65s cubic-bezier(0.22, 1, 0.36, 1), min-height 0.25s ease;
-  transition: transform 0.65s cubic-bezier(0.22, 1, 0.36, 1), min-height 0.25s ease;
+  -webkit-transition: -webkit-transform 0.65s cubic-bezier(0.22, 1, 0.36, 1);
+  transition: transform 0.65s cubic-bezier(0.22, 1, 0.36, 1);
   -webkit-transform: translateZ(0);
   transform: translateZ(0);
 }
@@ -2526,9 +2526,7 @@
 .member-app .member-dashboard-hero.is-flipped .member-dashboard-hero__inner {
   -webkit-transform: rotateY(180deg);
   transform: rotateY(180deg);
-  /* Hauteur posée en JS selon la grille verso (évite bande vide / coupe) */
-  aspect-ratio: auto;
-  min-height: 0;
+  /* Même taille que le recto (aspect-ratio + min-height hérités) */
 }
 
 .member-app .member-dashboard-hero__face {
@@ -2576,8 +2574,8 @@
 .member-app .member-dashboard-hero__face--back {
   z-index: 1;
   gap: 0;
-  padding: 0.45rem 0.7rem 0.4rem;
-  justify-content: flex-start;
+  padding: 0.5rem 0.75rem 0.55rem;
+  justify-content: stretch;
   -webkit-transform: rotateY(180deg) translateZ(1px);
   transform: rotateY(180deg) translateZ(1px);
   background:
@@ -2675,7 +2673,8 @@
   z-index: 1;
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-  grid-template-rows: auto auto auto auto;
+  /* Remplit toute la face verso (même carte que le recto) */
+  grid-template-rows: minmax(0, 1.15fr) minmax(0, 1fr) minmax(0, 1fr) minmax(0, 0.9fr);
   grid-template-areas:
     "total sponsor"
     "direct indirect"
@@ -2684,15 +2683,15 @@
   gap: 0.3rem;
   margin: 0;
   width: 100%;
-  flex: 0 0 auto;
-  align-content: start;
-  /* Cases stats = taille naturelle ; Parrainage collé en bas de la 1ʳᵉ rangée */
-  align-items: start;
-  justify-items: stretch;
+  flex: 1 1 auto;
+  height: 100%;
   min-height: 0;
+  align-content: stretch;
+  align-items: stretch;
+  justify-items: stretch;
 }
 
-.member-app .member-dashboard-hero__back-stat--sponsor { grid-area: sponsor; align-self: end; }
+.member-app .member-dashboard-hero__back-stat--sponsor { grid-area: sponsor; }
 .member-app .member-dashboard-hero__back-stat--direct { grid-area: direct; }
 .member-app .member-dashboard-hero__back-stat--indirect { grid-area: indirect; }
 .member-app .member-dashboard-hero__back-stat--leadership { grid-area: leadership; }
@@ -2712,9 +2711,8 @@
   border: 1px solid rgba(255, 255, 255, 0.1);
   min-width: 0;
   width: 100%;
-  height: 2.55rem;
-  min-height: 2.55rem;
-  max-height: 2.55rem;
+  height: 100%;
+  min-height: 0;
   box-sizing: border-box;
 }
 
@@ -2727,9 +2725,6 @@
 }
 
 .member-app .member-dashboard-hero__back-stat--all {
-  height: auto;
-  min-height: 2.4rem;
-  max-height: none;
   margin-top: 0;
   background: rgba(255, 255, 255, 0.14);
   border-color: rgba(255, 255, 255, 0.2);
