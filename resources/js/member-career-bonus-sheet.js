@@ -9,7 +9,26 @@ function initCareerBonusSheet() {
         document.body.appendChild(sheet);
     }
 
+    const media = sheet.querySelector('.career-bonus-sheet__media');
+    const img = media ? media.querySelector('img') : null;
+
+    function adaptMediaToImage() {
+        if (!media || !img || !img.naturalWidth || !img.naturalHeight) {
+            return;
+        }
+        // Ratio réel du fichier Services / publication (évite le carré forcé).
+        media.style.aspectRatio = `${img.naturalWidth} / ${img.naturalHeight}`;
+    }
+
+    if (img) {
+        if (img.complete) {
+            adaptMediaToImage();
+        }
+        img.addEventListener('load', adaptMediaToImage);
+    }
+
     function open() {
+        adaptMediaToImage();
         sheet.hidden = false;
         sheet.classList.add('is-open');
         document.body.classList.add('overflow-hidden', 'member-wallet-tx-sheet-open');
