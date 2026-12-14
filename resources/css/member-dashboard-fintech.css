@@ -2638,6 +2638,7 @@
   gap: 0.1rem;
   min-width: 0;
   justify-content: center;
+  align-self: center;
   padding: 0.05rem 0;
 }
 
@@ -2674,8 +2675,15 @@
   margin-top: 0;
   flex: 0 0 auto;
   align-content: start;
-  align-items: stretch;
+  /* Ne pas étirer Parrainage à la hauteur du « Total bonus » */
+  align-items: start;
   min-height: 0;
+}
+
+.member-app .member-dashboard-hero__back-grid > .member-dashboard-hero__back-stat:not(.member-dashboard-hero__back-stat--wide) {
+  /* Même hauteur visuelle que Direct / Indirect / Leadership / Détail profit */
+  min-height: 2.65rem;
+  box-sizing: border-box;
 }
 
 .member-app .member-dashboard-hero__back-stat {
