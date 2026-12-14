@@ -42,8 +42,11 @@ class PeriodCommissionCalculator
 
         $allUsers = User::where('is_active', true)->get()->keyBy('id');
 
+        // Exclure uniquement le volume déjà rémunéré en cash_pos (remises POS).
+        // Le sponsor bonus (adhésion package) est un cash séparé : le PV package
+        // doit compter pour Direct / Indirect / Leadership si le grade le permet.
         $alreadyCommissionedOrderIds = Commission::whereNotNull('order_id')
-            ->whereIn('type', ['cash_pos', 'sponsor'])
+            ->where('type', 'cash_pos')
             ->pluck('order_id')
             ->unique()
             ->values()

@@ -99,7 +99,11 @@ class CommissionCalculationTest extends TestCase
         $distributor->distributeCommissions($buyer, $package, $order->id, $period, true);
 
         $this->assertSame(50.0, (float) $buyer->fresh()->monthly_pv);
-        $this->assertDatabaseCount('pv_history', 0);
+        $this->assertDatabaseHas('pv_history', [
+            'user_id' => $buyer->id,
+            'order_id' => $order->id,
+            'amount' => (int) $package->pv_value,
+        ]);
     }
 
     public function test_cashier_adhesion_pos_order_pays_sponsor_bonus_only(): void
@@ -144,6 +148,7 @@ class CommissionCalculationTest extends TestCase
         $distributor = app(CommissionDistributor::class);
         $distributor->distributeCommissions($buyer, $package, $order->id, $period, true);
 
+        // commissionsOnly : ne pas re-créditer le solde déjà posé à l'adhésion
         $this->assertSame(100.0, (float) $buyer->fresh()->monthly_pv);
         $this->assertDatabaseHas('commissions', [
             'user_id' => $sponsor->id,
@@ -153,6 +158,13 @@ class CommissionCalculationTest extends TestCase
         $this->assertDatabaseMissing('commissions', [
             'from_user_id' => $buyer->id,
             'type' => 'cash_pos',
+        ]);
+        // PV package doit entrer en historique pour Direct / Indirect / Leadership
+        $this->assertDatabaseHas('pv_history', [
+            'user_id' => $buyer->id,
+            'order_id' => $order->id,
+            'period' => $period->period,
+            'amount' => (int) $package->pv_value,
         ]);
     }
 }

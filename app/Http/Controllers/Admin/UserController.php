@@ -9,6 +9,7 @@ use App\Models\Rank;
 use App\Models\Package;
 use App\Models\Genealogy;
 use App\Models\Commission;
+use App\Models\PVHistory;
 use App\Models\RankHistory;
 use App\Notifications\WelcomeNotification;
 use App\Services\MLM\AdvancedRankCalculator;
@@ -389,9 +390,18 @@ class UserController extends Controller
                     'kyc_status' => $request->kyc_status ?? 'not_submitted',
                     'pv_balance' => $request->package_id ? Package::find($request->package_id)?->pv_value ?? 0 : 0,
                     'bv_balance' => $request->package_id ? Package::find($request->package_id)?->bv_value ?? 0 : 0,
+                    'monthly_pv' => $request->package_id ? Package::find($request->package_id)?->pv_value ?? 0 : 0,
+                    'monthly_bv' => $request->package_id ? Package::find($request->package_id)?->bv_value ?? 0 : 0,
                 ]);
 
                 // Pas de portefeuille à la création : créé au premier dépôt membre
+
+                if ($request->package_id) {
+                    $createdPackage = Package::find($request->package_id);
+                    if ($createdPackage && (float) $createdPackage->pv_value > 0) {
+                        $this->recordPackageAdhesionPvHistory($user, $createdPackage, 'admin_create');
+                    }
+                }
 
                 Genealogy::create([
                     'user_id' => $user->id,
@@ -926,7 +936,13 @@ class UserController extends Controller
         $user->package_id = $package->id;
         $user->pv_balance += $package->pv_value;
         $user->bv_balance += $package->bv_value;
+        $user->monthly_pv = (float) ($user->monthly_pv ?? 0) + (float) $package->pv_value;
+        $user->monthly_bv = (float) ($user->monthly_bv ?? 0) + (float) $package->bv_value;
         $user->save();
+
+        if ((float) $package->pv_value > 0) {
+            $this->recordPackageAdhesionPvHistory($user, $package, 'admin_assign_package');
+        }
 
         // Recalcul SYNCHRONE immédiat
         $teamPVCalculator = app(TeamPVCalculator::class);
@@ -1176,5 +1192,33 @@ class UserController extends Controller
         }
 
         return $sponsorCode;
+    }
+
+    /**
+     * Enregistre le PV package en historique pour le calcul Direct / Indirect / Leadership.
+     */
+    private function recordPackageAdhesionPvHistory(User $user, Package $package, string $source): void
+    {
+        try {
+            $period = MlmPeriod::current();
+            $history = PVHistory::create([
+                'user_id' => $user->id,
+                'amount' => (float) $package->pv_value,
+                'date' => now()->toDateString(),
+                'period' => $period,
+                'type' => 'personal',
+                'notes' => "Adhésion package {$package->name} (source: {$source})",
+                'created_by' => auth()->id() ?? $user->id,
+            ]);
+            $history->status = 'posted';
+            $history->saveQuietly();
+        } catch (\Throwable $e) {
+            Log::error('Admin adhesion PVHistory failed', [
+                'user_id' => $user->id,
+                'package_id' => $package->id,
+                'source' => $source,
+                'error' => $e->getMessage(),
+            ]);
+        }
     }
 }

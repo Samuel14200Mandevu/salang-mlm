@@ -208,24 +208,26 @@ class CommissionDistributor
         // ══════════════════════════════════════════════════════════
         // 0. PV HISTORY + INCRÉMENTS (sauf rejeu fin de période)
         // team_pv parrain toujours mis à jour (même en mode commissionsOnly)
+        // commissionsOnly (adhésion caissier) : balances déjà posées à la
+        // création — on écrit quand même pv_history pour D/I/L fin de période.
         // ══════════════════════════════════════════════════════════
         if ($itemPV > 0) {
             if (($isPosSource || $isMlmSource) && $sponsor && $sponsor->is_active) {
                 $sponsor->increment('team_pv', $itemPV);
             }
 
-            if (!$commissionsOnly) {
-                if ($buyer->user_type === 'member' && ($isPosSource || $isMlmSource)) {
+            if ($buyer->user_type === 'member' && ($isPosSource || $isMlmSource)) {
+                if (! $commissionsOnly) {
                     $buyer->increment('pv_balance', $itemPV);
                     $buyer->increment('monthly_pv', $itemPV);
-                    $this->recordPVHistory($buyer, $period, $itemPV, $orderId, $item, $source);
                 }
+                $this->recordPVHistory($buyer, $period, $itemPV, $orderId, $item, $source);
+            }
 
+            if (! $commissionsOnly) {
                 $buyer->refresh();
-                if ($sponsor) {
-                    $sponsor->refresh();
-                }
-            } elseif ($sponsor) {
+            }
+            if ($sponsor) {
                 $sponsor->refresh();
             }
         }
@@ -297,6 +299,15 @@ class CommissionDistributor
         string $source
     ): void {
         try {
+            if ($orderId > 0
+                && PVHistory::query()
+                    ->where('user_id', $buyer->id)
+                    ->where('order_id', $orderId)
+                    ->exists()
+            ) {
+                return;
+            }
+
             $history = PVHistory::create([
                 'user_id'    => $buyer->id,
                 'amount'     => $itemPV,
