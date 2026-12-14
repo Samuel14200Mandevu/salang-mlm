@@ -749,6 +749,18 @@
     color: var(--text-primary);
   }
 
+  .member-app .member-wallet-bonus-card__meta {
+    display: block;
+    margin-top: 0.1rem;
+    font-size: 0.625rem;
+    color: var(--text-tertiary);
+  }
+
+  .member-app .member-wallet-bonus-card--total {
+    border-color: color-mix(in srgb, #a855f7 35%, var(--border-light));
+    background: color-mix(in srgb, #a855f7 8%, var(--bg-card));
+  }
+
   .member-app .member-wallet-bonus-card__chevron {
     flex-shrink: 0;
     display: flex;

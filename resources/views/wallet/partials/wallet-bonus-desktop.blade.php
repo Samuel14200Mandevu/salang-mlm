@@ -60,6 +60,14 @@
             </div>
         </div>
 
+        @php
+            $desktopBonusTotal = 0.0;
+            $desktopBonusCount = 0;
+            foreach ($bonusByType as $row) {
+                $desktopBonusTotal += (float) ($row['total'] ?? 0);
+                $desktopBonusCount += (int) ($row['count'] ?? 0);
+            }
+        @endphp
         <div class="grid grid-cols-2 gap-3" id="walletBonusDesktopGrid">
             @foreach($bonusByType as $key => $row)
                 <div class="wallet-bonus-desktop__stat border border-[var(--border-light)] rounded-xl p-3"
@@ -73,6 +81,14 @@
                     @endif
                 </div>
             @endforeach
+            <div class="wallet-bonus-desktop__stat border border-[var(--border-light)] rounded-xl p-3"
+                 data-bonus-key="total"
+                 data-bonus-search="total somme">
+                <p class="text-[10px] sm:text-xs font-semibold uppercase text-[var(--text-secondary)]">Total</p>
+                <p class="text-lg sm:text-xl font-bold text-purple-500 mt-1">${{ number_format($desktopBonusTotal, 2) }}</p>
+                <p class="text-[10px] sm:text-xs text-[var(--text-tertiary)] mt-0.5">Tous les bonus</p>
+                <p class="text-[10px] text-[var(--text-secondary)] mt-1">{{ $desktopBonusCount }} commission(s)</p>
+            </div>
         </div>
         <p id="walletBonusDesktopEmpty" class="hidden text-sm text-[var(--text-secondary)] text-center py-6">
             Aucun bonus ne correspond à votre recherche.

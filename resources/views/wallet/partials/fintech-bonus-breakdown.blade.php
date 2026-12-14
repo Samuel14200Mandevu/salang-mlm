@@ -11,6 +11,12 @@
         'leadership' => 'leadership',
         'cash_pos' => 'cash_pos',
     ];
+    $bonusTotal = 0.0;
+    $bonusCount = 0;
+    foreach ($bonusByType as $row) {
+        $bonusTotal += (float) ($row['total'] ?? 0);
+        $bonusCount += (int) ($row['count'] ?? 0);
+    }
 @endphp
 <section class="member-wallet-salang-section member-fintech-animate member-fintech-animate--d4" aria-labelledby="wallet-bonus-heading">
     <div class="member-wallet-salang-section__head">
@@ -57,5 +63,18 @@
                 </span>
             </a>
         @endforeach
+        <a href="{{ route('commissions.index', array_filter(['period' => ($bonusMonth ?? null) ?: null])) }}" class="member-wallet-bonus-card member-wallet-bonus-card--total">
+            @include('wallet.partials.fintech-wallet-icon', ['name' => 'coins'])
+            <div class="member-wallet-bonus-card__text">
+                <span class="member-wallet-bonus-card__label">Total</span>
+                <span class="member-wallet-bonus-card__value">${{ number_format($bonusTotal, 2) }}</span>
+                <span class="member-wallet-bonus-card__meta">{{ $bonusCount }} commission(s)</span>
+            </div>
+            <span class="member-wallet-bonus-card__chevron" aria-hidden="true">
+                <svg fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7"/>
+                </svg>
+            </span>
+        </a>
     </div>
 </section>
