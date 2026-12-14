@@ -182,7 +182,7 @@
             {{-- VERSO --}}
             <div class="member-dashboard-hero__face member-dashboard-hero__face--back">
                 <div class="member-fintech-hero__mesh" aria-hidden="true"></div>
-                <div class="member-dashboard-hero__back-head">
+                <div class="member-dashboard-hero__back-grid" aria-label="Répartition des bonus">
                     <div class="member-dashboard-hero__back-head-main">
                         <p class="member-dashboard-hero__back-title">Total bonus</p>
                         <p class="member-dashboard-hero__back-sub">Direct · Indirect · Leadership</p>
@@ -205,8 +205,6 @@
                             >{{ number_format((float) ($sponsorRow['total'] ?? 0), 2) }}</span>
                         </span>
                     </a>
-                </div>
-                <div class="member-dashboard-hero__back-grid" aria-label="Répartition des bonus">
                     @foreach($bonusGridKeys as $key)
                         @php $row = $bonusRows[$key]; @endphp
                         <a

@@ -2632,18 +2632,6 @@
   pointer-events: none;
 }
 
-.member-app .member-dashboard-hero__back-head {
-  /* Même colonnes / gap que la grille 2×2 pour que Parrainage = une case */
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 0.28rem 0.35rem;
-  align-items: start;
-  padding-top: 0.05rem;
-  position: relative;
-  z-index: 1;
-  flex-shrink: 0;
-}
-
 .member-app .member-dashboard-hero__back-head-main {
   display: flex;
   flex-direction: column;
@@ -2681,10 +2669,12 @@
   z-index: 1;
   display: grid;
   grid-template-columns: 1fr 1fr;
+  /* Un seul gap vertical : Parrainage→Indirect = Indirect→Détail profit */
   gap: 0.28rem 0.35rem;
-  margin-top: 0.2rem;
+  margin-top: 0;
   flex: 0 0 auto;
   align-content: start;
+  align-items: stretch;
   min-height: 0;
 }
 
@@ -2710,7 +2700,7 @@
 }
 
 .member-app .member-dashboard-hero__back-stat--all {
-  margin-top: 0.05rem;
+  margin-top: 0;
   background: rgba(255, 255, 255, 0.14);
   border-color: rgba(255, 255, 255, 0.2);
 }
