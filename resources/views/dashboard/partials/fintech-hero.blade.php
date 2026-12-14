@@ -9,11 +9,11 @@
     $walletRemaining = round((float) ($walletBalance ?? 0), 2);
 
     $bonusRows = [
-        'sponsor' => $bonusByType['sponsor'] ?? ['label' => 'Commission de parrainage', 'total' => 0],
-        'direct' => $bonusByType['direct'] ?? ['label' => 'Direct', 'total' => 0],
-        'indirect' => $bonusByType['indirect'] ?? ['label' => 'Indirect', 'total' => 0],
-        'leadership' => $bonusByType['leadership'] ?? ['label' => 'Leadership', 'total' => 0],
-        'cash_pos' => $bonusByType['cash_pos'] ?? ['label' => 'Profit POS', 'total' => 0],
+        'sponsor' => $bonusByType['sponsor'] ?? ['label' => 'Commission de parrainage', 'short' => 'Parrainage', 'total' => 0],
+        'direct' => $bonusByType['direct'] ?? ['label' => 'Direct', 'short' => 'Bonus direct', 'total' => 0],
+        'indirect' => $bonusByType['indirect'] ?? ['label' => 'Indirect', 'short' => 'Bonus indirect', 'total' => 0],
+        'leadership' => $bonusByType['leadership'] ?? ['label' => 'Leadership', 'short' => 'Bonus leadership', 'total' => 0],
+        'cash_pos' => $bonusByType['cash_pos'] ?? ['label' => 'Profit POS', 'short' => 'Profit POS', 'total' => 0],
     ];
     $bonusNetworkTotal = (float) (
         ($bonusRows['direct']['total'] ?? 0)
@@ -174,8 +174,8 @@
             <div class="member-dashboard-hero__face member-dashboard-hero__face--back">
                 <div class="member-fintech-hero__mesh" aria-hidden="true"></div>
                 <div class="member-dashboard-hero__back-head">
-                    <p class="member-dashboard-hero__back-title">Total bonus</p>
-                    <p class="member-dashboard-hero__back-sub">Direct · Indirect · Leadership</p>
+                    <p class="member-dashboard-hero__back-title">Total bonus réseau</p>
+                    <p class="member-dashboard-hero__back-sub">Parrainage · Direct · Indirect · Leadership · POS</p>
                     <p class="member-dashboard-hero__back-total" data-bonus-amount>
                         $<span
                             data-count-up="{{ $bonusNetworkTotal }}"
@@ -187,9 +187,9 @@
                     @foreach($bonusRows as $key => $row)
                         <a
                             href="{{ route('commissions.index', array_filter(['type' => $key, 'period' => ($bonusMonth ?? null) ?: null])) }}"
-                            class="member-dashboard-hero__back-stat"
+                            class="member-dashboard-hero__back-stat{{ $key === 'cash_pos' ? ' member-dashboard-hero__back-stat--wide' : '' }}"
                         >
-                            <span class="member-dashboard-hero__back-stat-label">{{ $row['label'] }}</span>
+                            <span class="member-dashboard-hero__back-stat-label">{{ $row['short'] ?? $row['label'] }}</span>
                             <span class="member-dashboard-hero__back-stat-value" data-bonus-amount>
                                 $<span
                                     data-count-up="{{ (float) ($row['total'] ?? 0) }}"
