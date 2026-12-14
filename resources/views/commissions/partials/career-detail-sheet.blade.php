@@ -2,7 +2,8 @@
     $careerProgress = $careerProgress ?? \App\Support\CareerQualificationPrizes::memberProgress(auth()->user());
     $current = $careerProgress['current'] ?? null;
     $next = $careerProgress['next'] ?? null;
-    $hero = $current ?? $next;
+    // Priorité à l’image du prochain objectif (souvent celle mise à jour), sinon le bonus actuel.
+    $hero = $next ?? $current;
     $heroImage = $hero['image_url'] ?? null;
     $unlockedCount = (int) ($careerProgress['unlocked_count'] ?? 0);
     $totalCount = (int) ($careerProgress['total_count'] ?? 0);

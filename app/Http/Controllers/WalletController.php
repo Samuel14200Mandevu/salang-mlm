@@ -74,10 +74,20 @@ class WalletController extends Controller
         $request->session()->put('wallet_bonus_month', $bonusMonth);
         $bonusMonthLabel = $bonusMonths[$bonusMonth] ?? $bonusMonth;
 
-        // Historique : dépôts, retraits, retours + crédits commission (parrainage / Cash POS…).
+        // Historique : dépôts, retraits, retours + crédits système (parrainage / Cash POS uniquement).
+        // Les bonus Direct / Indirect / Leadership restent dans Mes commissions, pas ici.
         $transactions = Transaction::where('user_id', $user->id)
-            ->whereIn('type', ['deposit', 'withdrawal', 'refund', 'commission'])
             ->visibleToMember()
+            ->where(function ($query) {
+                $query->whereIn('type', ['deposit', 'withdrawal', 'refund'])
+                    ->orWhere(function ($commissionQuery) {
+                        $commissionQuery->where('type', 'commission')
+                            ->where(function ($kindQuery) {
+                                $kindQuery->where('metadata->type', 'sponsor')
+                                    ->orWhere('metadata->type', 'cash_pos');
+                            });
+                    });
+            })
             ->orderBy('created_at', 'desc')
             ->paginate(15)
             ->appends([

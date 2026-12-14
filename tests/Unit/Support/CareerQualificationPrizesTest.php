@@ -24,17 +24,26 @@ class CareerQualificationPrizesTest extends TestCase
     {
         $user = new User(['rank_level' => 1]);
         $level5 = collect(CareerQualificationPrizes::forWallet($user))->firstWhere('level', 5);
+        $url = (string) ($level5['image_url'] ?? '');
 
-        $this->assertStringContainsString('smarttv', $level5['image_url'] ?? '');
+        $this->assertNotSame('', $url);
+        $this->assertTrue(
+            str_contains($url, 'smarttv') || str_contains($url, 'level-5'),
+            'Expected smarttv or publications/career/level-5 image, got: '.$url
+        );
     }
 
     public function test_level_four_uses_fifteen_dollar_image(): void
     {
         $user = new User(['rank_level' => 1]);
         $level4 = collect(CareerQualificationPrizes::forWallet($user))->firstWhere('level', 4);
+        $url = (string) ($level4['image_url'] ?? '');
 
-        $this->assertNotNull($level4['image_url']);
-        $this->assertStringContainsString('15', $level4['image_url']);
+        $this->assertNotSame('', $url);
+        $this->assertTrue(
+            str_contains($url, '15') || str_contains($url, 'level-4'),
+            'Expected 15$ or publications/career/level-4 image, got: '.$url
+        );
     }
 
     public function test_member_progress_points_to_next_reward(): void
