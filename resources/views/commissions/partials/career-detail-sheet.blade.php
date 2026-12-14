@@ -2,11 +2,13 @@
     $careerProgress = $careerProgress ?? \App\Support\CareerQualificationPrizes::memberProgress(auth()->user());
     $current = $careerProgress['current'] ?? null;
     $next = $careerProgress['next'] ?? null;
-    // Priorité à l’image du prochain objectif (souvent celle mise à jour), sinon le bonus actuel.
-    $hero = $next ?? $current;
+    // Image du bonus déjà débloqué ; sinon objectif suivant (aucun bonus encore).
+    $hero = $current ?? $next;
     $heroImage = $hero['image_url'] ?? null;
     $unlockedCount = (int) ($careerProgress['unlocked_count'] ?? 0);
     $totalCount = (int) ($careerProgress['total_count'] ?? 0);
+    $gradeLevel = (int) ($careerProgress['current_level'] ?? 0);
+    $gradeMax = 9;
 
     if ($current && $next) {
         $title = $current['reward'];
@@ -62,7 +64,11 @@
                 <h3 class="member-pay-result__details-title">Bonus carrière</h3>
                 <dl class="member-pay-result__rows">
                     <div class="member-pay-result__row">
-                        <dt>Débloqués</dt>
+                        <dt>Grade</dt>
+                        <dd>{{ max(0, min($gradeMax, $gradeLevel)) }} / {{ $gradeMax }}</dd>
+                    </div>
+                    <div class="member-pay-result__row">
+                        <dt>Bonus débloqués</dt>
                         <dd>{{ $unlockedCount }} / {{ $totalCount }}</dd>
                     </div>
                     @if($current)
