@@ -209,7 +209,7 @@
                         @php $row = $bonusRows[$key]; @endphp
                         <a
                             href="{{ route('commissions.index', array_filter(['type' => $key, 'period' => ($bonusMonth ?? null) ?: null])) }}"
-                            class="member-dashboard-hero__back-stat"
+                            class="member-dashboard-hero__back-stat member-dashboard-hero__back-stat--{{ $key }}"
                         >
                             <span class="member-dashboard-hero__back-stat-label">{{ $row['short'] ?? $row['label'] }}</span>
                             <span class="member-dashboard-hero__back-stat-value" data-bonus-amount>

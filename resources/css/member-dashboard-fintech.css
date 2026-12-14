@@ -2526,9 +2526,9 @@
 .member-app .member-dashboard-hero.is-flipped .member-dashboard-hero__inner {
   -webkit-transform: rotateY(180deg);
   transform: rotateY(180deg);
-  /* Verso : hauteur au plus près du contenu (sans bande vide sous Total de tous) */
+  /* Verso : hauteur calée sur la grille compacte */
   aspect-ratio: auto;
-  min-height: 13.35rem;
+  min-height: 12.75rem;
 }
 
 .member-app .member-dashboard-hero__face {
@@ -2575,7 +2575,7 @@
 
 .member-app .member-dashboard-hero__face--back {
   z-index: 1;
-  gap: 0.28rem;
+  gap: 0;
   padding: 0.45rem 0.7rem 0.4rem;
   justify-content: flex-start;
   -webkit-transform: rotateY(180deg) translateZ(1px);
@@ -2633,67 +2633,73 @@
 }
 
 .member-app .member-dashboard-hero__back-head-main {
+  grid-area: total;
   display: flex;
   flex-direction: column;
-  gap: 0.1rem;
+  gap: 0.05rem;
   min-width: 0;
+  width: 100%;
   justify-content: center;
-  align-self: center;
-  padding: 0.05rem 0;
+  padding: 0.15rem 0.1rem;
+  box-sizing: border-box;
 }
 
 .member-app .member-dashboard-hero__back-title {
-  font-size: 0.625rem;
+  font-size: 0.5625rem;
   font-weight: 700;
   letter-spacing: 0.08em;
   text-transform: uppercase;
   color: rgba(248, 250, 252, 0.72);
+  line-height: 1.2;
 }
 
 .member-app .member-dashboard-hero__back-sub {
-  font-size: 0.5625rem;
-  line-height: 1.25;
+  font-size: 0.5rem;
+  line-height: 1.2;
   color: rgba(248, 250, 252, 0.48);
 }
 
 .member-app .member-dashboard-hero__back-total {
-  margin-top: 0.1rem;
-  font-size: 1.35rem;
+  margin-top: 0.05rem;
+  font-size: 1.125rem;
   font-weight: 800;
   letter-spacing: -0.03em;
   color: #f8fafc;
   font-variant-numeric: tabular-nums;
+  line-height: 1.15;
 }
 
 .member-app .member-dashboard-hero__back-grid {
   position: relative;
   z-index: 1;
   display: grid;
-  grid-template-columns: 1fr 1fr;
-  /* Un seul gap vertical : Parrainage→Indirect = Indirect→Détail profit */
-  gap: 0.28rem 0.35rem;
-  margin-top: 0;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  grid-template-areas:
+    "total sponsor"
+    "direct indirect"
+    "leadership cash"
+    "all all";
+  gap: 0.3rem;
+  margin: 0;
+  width: 100%;
   flex: 0 0 auto;
   align-content: start;
-  /* Ne pas étirer Parrainage à la hauteur du « Total bonus » */
-  align-items: start;
+  align-items: stretch;
+  justify-items: stretch;
   min-height: 0;
 }
 
-.member-app .member-dashboard-hero__back-grid > .member-dashboard-hero__back-stat:not(.member-dashboard-hero__back-stat--wide) {
-  /* Même hauteur visuelle que Direct / Indirect / Leadership / Détail profit */
-  min-height: 2.65rem;
-  box-sizing: border-box;
-}
-
-/* Descend Parrainage au bas de la 1ʳᵉ rangée (= juste au-dessus d’Indirect) */
-.member-app .member-dashboard-hero__back-stat--sponsor {
-  align-self: end;
-}
+.member-app .member-dashboard-hero__back-stat--sponsor { grid-area: sponsor; }
+.member-app .member-dashboard-hero__back-stat--direct { grid-area: direct; }
+.member-app .member-dashboard-hero__back-stat--indirect { grid-area: indirect; }
+.member-app .member-dashboard-hero__back-stat--leadership { grid-area: leadership; }
+.member-app .member-dashboard-hero__back-stat--cash_pos { grid-area: cash; }
+.member-app .member-dashboard-hero__back-stat--all { grid-area: all; }
 
 .member-app .member-dashboard-hero__back-stat {
   display: flex;
   flex-direction: column;
+  justify-content: center;
   gap: 0.08rem;
   padding: 0.3rem 0.4rem;
   border-radius: 0.5rem;
@@ -2702,6 +2708,9 @@
   background: rgba(255, 255, 255, 0.08);
   border: 1px solid rgba(255, 255, 255, 0.1);
   min-width: 0;
+  width: 100%;
+  min-height: 2.55rem;
+  box-sizing: border-box;
 }
 
 .member-app .member-dashboard-hero__back-stat--wide {
