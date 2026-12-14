@@ -3,17 +3,20 @@
     $bonusMonth = $bonusMonth ?? '';
     $bonusMonthLabel = $bonusMonthLabel ?? '';
     $selectedType = $selectedType ?? '';
-    $typeOrder = ['sponsor', 'direct', 'indirect', 'leadership', 'cash_pos'];
+    $careerProgress = $careerProgress ?? null;
+    $typeOrder = ['sponsor', 'direct', 'indirect', 'leadership', 'cash_pos', 'career'];
     $typeMeta = [
         'sponsor' => ['tone' => 'sponsor'],
         'direct' => ['tone' => 'direct'],
         'indirect' => ['tone' => 'indirect'],
         'leadership' => ['tone' => 'leadership'],
         'cash_pos' => ['tone' => 'cash_pos'],
+        'career' => ['tone' => 'career'],
     ];
     $typeFallbackLabels = [
         'sponsor' => 'Commission de parrainage',
         'cash_pos' => 'Profit POS',
+        'career' => 'Bonus carrière',
     ];
 @endphp
 <section class="commissions-type-hub" aria-labelledby="commissions-type-hub-title">
@@ -26,18 +29,34 @@
         </div>
     </div>
 
-    <div class="commissions-type-hub__grid commissions-type-hub__grid--5">
+    <div class="commissions-type-hub__grid commissions-type-hub__grid--6">
         @foreach($typeOrder as $key)
             @php
-                $row = $bonusByType[$key] ?? [
-                    'label' => $typeFallbackLabels[$key] ?? ucfirst($key),
-                    'total' => 0,
-                    'count' => 0,
-                ];
+                $isCareer = $key === 'career';
+                if ($isCareer) {
+                    $unlocked = (int) ($careerProgress['unlocked_count'] ?? 0);
+                    $total = (int) ($careerProgress['total_count'] ?? 0);
+                    $nextReward = $careerProgress['next']['reward'] ?? null;
+                    $currentReward = $careerProgress['current']['reward'] ?? null;
+                    $row = [
+                        'label' => 'Bonus carrière',
+                        'value_text' => $currentReward ?: '—',
+                        'meta' => $nextReward
+                            ? 'Prochain : '.$nextReward
+                            : ($unlocked.'/'.$total.' débloqué(s)'),
+                    ];
+                } else {
+                    $row = $bonusByType[$key] ?? [
+                        'label' => $typeFallbackLabels[$key] ?? ucfirst($key),
+                        'total' => 0,
+                        'count' => 0,
+                    ];
+                    $row['value_text'] = '$'.number_format((float) ($row['total'] ?? 0), 2);
+                    $row['meta'] = $key === 'cash_pos'
+                        ? ((int) ($row['count'] ?? 0)).' ligne(s) · cash inclus'
+                        : ((int) ($row['count'] ?? 0)).' ligne(s)';
+                }
                 $isActive = $selectedType === $key;
-                $metaHint = $key === 'cash_pos'
-                    ? ((int) ($row['count'] ?? 0)).' ligne(s) · cash inclus'
-                    : ((int) ($row['count'] ?? 0)).' ligne(s)';
             @endphp
             <a
                 href="{{ route('commissions.index', array_filter(['type' => $key, 'period' => $bonusMonth ?: null])) }}"
@@ -46,8 +65,8 @@
             >
                 <span class="commissions-type-card__text">
                     <span class="commissions-type-card__label">{{ $row['label'] }}</span>
-                    <span class="commissions-type-card__value">${{ number_format((float) ($row['total'] ?? 0), 2) }}</span>
-                    <span class="commissions-type-card__meta">{{ $metaHint }}</span>
+                    <span class="commissions-type-card__value">{{ $row['value_text'] }}</span>
+                    <span class="commissions-type-card__meta">{{ $row['meta'] }}</span>
                 </span>
                 <span class="commissions-type-card__chevron" aria-hidden="true">
                     <svg fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2">

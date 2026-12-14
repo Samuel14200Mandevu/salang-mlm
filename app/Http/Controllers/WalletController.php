@@ -103,6 +103,7 @@ class WalletController extends Controller
 
         // Direct / Indirect / Leadership / Profit POS (y compris cash payé au guichet)
         $bonusByType = $this->commissionBreakdown->paidByType($user->id, $bonusMonth ?: null);
+        $careerProgress = \App\Support\CareerQualificationPrizes::memberProgress($user);
 
         $pendingDeposits = Transaction::query()
             ->where('user_id', $user->id)
@@ -132,6 +133,7 @@ class WalletController extends Controller
             'transactionStats',
             'monthlyCommissions',
             'bonusByType',
+            'careerProgress',
             'bonusMonths',
             'bonusMonth',
             'bonusMonthLabel',

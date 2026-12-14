@@ -67,6 +67,11 @@
                 $desktopBonusTotal += (float) ($row['total'] ?? 0);
                 $desktopBonusCount += (int) ($row['count'] ?? 0);
             }
+            $desktopCareer = $careerProgress ?? \App\Support\CareerQualificationPrizes::memberProgress(auth()->user());
+            $desktopCareerCurrent = $desktopCareer['current']['reward'] ?? null;
+            $desktopCareerNext = $desktopCareer['next']['reward'] ?? null;
+            $desktopCareerUnlocked = (int) ($desktopCareer['unlocked_count'] ?? 0);
+            $desktopCareerTotal = (int) ($desktopCareer['total_count'] ?? 0);
         @endphp
         <div class="grid grid-cols-2 gap-3" id="walletBonusDesktopGrid">
             @foreach($bonusByType as $key => $row)
@@ -81,7 +86,17 @@
                     @endif
                 </div>
             @endforeach
-            <div class="wallet-bonus-desktop__stat border border-[var(--border-light)] rounded-xl p-3"
+            <a href="{{ route('commissions.index', ['type' => 'career']) }}"
+               class="wallet-bonus-desktop__stat border border-[var(--border-light)] rounded-xl p-3 block no-underline"
+               data-bonus-key="career"
+               data-bonus-search="bonus carriere carriere prochain">
+                <p class="text-[10px] sm:text-xs font-semibold uppercase text-[var(--text-secondary)]">Bonus carrière</p>
+                <p class="text-lg sm:text-xl font-bold mt-1" style="color: var(--member-rank-accent, var(--color-primary-600, #1e5dad));">{{ $desktopCareerCurrent ?: '—' }}</p>
+                <p class="text-[10px] sm:text-xs text-[var(--text-tertiary)] mt-0.5">
+                    {{ $desktopCareerNext ? 'Prochain : '.$desktopCareerNext : ($desktopCareerUnlocked.'/'.$desktopCareerTotal.' débloqué(s)') }}
+                </p>
+            </a>
+            <div class="wallet-bonus-desktop__stat wallet-bonus-desktop__stat--wide border border-[var(--border-light)] rounded-xl p-3 col-span-2"
                  data-bonus-key="total"
                  data-bonus-search="total somme">
                 <p class="text-[10px] sm:text-xs font-semibold uppercase text-[var(--text-secondary)]">Total</p>

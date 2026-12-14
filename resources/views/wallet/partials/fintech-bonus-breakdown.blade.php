@@ -4,12 +4,17 @@
     $bonusMonth = $bonusMonth ?? '';
     $bonusMonthLabel = $bonusMonthLabel ?? '';
     $activityPeriod = $activityPeriod ?? 'week';
+    $careerProgress = $careerProgress ?? \App\Support\CareerQualificationPrizes::memberProgress(auth()->user());
     $bonusTotal = 0.0;
     $bonusCount = 0;
     foreach ($bonusByType as $row) {
         $bonusTotal += (float) ($row['total'] ?? 0);
         $bonusCount += (int) ($row['count'] ?? 0);
     }
+    $careerCurrent = $careerProgress['current']['reward'] ?? null;
+    $careerNext = $careerProgress['next']['reward'] ?? null;
+    $careerUnlocked = (int) ($careerProgress['unlocked_count'] ?? 0);
+    $careerTotalLevels = (int) ($careerProgress['total_count'] ?? 0);
 @endphp
 <section class="member-wallet-salang-section member-fintech-animate member-fintech-animate--d4" aria-labelledby="wallet-bonus-heading">
     <div class="member-wallet-salang-section__head">
@@ -55,7 +60,21 @@
                 </span>
             </a>
         @endforeach
-        <a href="{{ route('commissions.index', array_filter(['period' => ($bonusMonth ?? null) ?: null])) }}" class="member-wallet-bonus-card member-wallet-bonus-card--total">
+        <a href="{{ route('commissions.index', array_filter(['type' => 'career', 'period' => ($bonusMonth ?? null) ?: null])) }}" class="member-wallet-bonus-card">
+            <div class="member-wallet-bonus-card__text">
+                <span class="member-wallet-bonus-card__label">Bonus carrière</span>
+                <span class="member-wallet-bonus-card__value">{{ $careerCurrent ?: '—' }}</span>
+                <span class="member-wallet-bonus-card__meta">
+                    {{ $careerNext ? 'Prochain : '.$careerNext : ($careerUnlocked.'/'.$careerTotalLevels.' débloqué(s)') }}
+                </span>
+            </div>
+            <span class="member-wallet-bonus-card__chevron" aria-hidden="true">
+                <svg fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7"/>
+                </svg>
+            </span>
+        </a>
+        <a href="{{ route('commissions.index', array_filter(['period' => ($bonusMonth ?? null) ?: null])) }}" class="member-wallet-bonus-card member-wallet-bonus-card--total member-wallet-bonus-card--total-wide">
             <div class="member-wallet-bonus-card__text">
                 <span class="member-wallet-bonus-card__label">Total</span>
                 <span class="member-wallet-bonus-card__value">${{ number_format($bonusTotal, 2) }}</span>

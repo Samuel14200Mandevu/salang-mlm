@@ -36,4 +36,25 @@ class CareerQualificationPrizesTest extends TestCase
         $this->assertNotNull($level4['image_url']);
         $this->assertStringContainsString('15', $level4['image_url']);
     }
+
+    public function test_member_progress_points_to_next_reward(): void
+    {
+        $user = new User(['rank_level' => 5]);
+        $progress = CareerQualificationPrizes::memberProgress($user);
+
+        $this->assertSame(2, $progress['unlocked_count']);
+        $this->assertSame('Smart TV', $progress['current']['reward']);
+        $this->assertSame('Moto Boxer', $progress['next']['reward']);
+        $this->assertFalse($progress['complete']);
+    }
+
+    public function test_member_progress_complete_at_max_level(): void
+    {
+        $user = new User(['rank_level' => 9]);
+        $progress = CareerQualificationPrizes::memberProgress($user);
+
+        $this->assertTrue($progress['complete']);
+        $this->assertNull($progress['next']);
+        $this->assertSame('Grande voiture', $progress['current']['reward']);
+    }
 }

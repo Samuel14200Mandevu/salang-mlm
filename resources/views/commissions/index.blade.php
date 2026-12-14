@@ -6,12 +6,14 @@
 @section('content')
 @php
     $selectedType = $selectedType ?? '';
+    $isCareerView = (bool) ($isCareerView ?? ($selectedType === 'career'));
+    $careerProgress = $careerProgress ?? \App\Support\CareerQualificationPrizes::memberProgress(auth()->user());
     $bonusByType = $bonusByType ?? [];
     $bonusMonth = $bonusMonth ?? '';
     $bonusMonthLabel = $bonusMonthLabel ?? '';
     $exportPdfQuery = array_filter([
         'period' => $bonusMonth !== '' ? $bonusMonth : null,
-        'type' => $selectedType !== '' ? $selectedType : null,
+        'type' => ($selectedType !== '' && $selectedType !== 'career') ? $selectedType : null,
         'date_from' => request('date_from'),
         'date_to' => request('date_to'),
     ], fn ($v) => filled($v));
@@ -104,10 +106,12 @@
 
     @if($selectedType === '')
         @include('commissions.partials.type-hub')
-        <p class="commissions-hub-hint">Touchez un bonus (y compris POS cash) pour voir le détail</p>
+        <p class="commissions-hub-hint">Touchez un bonus (y compris POS cash ou carrière) pour voir le détail</p>
     @else
         @php
-            $selectedLabel = $bonusByType[$selectedType]['label'] ?? ucfirst($selectedType);
+            $selectedLabel = $isCareerView
+                ? 'Bonus carrière'
+                : ($bonusByType[$selectedType]['label'] ?? ucfirst($selectedType));
         @endphp
         <div class="commissions-detail-panel">
             <a href="{{ route('commissions.index', array_filter(['period' => ($bonusMonth ?? null) ?: null])) }}" class="commissions-detail-back">
@@ -120,6 +124,9 @@
 
         <p class="commissions-history-label">{{ $selectedLabel }}</p>
 
+        @if($isCareerView)
+            @include('commissions.partials.career-detail', ['careerProgress' => $careerProgress])
+        @else
         <div class="commissions-mobile-feed commissions-mobile-feed--detail animate-fadeInUp delay-6" data-salang-page-swipe>
             @include('commissions.partials.mobile-list', ['commissions' => $commissions])
         </div>
@@ -217,6 +224,7 @@
                 <x-salang-pagination :paginator="$commissions" />
             </div>
         @endif
+        @endif
     @endif
 
     @if($selectedType === '')
@@ -238,6 +246,10 @@
                 $typeStatTotal += (float) ($bonusByType[$typeKey]['total'] ?? 0);
                 $typeStatCount += (int) ($bonusByType[$typeKey]['count'] ?? 0);
             }
+            $careerUnlocked = (int) ($careerProgress['unlocked_count'] ?? 0);
+            $careerTotalLevels = (int) ($careerProgress['total_count'] ?? 0);
+            $careerNext = $careerProgress['next']['reward'] ?? null;
+            $careerCurrent = $careerProgress['current']['reward'] ?? null;
         @endphp
         <div class="commissions-type-stats grid grid-cols-2 gap-2 sm:gap-3 animate-fadeInUp delay-7">
             @foreach($typeStatOrder as $typeKey => $color)
@@ -264,7 +276,19 @@
                     <p class="text-[10px] sm:text-xs text-[var(--text-secondary)]">{{ $rowMeta }}</p>
                 </a>
             @endforeach
-            <div class="card-stats card-stats--total">
+            <a
+                href="{{ route('commissions.index', array_filter(['type' => 'career', 'period' => ($bonusMonth ?? null) ?: null])) }}"
+                class="card-stats block no-underline hover:opacity-95"
+            >
+                <p class="text-[10px] sm:text-xs text-[var(--text-secondary)]">Bonus carrière</p>
+                <p class="text-lg sm:text-xl md:text-2xl font-bold" style="color: var(--member-rank-accent, var(--color-primary-600, #1e5dad));">
+                    {{ $careerCurrent ?: '—' }}
+                </p>
+                <p class="text-[10px] sm:text-xs text-[var(--text-secondary)]">
+                    {{ $careerNext ? 'Prochain : '.$careerNext : ($careerUnlocked.'/'.$careerTotalLevels.' débloqué(s)') }}
+                </p>
+            </a>
+            <div class="card-stats card-stats--total card-stats--total-wide">
                 <p class="text-[10px] sm:text-xs text-[var(--text-secondary)]">Total</p>
                 <p class="text-lg sm:text-xl md:text-2xl font-bold" style="color: var(--member-rank-accent, var(--color-primary-600, #1e5dad));">
                     ${{ number_format($typeStatTotal, 2) }}
