@@ -362,11 +362,15 @@ class OptGatewayService
                 ];
             }
 
-            if (in_array($transaction->status, ['failed', 'cancelled'], true)) {
+            $statusBefore = (string) $transaction->status;
+            $wasClosed = in_array($statusBefore, ['failed', 'cancelled'], true);
+
+            // Échec / annulation déjà connus : no-op (sauf succès gateway plus bas → revive).
+            if ($wasClosed && $isFailure) {
                 return [
                     'success' => true,
                     'already_processed' => true,
-                    'status' => $transaction->status,
+                    'status' => $statusBefore,
                     'message' => 'Transaction déjà clôturée',
                     'transaction_id' => $transaction->id,
                     'http_status' => 200,
@@ -395,6 +399,13 @@ class OptGatewayService
                     'http_status' => 200,
                     'notify' => 'failed',
                 ];
+            }
+
+            // Succès gateway après cancel membre / failed prématuré : le client a payé → créditer 1 fois.
+            if ($wasClosed) {
+                $meta['revived_from'] = $statusBefore;
+                $meta['revived_at'] = now()->toIso8601String();
+                unset($meta['hidden_by_member'], $meta['hidden_by_member_at']);
             }
 
             $expectedAmount = (float) $transaction->amount;

@@ -273,6 +273,79 @@ class PaymentSecurityHardeningTest extends TestCase
         $this->assertEqualsWithDelta(35.0, (float) $wallet->balance, 0.01);
     }
 
+    public function test_optgateway_webhook_credits_after_member_cancel(): void
+    {
+        $owner = $this->createMember();
+        [, $wallet, $tx] = $this->createPendingDeposit($owner, 25, 'OG-REVIVE-1');
+
+        $this->actingAs($owner)
+            ->post(route('wallet.deposits.cancel', $tx))
+            ->assertRedirect(route('wallet.index'));
+
+        $this->assertSame('cancelled', $tx->fresh()->status);
+        $this->assertEqualsWithDelta(10.0, (float) $wallet->fresh()->balance, 0.01);
+
+        $this->signedOptGatewayCall([
+            'id' => 'evt_revive_1',
+            'type' => 'payment.succeeded',
+            'data' => [
+                'reference' => 'OG-REVIVE-1',
+                'amount' => '25.00',
+                'currency' => 'USD',
+                'status' => 'succeeded',
+            ],
+        ])
+            ->assertOk()
+            ->assertJsonPath('success', true)
+            ->assertJsonPath('already_processed', false);
+
+        $fresh = $tx->fresh();
+        $this->assertSame('completed', $fresh->status);
+        $this->assertSame('cancelled', data_get($fresh->metadata, 'revived_from'));
+        $this->assertNull(data_get($fresh->metadata, 'hidden_by_member'));
+        $this->assertEqualsWithDelta(35.0, (float) $wallet->fresh()->balance, 0.01);
+
+        // 2ᵉ webhook : toujours pas de double crédit.
+        $this->signedOptGatewayCall([
+            'id' => 'evt_revive_1b',
+            'type' => 'payment.succeeded',
+            'data' => [
+                'reference' => 'OG-REVIVE-1',
+                'amount' => '25.00',
+                'currency' => 'USD',
+                'status' => 'succeeded',
+            ],
+        ])
+            ->assertOk()
+            ->assertJsonPath('already_processed', true);
+
+        $this->assertEqualsWithDelta(35.0, (float) $wallet->fresh()->balance, 0.01);
+    }
+
+    public function test_optgateway_webhook_credits_after_failed_then_success(): void
+    {
+        $owner = $this->createMember();
+        [, $wallet, $tx] = $this->createPendingDeposit($owner, 15, 'OG-REVIVE-FAIL');
+        $tx->update(['status' => 'failed']);
+
+        $this->signedOptGatewayCall([
+            'id' => 'evt_revive_fail',
+            'type' => 'checkout.session.completed',
+            'data' => [
+                'reference' => 'OG-REVIVE-FAIL',
+                'amount' => '15.00',
+                'currency' => 'USD',
+                'status' => 'succeeded',
+            ],
+        ])
+            ->assertOk()
+            ->assertJsonPath('success', true);
+
+        $this->assertSame('completed', $tx->fresh()->status);
+        $this->assertSame('failed', data_get($tx->fresh()->metadata, 'revived_from'));
+        $this->assertEqualsWithDelta(25.0, (float) $wallet->fresh()->balance, 0.01);
+    }
+
     public function test_optgateway_webhook_rejects_amount_mismatch(): void
     {
         $owner = $this->createMember();

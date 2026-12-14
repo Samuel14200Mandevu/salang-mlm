@@ -457,6 +457,7 @@ class PaymentService
                 return ['success' => true, 'message' => 'Transaction déjà complétée', 'already_processed' => true];
             }
 
+            $statusBefore = (string) $transaction->status;
             $meta = is_array($transaction->metadata) ? $transaction->metadata : [];
             $orderId = $meta['order_id'] ?? $transaction->order_id;
             $isOrderPayment = filled($orderId);
@@ -477,6 +478,12 @@ class PaymentService
                 $wallet->balance = $balanceBefore + $amount;
                 $wallet->total_deposited = (float) $wallet->total_deposited + $amount;
                 $wallet->save();
+            }
+
+            if (in_array($statusBefore, ['failed', 'cancelled'], true)) {
+                $meta['revived_from'] = $statusBefore;
+                $meta['revived_at'] = now()->toIso8601String();
+                unset($meta['hidden_by_member'], $meta['hidden_by_member_at']);
             }
 
             $transaction->status = 'completed';
