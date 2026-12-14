@@ -229,3 +229,11 @@ Schedule::command('notifications:prune-expired-publications')
     ->withoutOverlapping()
     ->onOneServer()
     ->appendOutputTo(storage_path('logs/prune-publication-notifications.log'));
+
+// ─── 8. Réconciliation OPTGateway (pending périmés + anomalies) ─────
+Schedule::command('payments:reconcile-opt --apply --notify')
+    ->hourly()
+    ->name('payments-reconcile-opt')
+    ->withoutOverlapping(55)
+    ->onOneServer()
+    ->appendOutputTo(storage_path('logs/payments-reconcile-opt.log'));

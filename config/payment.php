@@ -95,6 +95,17 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Réconciliation OPTGateway ↔ ledger
+    |--------------------------------------------------------------------------
+    */
+    'reconciliation' => [
+        'opt_stale_minutes' => (int) env('OPT_RECON_STALE_MINUTES', 30),
+        'opt_lookback_hours' => (int) env('OPT_RECON_LOOKBACK_HOURS', 72),
+        'opt_notify' => (bool) env('OPT_RECON_NOTIFY', true),
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
     | Currencies
     |--------------------------------------------------------------------------
     */
