@@ -117,7 +117,7 @@ class CommissionController extends Controller
             ->get()
             ->mapWithKeys(function ($item) {
                 $labels = [
-                    'sponsor' => 'Sponsor',
+                    'sponsor' => 'Commission de parrainage',
                     'direct' => 'Direct',
                     'indirect' => 'Indirect',
                     'leadership' => 'Leadership',
@@ -236,7 +236,7 @@ class CommissionController extends Controller
         }
 
         $commissions = $query
-            ->orderByRaw("CASE type WHEN 'direct' THEN 1 WHEN 'indirect' THEN 2 WHEN 'leadership' THEN 3 WHEN 'cash_pos' THEN 4 ELSE 5 END")
+            ->orderByRaw("CASE type WHEN 'sponsor' THEN 1 WHEN 'direct' THEN 2 WHEN 'indirect' THEN 3 WHEN 'leadership' THEN 4 WHEN 'cash_pos' THEN 5 ELSE 6 END")
             ->orderBy('id')
             ->get();
 
@@ -448,7 +448,7 @@ class CommissionController extends Controller
             ->get()
             ->mapWithKeys(function ($item) {
                 $labels = [
-                    'sponsor' => 'Sponsor',
+                    'sponsor' => 'Commission de parrainage',
                     'direct' => 'Direct',
                     'indirect' => 'Indirect',
                     'leadership' => 'Leadership',
@@ -654,7 +654,7 @@ class CommissionController extends Controller
             ->get()
             ->mapWithKeys(function ($item) {
                 $labels = [
-                    'sponsor' => 'Sponsor',
+                    'sponsor' => 'Commission de parrainage',
                     'direct' => 'Direct',
                     'indirect' => 'Indirect',
                     'leadership' => 'Leadership',

@@ -222,10 +222,15 @@
     @if($selectedType === '')
         @php
             $typeStatOrder = [
+                'sponsor' => 'indigo',
                 'direct' => 'primary',
                 'indirect' => 'warning',
                 'leadership' => 'success',
                 'cash_pos' => 'sky',
+            ];
+            $typeStatFallbackLabels = [
+                'sponsor' => 'Commission de parrainage',
+                'cash_pos' => 'Profit POS',
             ];
             $typeStatTotal = 0.0;
             $typeStatCount = 0;
@@ -234,11 +239,11 @@
                 $typeStatCount += (int) ($bonusByType[$typeKey]['count'] ?? 0);
             }
         @endphp
-        <div class="commissions-type-stats grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-2 sm:gap-3 animate-fadeInUp delay-7">
+        <div class="commissions-type-stats grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-2 sm:gap-3 animate-fadeInUp delay-7">
             @foreach($typeStatOrder as $typeKey => $color)
                 @php
                     $row = $bonusByType[$typeKey] ?? [
-                        'label' => $typeKey === 'cash_pos' ? 'Profit POS' : ucfirst((string) $typeKey),
+                        'label' => $typeStatFallbackLabels[$typeKey] ?? ucfirst((string) $typeKey),
                         'total' => 0,
                         'count' => 0,
                     ];
@@ -290,9 +295,9 @@
 // Donnees des types de commission avec leurs informations de calcul
 const commissionTypes = {
     sponsor: {
-        label: 'Sponsor Bonus',
-        description: 'Commission de parrainage directe',
-        formula: 'Prix du package ou produit × 30%',
+        label: 'Commission de parrainage',
+        description: 'Commission de parrainage sur l’adhésion / package d’un filleul',
+        formula: 'Prix du package × 30% (ou 10$ fixe selon le grade)',
         icon: 'S'
     },
     direct: {

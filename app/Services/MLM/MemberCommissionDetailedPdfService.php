@@ -17,7 +17,7 @@ class MemberCommissionDetailedPdfService
     /** @return list<string> */
     public function coreTypes(): array
     {
-        return ['direct', 'indirect', 'leadership', 'cash_pos'];
+        return ['sponsor', 'direct', 'indirect', 'leadership', 'cash_pos'];
     }
 
     /**

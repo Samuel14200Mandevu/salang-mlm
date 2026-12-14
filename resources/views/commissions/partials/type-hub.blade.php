@@ -3,12 +3,17 @@
     $bonusMonth = $bonusMonth ?? '';
     $bonusMonthLabel = $bonusMonthLabel ?? '';
     $selectedType = $selectedType ?? '';
-    $typeOrder = ['direct', 'indirect', 'leadership', 'cash_pos'];
+    $typeOrder = ['sponsor', 'direct', 'indirect', 'leadership', 'cash_pos'];
     $typeMeta = [
+        'sponsor' => ['tone' => 'sponsor', 'icon' => 'sponsor'],
         'direct' => ['tone' => 'direct', 'icon' => 'direct'],
         'indirect' => ['tone' => 'indirect', 'icon' => 'indirect'],
         'leadership' => ['tone' => 'leadership', 'icon' => 'leadership'],
         'cash_pos' => ['tone' => 'cash_pos', 'icon' => 'cash_pos'],
+    ];
+    $typeFallbackLabels = [
+        'sponsor' => 'Commission de parrainage',
+        'cash_pos' => 'Profit POS',
     ];
 @endphp
 <section class="commissions-type-hub" aria-labelledby="commissions-type-hub-title">
@@ -21,11 +26,11 @@
         </div>
     </div>
 
-    <div class="commissions-type-hub__grid commissions-type-hub__grid--4">
+    <div class="commissions-type-hub__grid commissions-type-hub__grid--5">
         @foreach($typeOrder as $key)
             @php
                 $row = $bonusByType[$key] ?? [
-                    'label' => $key === 'cash_pos' ? 'Profit POS' : ucfirst($key),
+                    'label' => $typeFallbackLabels[$key] ?? ucfirst($key),
                     'total' => 0,
                     'count' => 0,
                 ];

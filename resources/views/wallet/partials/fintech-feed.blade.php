@@ -28,11 +28,21 @@
                     if ($isRefundLike) {
                         $meta = ['bg' => '#0891b2', 'letter' => '↩'];
                     }
+                    if ($transaction->type === 'commission') {
+                        $commissionKind = (string) data_get($transaction->metadata, 'type', '');
+                        $meta = match ($commissionKind) {
+                            'sponsor' => ['bg' => '#4f46e5', 'letter' => 'S'],
+                            'cash_pos' => ['bg' => '#0284c7', 'letter' => 'P'],
+                            default => ['bg' => '#16a34a', 'letter' => 'C'],
+                        };
+                    }
                     $subtitle = $isGuichetRefund
                         ? 'Retrait annulé — remis au solde'
                         : ($isWithdrawalFundReturn
                             ? 'Retrait échoué — remis au solde'
-                            : ($transaction->description ? \Illuminate\Support\Str::limit($transaction->description, 42) : null));
+                            : ($transaction->type === 'commission'
+                                ? 'Crédit système · portefeuille'
+                                : ($transaction->description ? \Illuminate\Support\Str::limit($transaction->description, 42) : null)));
                     $statusHint = match ($transaction->status) {
                         'failed' => 'Échec',
                         'cancelled' => 'Annulé',

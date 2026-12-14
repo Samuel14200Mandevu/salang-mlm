@@ -263,13 +263,14 @@ class Commission extends Model
     public function getTypeLabelAttribute()
     {
         $labels = [
-            'sponsor' => 'Sponsor Bonus',
-            'direct' => 'Direct Bonus',
-            'indirect' => 'Indirect Bonus',
-            'leadership' => 'Leadership Bonus',
-            'retail' => 'Retail Profit',
-            'global' => 'Global Bonus',
-            'consumer' => 'Consumer Bonus',
+            'sponsor' => 'Commission de parrainage',
+            'direct' => 'Bonus Direct',
+            'indirect' => 'Bonus Indirect',
+            'leadership' => 'Bonus Leadership',
+            'cash_pos' => 'Profit POS',
+            'retail' => 'Profit retail',
+            'global' => 'Bonus global',
+            'consumer' => 'Bonus consommateur',
         ];
         return $labels[$this->type] ?? ucfirst($this->type);
     }

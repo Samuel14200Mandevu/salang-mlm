@@ -4,18 +4,19 @@
         'indirect' => 'Indirect',
         'leadership' => 'Leadership',
         'cash_pos' => 'Profit POS',
-        'sponsor' => 'Sponsor',
+        'sponsor' => 'Commission de parrainage',
     ];
 @endphp
-<ul class="commissions-mobile-feed__list" id="commissionsMobileList">
+    <ul class="commissions-mobile-feed__list" id="commissionsMobileList">
     @forelse($commissions ?? [] as $commission)
         @php
             $typeKey = (string) ($commission->type ?? '');
             $typeLabel = $typeLabels[$typeKey] ?? ucfirst($typeKey ?: 'Commission');
-            $typeLetter = strtoupper(substr($typeKey !== '' ? str_replace('cash_pos', 'P', $typeKey) : 'C', 0, 1));
-            if ($typeKey === 'cash_pos') {
-                $typeLetter = 'P';
-            }
+            $typeLetter = match ($typeKey) {
+                'cash_pos' => 'P',
+                'sponsor' => 'S',
+                default => strtoupper(substr($typeKey !== '' ? $typeKey : 'C', 0, 1)),
+            };
             $sourceName = trim((string) ($commission->fromUser?->name ?? ''));
             $showSource = in_array($typeKey, ['indirect', 'leadership', 'sponsor'], true) && $sourceName !== '';
             $desc = trim((string) ($commission->description ?? ''));

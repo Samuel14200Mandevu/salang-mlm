@@ -5,6 +5,7 @@
     $bonusMonthLabel = $bonusMonthLabel ?? '';
     $activityPeriod = $activityPeriod ?? 'week';
     $bonusIcons = [
+        'sponsor' => 'sponsor',
         'direct' => 'direct',
         'indirect' => 'indirect',
         'leadership' => 'leadership',

@@ -207,6 +207,10 @@ class Transaction extends Model
             return $this->isGuichetFundReturn() ? 'Retour de fonds' : 'Remboursement';
         }
 
+        if ($this->type === 'commission') {
+            return $this->commissionCreditLabel();
+        }
+
         $labels = [
             'commission' => 'Commission',
             'withdrawal' => 'Retrait',
@@ -216,6 +220,23 @@ class Transaction extends Model
             'adjustment' => 'Ajustement',
         ];
         return $labels[$this->type] ?? ucfirst($this->type);
+    }
+
+    /**
+     * Libellé historique pour un crédit système (parrainage / Cash POS / autre).
+     */
+    public function commissionCreditLabel(): string
+    {
+        $kind = (string) data_get($this->metadata, 'type', '');
+
+        return match ($kind) {
+            'sponsor' => 'Commission de parrainage',
+            'cash_pos' => 'Profit POS',
+            'direct' => 'Bonus Direct',
+            'indirect' => 'Bonus Indirect',
+            'leadership' => 'Bonus Leadership',
+            default => 'Crédit commission',
+        };
     }
 
     /**
@@ -369,8 +390,9 @@ class Transaction extends Model
                 ],
                 'commission' => [
                     'variant' => 'success',
-                    'title' => 'Commission reçue !',
-                    'subtitle' => 'Votre commission a été créditée avec succès.',
+                    'title' => $this->commissionCreditLabel(),
+                    'subtitle' => $this->description
+                        ?: 'Crédit système ajouté à votre portefeuille.',
                     'icon' => 'check',
                 ],
                 'refund' => [

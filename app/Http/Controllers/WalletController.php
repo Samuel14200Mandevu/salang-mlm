@@ -74,9 +74,9 @@ class WalletController extends Controller
         $request->session()->put('wallet_bonus_month', $bonusMonth);
         $bonusMonthLabel = $bonusMonths[$bonusMonth] ?? $bonusMonth;
 
-        // Historique portefeuille : dépôts, retraits, retours de fonds — pas les commissions.
+        // Historique : dépôts, retraits, retours + crédits commission (parrainage / Cash POS…).
         $transactions = Transaction::where('user_id', $user->id)
-            ->whereIn('type', ['deposit', 'withdrawal', 'refund'])
+            ->whereIn('type', ['deposit', 'withdrawal', 'refund', 'commission'])
             ->visibleToMember()
             ->orderBy('created_at', 'desc')
             ->paginate(15)

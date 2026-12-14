@@ -9,6 +9,10 @@ return [
     | Types de commission affichés dans Portefeuille → Aperçu (montants payés, périodes visibles membre).
     */
     'wallet_bonus_types' => [
+        'sponsor' => [
+            'label' => 'Commission de parrainage',
+            'short' => 'Parrainage',
+        ],
         'direct' => [
             'label' => 'Direct',
             'short' => 'Bonus direct',

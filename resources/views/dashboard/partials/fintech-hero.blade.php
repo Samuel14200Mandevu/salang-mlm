@@ -9,10 +9,11 @@
     $walletRemaining = round((float) ($walletBalance ?? 0), 2);
 
     $bonusRows = [
+        'sponsor' => $bonusByType['sponsor'] ?? ['label' => 'Commission de parrainage', 'total' => 0],
         'direct' => $bonusByType['direct'] ?? ['label' => 'Direct', 'total' => 0],
         'indirect' => $bonusByType['indirect'] ?? ['label' => 'Indirect', 'total' => 0],
         'leadership' => $bonusByType['leadership'] ?? ['label' => 'Leadership', 'total' => 0],
-        'cash_pos' => $bonusByType['cash_pos'] ?? ['label' => 'Cash POS', 'total' => 0],
+        'cash_pos' => $bonusByType['cash_pos'] ?? ['label' => 'Profit POS', 'total' => 0],
     ];
     $bonusNetworkTotal = (float) (
         ($bonusRows['direct']['total'] ?? 0)
