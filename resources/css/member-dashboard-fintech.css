@@ -2633,11 +2633,11 @@
 }
 
 .member-app .member-dashboard-hero__back-head {
-  display: flex;
-  flex-direction: row;
-  align-items: stretch;
-  justify-content: space-between;
-  gap: 0.45rem;
+  /* Même colonnes / gap que la grille 2×2 pour que Parrainage = une case */
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.28rem 0.35rem;
+  align-items: start;
   padding-top: 0.05rem;
   position: relative;
   z-index: 1;
@@ -2649,16 +2649,8 @@
   flex-direction: column;
   gap: 0.1rem;
   min-width: 0;
-  flex: 1 1 auto;
-}
-
-.member-app .member-dashboard-hero__back-stat--sponsor {
-  flex: 0 0 auto;
-  align-self: stretch;
   justify-content: center;
-  min-width: 6.5rem;
-  max-width: 42%;
-  padding: 0.35rem 0.5rem;
+  padding: 0.05rem 0;
 }
 
 .member-app .member-dashboard-hero__back-title {
