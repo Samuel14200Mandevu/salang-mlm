@@ -591,20 +591,67 @@
   border-left-style: solid !important;
 }
 
+.career-bonus-sheet .career-bonus-sheet__card {
+  display: flex;
+  flex-direction: column;
+  padding: 0;
+  overflow: hidden;
+  width: min(100%, 22.5rem);
+  background: #ffffff;
+}
+
 .career-bonus-sheet__media {
-  width: 6.5rem;
-  height: 6.5rem;
-  margin: 0 auto 0.85rem;
-  border-radius: 16px;
+  width: 100%;
+  aspect-ratio: 1 / 1;
+  margin: 0;
+  border-radius: 0;
   overflow: hidden;
   background: color-mix(in srgb, var(--bg-secondary, #f1f5f9) 80%, transparent);
+  flex-shrink: 0;
 }
 
 .career-bonus-sheet__media img {
   width: 100%;
   height: 100%;
   object-fit: cover;
+  object-position: center;
   display: block;
+}
+
+.career-bonus-sheet__media--placeholder {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #94a3b8;
+  aspect-ratio: 4 / 3;
+}
+
+.career-bonus-sheet__media--placeholder svg {
+  width: 3.25rem;
+  height: 3.25rem;
+}
+
+.career-bonus-sheet__body {
+  padding: 1.1rem 1.25rem 1.35rem;
+  text-align: center;
+}
+
+.career-bonus-sheet .member-pay-result__close {
+  z-index: 2;
+  background: rgba(255, 255, 255, 0.88);
+  box-shadow: 0 1px 4px rgba(15, 23, 42, 0.12);
+}
+
+.career-bonus-sheet .member-pay-result__title {
+  margin-top: 0;
+}
+
+.career-bonus-sheet .member-pay-result__details {
+  margin-top: 0.85rem;
+}
+
+.career-bonus-sheet .member-pay-result__btn {
+  margin-top: 1rem;
 }
 
 @media (max-width: 768px) {
