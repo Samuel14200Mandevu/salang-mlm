@@ -17,7 +17,7 @@
     ];
 @endphp
 
-<div class="admin-wallet-detail space-y-4 sm:space-y-5" x-data="{ adjustOpen: false }">
+<div class="admin-wallet-detail space-y-4 sm:space-y-5" x-data="{ adjustOpen: {{ $errors->any() ? 'true' : 'false' }} }">
 
     <div class="admin-wallet-detail__top animate-fadeInUp">
         <div class="admin-wallet-detail__identity">
@@ -36,9 +36,38 @@
                 </p>
             </div>
         </div>
-        <span class="admin-wallet-detail__status {{ $isActive ? 'is-active' : 'is-blocked' }}">
-            {{ $isActive ? 'Actif' : 'Bloqué' }}
-        </span>
+        <div class="admin-wallet-detail__tools">
+            <span class="admin-wallet-detail__status {{ $isActive ? 'is-active' : 'is-blocked' }}">
+                {{ $isActive ? 'Actif' : 'Bloqué' }}
+            </span>
+            <button type="button" class="admin-wallet-detail__tool" @click="adjustOpen = true" title="Ajuster" aria-label="Ajuster">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2" aria-hidden="true">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4"/>
+                </svg>
+            </button>
+            <a href="{{ route('admin.wallets.toggle-status', $wallet->id) }}"
+               class="admin-wallet-detail__tool {{ $isActive ? 'is-danger' : 'is-success' }}"
+               title="{{ $isActive ? 'Bloquer' : 'Débloquer' }}"
+               aria-label="{{ $isActive ? 'Bloquer' : 'Débloquer' }}"
+               onclick="return confirm('{{ $isActive ? 'Bloquer ce portefeuille ?' : 'Débloquer ce portefeuille ?' }}')">
+                @if($isActive)
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2" aria-hidden="true">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M18.364 18.364A9 9 0 005.636 5.636m12.728 12.728A9 9 0 015.636 5.636m12.728 12.728L5.636 5.636"/>
+                    </svg>
+                @else
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2" aria-hidden="true">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/>
+                    </svg>
+                @endif
+            </a>
+            @if($owner)
+                <a href="{{ route('admin.users.show', $owner->id) }}" class="admin-wallet-detail__tool" title="Profil" aria-label="Profil">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2" aria-hidden="true">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z"/>
+                    </svg>
+                </a>
+            @endif
+        </div>
     </div>
 
     @if(session('success'))
@@ -46,6 +75,11 @@
     @endif
     @if(session('error'))
         <div class="p-3 salang-flash-error border rounded-lg text-sm">{{ session('error') }}</div>
+    @endif
+    @if($errors->any())
+        <div class="p-3 salang-flash-error border rounded-lg text-sm">
+            {{ $errors->first() }}
+        </div>
     @endif
 
     {{-- Hero solde --}}
@@ -63,28 +97,6 @@
             </div>
         </div>
     </section>
-
-    {{-- Actions rapides --}}
-    <nav class="admin-wallet-actions animate-fadeInUp" aria-label="Actions portefeuille">
-        <button type="button" class="admin-wallet-actions__item" @click="adjustOpen = true">
-            <span class="admin-wallet-actions__icon" style="background:#2563eb;">±</span>
-            <span>Ajuster</span>
-        </button>
-        <a href="{{ route('admin.wallets.toggle-status', $wallet->id) }}"
-           class="admin-wallet-actions__item"
-           onclick="return confirm('{{ $isActive ? 'Bloquer ce portefeuille ?' : 'Débloquer ce portefeuille ?' }}')">
-            <span class="admin-wallet-actions__icon" style="background:{{ $isActive ? '#b91c1c' : '#1c7e4a' }};">
-                {{ $isActive ? '✕' : '✓' }}
-            </span>
-            <span>{{ $isActive ? 'Bloquer' : 'Débloquer' }}</span>
-        </a>
-        @if($owner)
-            <a href="{{ route('admin.users.show', $owner->id) }}" class="admin-wallet-actions__item">
-                <span class="admin-wallet-actions__icon" style="background:#0f766e;">U</span>
-                <span>Profil</span>
-            </a>
-        @endif
-    </nav>
 
     {{-- Métriques --}}
     <div class="admin-wallet-metrics animate-fadeInUp">
@@ -181,17 +193,17 @@
                 <label class="admin-wallet-field">
                     <span>Type</span>
                     <select name="type" required class="input">
-                        <option value="credit">Crédit (+)</option>
-                        <option value="debit">Débit (−)</option>
+                        <option value="credit" @selected(old('type') === 'credit')>Crédit (+)</option>
+                        <option value="debit" @selected(old('type') === 'debit')>Débit (−)</option>
                     </select>
                 </label>
                 <label class="admin-wallet-field">
                     <span>Montant (USD)</span>
-                    <input type="number" name="amount" step="0.01" min="0.01" required class="input" placeholder="0.00">
+                    <input type="number" name="amount" step="0.01" min="0.01" required class="input" placeholder="0.00" value="{{ old('amount') }}">
                 </label>
                 <label class="admin-wallet-field">
                     <span>Motif</span>
-                    <textarea name="reason" rows="3" required minlength="5" maxlength="500" class="input" placeholder="Raison de l’ajustement…"></textarea>
+                    <textarea name="reason" rows="3" required minlength="5" maxlength="500" class="input" placeholder="Raison de l’ajustement…">{{ old('reason') }}</textarea>
                 </label>
                 <div class="admin-wallet-modal__actions">
                     <button type="button" class="btn btn-outline btn-sm" @click="adjustOpen = false">Annuler</button>

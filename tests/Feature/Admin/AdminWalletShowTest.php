@@ -56,9 +56,10 @@ class AdminWalletShowTest extends TestCase
         $response->assertSee('Solde disponible', false);
         $response->assertSee('125.50', false);
         $response->assertSee('SL-WALLET-01', false);
-        $response->assertSee('Ajuster', false);
+        $response->assertSee('aria-label="Ajuster"', false);
         $response->assertSee('Historique', false);
         $response->assertSee('admin-wallet-hero', false);
+        $response->assertDontSee('admin-wallet-actions', false);
         $response->assertSee(route('admin.wallets.adjust', $wallet->id), false);
     }
 
