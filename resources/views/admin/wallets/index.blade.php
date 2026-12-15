@@ -26,6 +26,7 @@
 /* ===== TABLE ===== */
 .wallet-row {
     transition: background 0.1s ease;
+    cursor: pointer;
 }
 .wallet-row:hover {
     background: var(--bg-hover);
@@ -481,12 +482,16 @@
                         <th class="hidden md:table-cell">Retiré</th>
                         <th class="hidden md:table-cell">Déposé</th>
                         <th class="hidden lg:table-cell">Devise</th>
-                        <th class="text-right">Action</th>
                     </tr>
                 </thead>
                 <tbody id="walletsTable">
                     @forelse($wallets as $wallet)
-                        <tr class="wallet-row">
+                        <tr class="wallet-row"
+                            role="link"
+                            tabindex="0"
+                            data-href="{{ route('admin.wallets.show', $wallet->id) }}"
+                            onclick="window.location='{{ route('admin.wallets.show', $wallet->id) }}'"
+                            onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();window.location=this.dataset.href}">
                             <td class="font-medium text-sm">
                                 {{ $wallet->user?->name ?? 'N/A' }}
                                 <span class="text-[10px] text-[var(--text-secondary)] block">
@@ -515,21 +520,10 @@
                                     </span>
                                 @endif
                             </td>
-                            <td class="text-right">
-                                <div class="flex items-center justify-end gap-1">
-                                    <a href="{{ route('admin.wallets.show', $wallet->id) }}"
-                                       class="btn btn-outline btn-sm btn-icon" title="Voir">
-                                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2">
-                                            <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/>
-                                            <path stroke-linecap="round" stroke-linejoin="round" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/>
-                                        </svg>
-                                    </a>
-                                </div>
-                            </td>
                         </tr>
                     @empty
                         <tr>
-                            <td colspan="7" class="text-center py-8 text-[var(--text-secondary)]">
+                            <td colspan="6" class="text-center py-8 text-[var(--text-secondary)]">
                                 <svg class="w-12 h-12 sm:w-16 sm:h-16 mx-auto text-[var(--text-tertiary)] mb-3" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="1.5">
                                     <path stroke-linecap="round" stroke-linejoin="round" d="M3 10h18M3 14h18m-9-4v8m-7 0h14a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z"/>
                                 </svg>
@@ -636,7 +630,7 @@ document.addEventListener('DOMContentLoaded', function() {
 
         tableBody.innerHTML = `
             <tr>
-                <td colspan="7" class="text-center py-8 text-[var(--text-secondary)]">
+                <td colspan="6" class="text-center py-8 text-[var(--text-secondary)]">
                     <div class="flex items-center justify-center gap-3">
                         <svg class="animate-spin h-5 w-5 text-[var(--primary-navy)]" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
                             <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
@@ -719,7 +713,7 @@ document.addEventListener('DOMContentLoaded', function() {
             console.error('Erreur de recherche:', error);
             tableBody.innerHTML = `
                 <tr>
-                    <td colspan="7" class="text-center py-8 text-[var(--ui-stat-danger)]">
+                    <td colspan="6" class="text-center py-8 text-[var(--ui-stat-danger)]">
                         Une erreur est survenue lors de la recherche
                     </td>
                 </tr>
