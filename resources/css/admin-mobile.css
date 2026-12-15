@@ -53,12 +53,23 @@
     min-width: 0;
     max-width: 100%;
     overflow-x: hidden;
+    /* Évite un scrollport imbriqué qui coupe le bas sous le dock */
+    overflow-y: visible;
+  }
+
+  .admin-app .app-container {
+    height: auto;
+    min-height: 100dvh;
+    min-height: 100vh;
   }
 
   .admin-app .main-wrapper {
-    min-height: 100dvh;
-    min-height: 100vh;
+    min-height: auto;
     background: var(--bg-page);
+  }
+
+  body.admin-app {
+    scroll-padding-bottom: calc(var(--mobile-nav-height, 7.5rem) + 1.25rem);
   }
 
   .admin-app canvas,

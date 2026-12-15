@@ -230,6 +230,16 @@
     max-width: 100%;
   }
 
+  /* Spacer sous le contenu : derniers blocs (Autres retraits, etc.) restent scrollables */
+  .admin-app .admin-mobile-page::after {
+    content: '';
+    display: block;
+    flex-shrink: 0;
+    height: calc(var(--mobile-nav-height, 7.5rem) + 1.5rem);
+    width: 100%;
+    pointer-events: none;
+  }
+
   .admin-app .admin-mobile-page > .space-y-4,
   .admin-app .admin-mobile-page > .space-y-6,
   .admin-app .admin-mobile-page > .space-y-3 {
