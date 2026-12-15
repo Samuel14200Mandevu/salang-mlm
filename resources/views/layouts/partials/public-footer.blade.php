@@ -26,10 +26,10 @@
                 <p class="public-footer-col__title">Explorer</p>
                 <nav class="public-footer-links" aria-label="Pages du site">
                     <a href="{{ url('/?site=1') }}">Accueil</a>
+                    <a href="{{ route('site.about') }}">À propos</a>
                     <a href="{{ route('site.offer') }}">Offre</a>
                     <a href="{{ route('site.remuneration') }}">Règles d’exploration</a>
                     <a href="{{ route('contact') }}">Contact</a>
-                    <a href="{{ route('site.about') }}">À propos</a>
                 </nav>
             </div>
 
