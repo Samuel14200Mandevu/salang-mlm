@@ -22,24 +22,26 @@
                 </div>
             </div>
 
-            <div class="public-footer-col">
-                <p class="public-footer-col__title">Explorer</p>
-                <nav class="public-footer-links" aria-label="Pages du site">
-                    <a href="{{ url('/?site=1') }}">Accueil</a>
-                    <a href="{{ route('site.about') }}">À propos</a>
-                    <a href="{{ route('site.offer') }}">Offre</a>
-                    <a href="{{ route('site.remuneration') }}">Rémunération</a>
-                    <a href="{{ route('contact') }}">Contact</a>
-                </nav>
-            </div>
+            <div class="public-footer-nav-pair">
+                <div class="public-footer-col">
+                    <p class="public-footer-col__title">Explorer</p>
+                    <nav class="public-footer-links" aria-label="Pages du site">
+                        <a href="{{ url('/?site=1') }}">Accueil</a>
+                        <a href="{{ route('site.about') }}">À propos</a>
+                        <a href="{{ route('site.offer') }}">Offre</a>
+                        <a href="{{ route('site.remuneration') }}">Rémunération</a>
+                        <a href="{{ route('contact') }}">Contact</a>
+                    </nav>
+                </div>
 
-            <div class="public-footer-col">
-                <p class="public-footer-col__title">Membres</p>
-                <nav class="public-footer-links" aria-label="Espace membre">
-                    <a href="{{ route('login') }}">Connexion</a>
-                    <a href="{{ route('register') }}">Adhérer — {{ $site['membership_fee_usd'] }}&nbsp;USD</a>
-                    <a href="{{ asset('docs/livret-salang-international.pdf') }}" target="_blank" rel="noopener">Livret PDF</a>
-                </nav>
+                <div class="public-footer-col">
+                    <p class="public-footer-col__title">Membres</p>
+                    <nav class="public-footer-links" aria-label="Espace membre">
+                        <a href="{{ route('login') }}">Connexion</a>
+                        <a href="{{ route('register') }}">Adhérer — {{ $site['membership_fee_usd'] }}&nbsp;USD</a>
+                        <a href="{{ asset('docs/livret-salang-international.pdf') }}" target="_blank" rel="noopener">Livret PDF</a>
+                    </nav>
+                </div>
             </div>
 
             <div class="public-footer-col public-footer-col--cta">
