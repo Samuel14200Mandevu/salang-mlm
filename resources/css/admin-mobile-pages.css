@@ -1609,16 +1609,34 @@
   flex-direction: column;
 }
 
+.admin-app .admin-wallet-feed__list > li {
+  border-bottom: 1px solid var(--border-light);
+}
+
+.admin-app .admin-wallet-feed__list > li:last-child {
+  border-bottom: none;
+}
+
 .admin-app .admin-wallet-tx {
   display: flex;
   align-items: center;
   gap: 0.65rem;
+  width: 100%;
   padding: 0.65rem 0;
-  border-bottom: 1px solid var(--border-light);
+  border: none;
+  background: transparent;
+  text-align: left;
+  cursor: pointer;
+  color: inherit;
+  font: inherit;
 }
 
-.admin-app .admin-wallet-tx:last-child {
-  border-bottom: none;
+.admin-app .admin-wallet-tx:hover {
+  background: var(--bg-hover);
+}
+
+.admin-app .admin-wallet-tx:active {
+  background: color-mix(in srgb, var(--primary) 6%, transparent);
 }
 
 .admin-app .admin-wallet-tx__icon {

@@ -395,6 +395,13 @@ class Transaction extends Model
                         ?: 'Crédit système ajouté à votre portefeuille.',
                     'icon' => 'check',
                 ],
+                'adjustment' => [
+                    'variant' => 'success',
+                    'title' => 'Ajustement de solde',
+                    'subtitle' => $this->description
+                        ?: 'Solde modifié par un administrateur.',
+                    'icon' => 'check',
+                ],
                 'refund' => [
                     'variant' => 'approved',
                     'title' => 'Remboursement effectué',

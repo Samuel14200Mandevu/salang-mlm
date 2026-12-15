@@ -142,25 +142,31 @@
                             default => null,
                         };
                     @endphp
-                    <li class="admin-wallet-tx">
-                        <span class="admin-wallet-tx__icon" style="background: {{ $meta['bg'] }};">{{ $meta['letter'] }}</span>
-                        <div class="admin-wallet-tx__body">
-                            <p class="admin-wallet-tx__title">
-                                {{ $transaction->type_label }}
-                                @if($statusHint)
-                                    <span class="admin-wallet-tx__status">· {{ $statusHint }}</span>
-                                @endif
-                            </p>
-                            <p class="admin-wallet-tx__meta">
-                                {{ $transaction->created_at->format('d/m/Y H:i') }}
-                                @if($transaction->description)
-                                    · {{ \Illuminate\Support\Str::limit($transaction->description, 40) }}
-                                @endif
-                            </p>
-                        </div>
-                        <span class="admin-wallet-tx__amount {{ $isCredit ? 'is-credit' : 'is-debit' }} tabular-nums">
-                            {{ $isCredit ? '+' : '' }}${{ number_format($amount, 2) }}
-                        </span>
+                    <li>
+                        <button
+                            type="button"
+                            class="admin-wallet-tx"
+                            data-wallet-tx-open="{{ base64_encode(json_encode($transaction->memberDetailPayload(), JSON_UNESCAPED_UNICODE)) }}"
+                        >
+                            <span class="admin-wallet-tx__icon" style="background: {{ $meta['bg'] }};">{{ $meta['letter'] }}</span>
+                            <div class="admin-wallet-tx__body">
+                                <p class="admin-wallet-tx__title">
+                                    {{ $transaction->type_label }}
+                                    @if($statusHint)
+                                        <span class="admin-wallet-tx__status">· {{ $statusHint }}</span>
+                                    @endif
+                                </p>
+                                <p class="admin-wallet-tx__meta">
+                                    {{ $transaction->created_at->format('d/m/Y H:i') }}
+                                    @if($transaction->description)
+                                        · {{ \Illuminate\Support\Str::limit($transaction->description, 40) }}
+                                    @endif
+                                </p>
+                            </div>
+                            <span class="admin-wallet-tx__amount {{ $isCredit ? 'is-credit' : 'is-debit' }} tabular-nums">
+                                {{ $isCredit ? '+' : '' }}${{ number_format($amount, 2) }}
+                            </span>
+                        </button>
                     </li>
                 @endforeach
             </ul>
@@ -174,6 +180,8 @@
             </div>
         @endif
     </section>
+
+    @include('wallet.partials.transaction-detail-sheet')
 
     {{-- Modal ajustement --}}
     <div

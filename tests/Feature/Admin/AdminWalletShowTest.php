@@ -61,6 +61,8 @@ class AdminWalletShowTest extends TestCase
         $response->assertSee('admin-wallet-hero', false);
         $response->assertDontSee('admin-wallet-actions', false);
         $response->assertSee(route('admin.wallets.adjust', $wallet->id), false);
+        $response->assertSee('data-wallet-tx-open', false);
+        $response->assertSee('data-wallet-tx-sheet', false);
     }
 
     public function test_admin_can_adjust_wallet_and_stay_on_show(): void
