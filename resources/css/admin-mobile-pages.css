@@ -1859,6 +1859,11 @@
   justify-content: center;
 }
 
+/* [hidden] doit gagner sur display:flex (sinon Annuler / × ne ferment pas) */
+.admin-app .admin-wallet-modal[hidden] {
+  display: none !important;
+}
+
 @media (min-width: 640px) {
   .admin-app .admin-wallet-modal {
     align-items: center;

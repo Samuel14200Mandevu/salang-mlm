@@ -255,12 +255,12 @@
     @endif
 </div>
 
-<div id="rejectModal" class="admin-wallet-modal" hidden>
-    <div class="admin-wallet-modal__backdrop" onclick="closeRejectModal()"></div>
+<div id="rejectModal" class="admin-wallet-modal" hidden aria-hidden="true">
+    <div class="admin-wallet-modal__backdrop" data-wd-reject-close></div>
     <div class="admin-wallet-modal__panel" role="dialog" aria-modal="true" aria-labelledby="wdRejectTitle">
         <div class="admin-wallet-modal__head">
             <h3 id="wdRejectTitle">Rejeter le retrait</h3>
-            <button type="button" class="admin-wallet-modal__close" onclick="closeRejectModal()" aria-label="Fermer">×</button>
+            <button type="button" class="admin-wallet-modal__close" data-wd-reject-close aria-label="Fermer">×</button>
         </div>
         <form id="rejectForm" method="POST" class="admin-wallet-modal__form">
             @csrf
@@ -269,7 +269,7 @@
                 <textarea name="reason" rows="3" required class="input" placeholder="Raison du rejet…"></textarea>
             </label>
             <div class="admin-wallet-modal__actions">
-                <button type="button" class="btn btn-outline btn-sm" onclick="closeRejectModal()">Annuler</button>
+                <button type="button" class="btn btn-outline btn-sm" data-wd-reject-close>Annuler</button>
                 <button type="submit" class="btn btn-danger btn-sm">Rejeter</button>
             </div>
         </form>
@@ -278,23 +278,35 @@
 
 @push('scripts')
 <script>
-function showRejectModal(withdrawalId) {
+(function () {
     const modal = document.getElementById('rejectModal');
     const form = document.getElementById('rejectForm');
-    form.action = '{{ route("admin.withdrawals.reject", ["id" => ":id"]) }}'.replace(':id', withdrawalId);
-    modal.hidden = false;
-    document.body.style.overflow = 'hidden';
-}
+    if (!modal || !form) return;
 
-function closeRejectModal() {
-    const modal = document.getElementById('rejectModal');
-    modal.hidden = true;
-    document.body.style.overflow = '';
-}
+    function openRejectModal(withdrawalId) {
+        form.action = '{{ route("admin.withdrawals.reject", ["id" => ":id"]) }}'.replace(':id', withdrawalId);
+        modal.hidden = false;
+        modal.setAttribute('aria-hidden', 'false');
+        document.body.style.overflow = 'hidden';
+    }
 
-document.addEventListener('keydown', function (e) {
-    if (e.key === 'Escape') closeRejectModal();
-});
+    function closeRejectModal() {
+        modal.hidden = true;
+        modal.setAttribute('aria-hidden', 'true');
+        document.body.style.overflow = '';
+    }
+
+    window.showRejectModal = openRejectModal;
+    window.closeRejectModal = closeRejectModal;
+
+    modal.querySelectorAll('[data-wd-reject-close]').forEach(function (el) {
+        el.addEventListener('click', closeRejectModal);
+    });
+
+    document.addEventListener('keydown', function (e) {
+        if (e.key === 'Escape' && !modal.hidden) closeRejectModal();
+    });
+})();
 </script>
 @endpush
 @endsection
