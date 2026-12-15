@@ -152,7 +152,6 @@
             border-radius: 4px; 
             margin: 6px 0; 
             font-size: 8px; 
-            border-left: 3px solid #0E2F76;
         }
         .sponsor-info .row { display: flex; justify-content: space-between; padding: 1px 0; }
         .sponsor-info .row .label { color: #666; }
