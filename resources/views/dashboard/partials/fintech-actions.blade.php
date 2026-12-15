@@ -17,7 +17,7 @@
     @foreach($actions as $index => $key)
         @php $def = $actionDefinitions[$key] ?? null; @endphp
         @if($def)
-            <a href="{{ route($def['route']) }}" class="member-fintech-actions__item {{ $index === 0 ? 'is-primary' : '' }}">
+            <a href="{{ $key === 'commissions' ? route($def['route'], ['nav' => 'home']) : route($def['route']) }}" class="member-fintech-actions__item {{ $index === 0 ? 'is-primary' : '' }}">
                 <span class="member-fintech-actions__icon">
                     <svg fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="1.75">
                         <path stroke-linecap="round" stroke-linejoin="round" d="{{ $def['icon'] }}"/>

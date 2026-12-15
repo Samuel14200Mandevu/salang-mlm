@@ -6,10 +6,16 @@
     @include('layouts.partials.bottom-nav-it-manager')
 @else
     @php
+        if (request()->routeIs('commissions.*')) {
+            \App\Support\MemberNavContext::rememberFromRequest(request());
+        }
+        $commissionsAsHome = request()->routeIs('commissions.*')
+            && \App\Support\MemberNavContext::commissionsUnderHome();
         $memberServicesNavActive = request()->routeIs('services.*', 'publications.*', 'questions.*', 'report.*');
         $memberShopNavActive = request()->routeIs('products.*', 'cart.*', 'orders.*', 'subscriptions.*');
-        $memberWalletNavActive = request()->routeIs('wallet.*', 'commissions.*', 'withdrawal.*', 'my-pv.*');
-        $memberHomeNavActive = request()->routeIs('dashboard', 'rank.*');
+        $memberWalletNavActive = request()->routeIs('wallet.*', 'withdrawal.*', 'my-pv.*')
+            || (request()->routeIs('commissions.*') && ! $commissionsAsHome);
+        $memberHomeNavActive = request()->routeIs('dashboard', 'rank.*') || $commissionsAsHome;
         $memberAccountNavActive = request()->routeIs('profile.*', 'kyc.*', 'notifications.*');
     @endphp
 

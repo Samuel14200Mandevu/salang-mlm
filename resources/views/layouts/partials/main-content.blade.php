@@ -4,6 +4,12 @@
                 ? request()->routeIs('it-manager.dashboard')
                 : request()->routeIs('dashboard');
             // Titre topbar = libellé du menu (pas le titre de la page visualisée).
+            if (! $isItManagerShell && request()->routeIs('commissions.*')) {
+                \App\Support\MemberNavContext::rememberFromRequest(request());
+            }
+            $commissionsAsHome = ! $isItManagerShell
+                && request()->routeIs('commissions.*')
+                && \App\Support\MemberNavContext::commissionsUnderHome();
             $memberTopTabs = $isItManagerShell
                 ? [
                     ['label' => 'Accueil', 'route' => 'it-manager.dashboard', 'match' => ['it-manager.dashboard'], 'params' => []],
@@ -13,7 +19,14 @@
                     ['label' => 'Annonces', 'route' => 'it-manager.announcements.create', 'match' => ['it-manager.announcements.*'], 'params' => []],
                 ]
                 : [
-                    ['label' => 'Accueil', 'route' => 'dashboard', 'match' => ['dashboard', 'rank.*'], 'params' => []],
+                    [
+                        'label' => 'Accueil',
+                        'route' => 'dashboard',
+                        'match' => $commissionsAsHome
+                            ? ['dashboard', 'rank.*', 'commissions.*']
+                            : ['dashboard', 'rank.*'],
+                        'params' => [],
+                    ],
                     [
                         'label' => 'Services',
                         'route' => 'services.index',
@@ -30,7 +43,9 @@
                     [
                         'label' => 'Portefeuille',
                         'route' => 'wallet.index',
-                        'match' => ['wallet.*', 'commissions.*', 'withdrawal.*', 'my-pv.*'],
+                        'match' => $commissionsAsHome
+                            ? ['wallet.*', 'withdrawal.*', 'my-pv.*']
+                            : ['wallet.*', 'commissions.*', 'withdrawal.*', 'my-pv.*'],
                         'params' => [],
                     ],
                 ];
@@ -43,7 +58,11 @@
                 }
             }
             if ($memberTopbarTitle === 'Espace membre' && ! $isItManagerShell
-                && request()->routeIs('profile.*', 'kyc.*', 'notifications.*')) {
+                && request()->routeIs('notifications.*')) {
+                $memberTopbarTitle = 'Notifications';
+            }
+            if ($memberTopbarTitle === 'Espace membre' && ! $isItManagerShell
+                && request()->routeIs('profile.*', 'kyc.*')) {
                 $memberTopbarTitle = 'Compte';
             }
             if ($memberTopbarTitle === 'Espace membre' && $isItManagerShell

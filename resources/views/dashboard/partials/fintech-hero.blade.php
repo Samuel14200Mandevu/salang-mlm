@@ -60,7 +60,7 @@
                         @endif
                     </div>
                     <div class="member-fintech-hero__tools">
-                        <a href="{{ route('commissions.index') }}" class="member-fintech-hero__tool" aria-label="Commissions">
+                        <a href="{{ route('commissions.index', ['nav' => 'home']) }}" class="member-fintech-hero__tool" aria-label="Commissions">
                             <svg width="18" height="18" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2">
                                 <path stroke-linecap="round" stroke-linejoin="round" d="M13 7h8m0 0v8m0-8l-8 8-4-4-6 6"/>
                             </svg>
@@ -194,7 +194,7 @@
                         </p>
                     </div>
                     <a
-                        href="{{ route('commissions.index', array_filter(['type' => 'sponsor', 'period' => ($bonusMonth ?? null) ?: null])) }}"
+                        href="{{ route('commissions.index', array_filter(['type' => 'sponsor', 'period' => ($bonusMonth ?? null) ?: null, 'nav' => 'home'])) }}"
                         class="member-dashboard-hero__back-stat member-dashboard-hero__back-stat--sponsor"
                     >
                         <span class="member-dashboard-hero__back-stat-label">{{ $sponsorRow['short'] ?? 'Parrainage' }}</span>
@@ -208,7 +208,7 @@
                     @foreach($bonusGridKeys as $key)
                         @php $row = $bonusRows[$key]; @endphp
                         <a
-                            href="{{ route('commissions.index', array_filter(['type' => $key, 'period' => ($bonusMonth ?? null) ?: null])) }}"
+                            href="{{ route('commissions.index', array_filter(['type' => $key, 'period' => ($bonusMonth ?? null) ?: null, 'nav' => 'home'])) }}"
                             class="member-dashboard-hero__back-stat member-dashboard-hero__back-stat--{{ $key }}"
                         >
                             <span class="member-dashboard-hero__back-stat-label">{{ $row['short'] ?? $row['label'] }}</span>

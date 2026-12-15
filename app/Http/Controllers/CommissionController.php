@@ -13,6 +13,7 @@ use App\Services\MLM\MonthlyCommissionService;
 use App\Services\MLM\UserCommissionDisplayService;
 use App\Services\WalletCommissionBreakdown;
 use App\Support\CareerQualificationPrizes;
+use App\Support\MemberNavContext;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
@@ -41,6 +42,7 @@ class CommissionController extends Controller
     public function index(Request $request)
     {
         $user = Auth::user();
+        MemberNavContext::rememberFromRequest($request);
 
         $bonusMonths = array_slice(
             $this->commissionBreakdown->bonusMonthOptions(),
@@ -284,6 +286,7 @@ class CommissionController extends Controller
     public function show($id)
     {
         $user = Auth::user();
+        MemberNavContext::rememberFromRequest(request());
 
         $commission = Commission::with(['user', 'fromUser', 'package', 'product', 'period', 'order'])
             ->where('id', $id)

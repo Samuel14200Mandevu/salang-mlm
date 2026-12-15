@@ -37,7 +37,7 @@
                     <span class="member-wallet-salang-period__label">{{ $bonusMonthLabel }}</span>
                 </form>
             @endif
-            <a href="{{ route('commissions.index') }}" class="member-wallet-salang-section__link">
+            <a href="{{ route('commissions.index', ['nav' => 'wallet']) }}" class="member-wallet-salang-section__link">
                 Voir tout
                 <svg fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2" aria-hidden="true">
                     <path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7"/>
@@ -48,7 +48,7 @@
 
     <div class="member-wallet-salang-grid member-wallet-salang-grid--bonus">
         @foreach($bonusByType as $key => $row)
-            <a href="{{ route('commissions.index', array_filter(['type' => $key, 'period' => ($bonusMonth ?? null) ?: null])) }}" class="member-wallet-bonus-card">
+            <a href="{{ route('commissions.index', array_filter(['type' => $key, 'period' => ($bonusMonth ?? null) ?: null, 'nav' => 'wallet'])) }}" class="member-wallet-bonus-card">
                 <div class="member-wallet-bonus-card__text">
                     <span class="member-wallet-bonus-card__label">{{ $row['label'] }}</span>
                     <span class="member-wallet-bonus-card__value">${{ number_format($row['total'], 2) }}</span>
@@ -74,7 +74,7 @@
                 </svg>
             </span>
         </button>
-        <a href="{{ route('commissions.index', array_filter(['period' => ($bonusMonth ?? null) ?: null])) }}" class="member-wallet-bonus-card member-wallet-bonus-card--total member-wallet-bonus-card--total-wide">
+        <a href="{{ route('commissions.index', array_filter(['period' => ($bonusMonth ?? null) ?: null, 'nav' => 'wallet'])) }}" class="member-wallet-bonus-card member-wallet-bonus-card--total member-wallet-bonus-card--total-wide">
             <div class="member-wallet-bonus-card__text">
                 <span class="member-wallet-bonus-card__label">Total</span>
                 <span class="member-wallet-bonus-card__value">${{ number_format($bonusTotal, 2) }}</span>

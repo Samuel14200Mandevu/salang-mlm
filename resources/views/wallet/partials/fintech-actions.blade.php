@@ -24,7 +24,7 @@
             <span class="member-wallet-action-card__subtitle">Retirer vos gains</span>
         </div>
     </a>
-    <a href="{{ route('commissions.index') }}" class="member-wallet-action-card">
+    <a href="{{ route('commissions.index', ['nav' => 'wallet']) }}" class="member-wallet-action-card">
         <div class="member-wallet-action-card__content">
             <span class="member-wallet-action-card__icon is-gains" aria-hidden="true">
                 <svg fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2.25">
