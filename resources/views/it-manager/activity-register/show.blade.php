@@ -599,6 +599,18 @@
 })();
 
 (function () {
+    const form = document.getElementById('activity-participant-form');
+    if (!form) return;
+    form.addEventListener('submit', function () {
+        const btn = form.querySelector('button[type="submit"]');
+        if (btn) {
+            btn.disabled = true;
+            btn.textContent = 'Enregistrement…';
+        }
+    });
+})();
+
+(function () {
     document.querySelectorAll('form.register-entry-delete-form').forEach(function (form) {
         form.addEventListener('submit', function (e) {
             e.preventDefault();

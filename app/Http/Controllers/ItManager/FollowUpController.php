@@ -390,7 +390,9 @@ class FollowUpController extends Controller
         }
 
         $created = 0;
+        $reused = 0;
         $names = [];
+        $seenInRequest = [];
         $day = Carbon::parse($data['activity_date'])->startOfDay();
 
         foreach ($data['guests'] as $guest) {
@@ -398,6 +400,15 @@ class FollowUpController extends Controller
             $postnom = trim((string) ($guest['postnom'] ?? ''));
             if ($nom === '' || $postnom === '') {
                 continue;
+            }
+
+            $fullName = ActivityEntry::composeFullName($nom, $postnom, null);
+            $key = mb_strtolower(trim(preg_replace('/\s+/u', ' ', $fullName) ?? ''));
+            if ($key !== '' && isset($seenInRequest[$key])) {
+                continue;
+            }
+            if ($key !== '') {
+                $seenInRequest[$key] = true;
             }
 
             $entry = $this->register->addParticipant(
@@ -410,19 +421,33 @@ class FollowUpController extends Controller
                 ],
                 actor: $request->user(),
             );
-            $created++;
+
+            if ($entry->wasRecentlyCreated) {
+                $created++;
+            } else {
+                $reused++;
+            }
             $names[] = $entry->displayName();
         }
 
-        if ($created === 0) {
+        if ($created === 0 && $reused === 0) {
             return back()->withInput()->withErrors([
                 'guests' => 'Indiquez au moins un invité avec nom et post-nom.',
             ]);
         }
 
-        $label = $created === 1
-            ? 'Invité « '.$names[0].' » ajouté'
-            : $created.' invités ajoutés ('.implode(', ', $names).')';
+        if ($created === 0 && $reused > 0) {
+            $label = $reused === 1
+                ? 'Invité « '.$names[0].' » déjà présent (aucun doublon créé)'
+                : $reused.' invités déjà présents (aucun doublon créé)';
+        } else {
+            $label = $created === 1
+                ? 'Invité « '.$names[0].' » ajouté'
+                : $created.' invités ajoutés ('.implode(', ', array_slice($names, 0, $created)).')';
+            if ($reused > 0) {
+                $label .= ' · '.$reused.' déjà en registre';
+            }
+        }
 
         return redirect()
             ->route('it-manager.follow-up.index', ['filter' => 'formation'])

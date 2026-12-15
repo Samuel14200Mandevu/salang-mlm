@@ -466,6 +466,17 @@ document.addEventListener('DOMContentLoaded', function () {
                 lookupMember(memberInput.value.trim());
             }
         }
+
+        const inviteForm = document.getElementById('followUpInviteForm');
+        if (inviteForm) {
+            inviteForm.addEventListener('submit', function () {
+                const btn = inviteForm.querySelector('button[type="submit"]');
+                if (btn) {
+                    btn.disabled = true;
+                    btn.textContent = 'Enregistrement…';
+                }
+            });
+        }
     })();
 
     const searchInputs = [

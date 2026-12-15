@@ -170,9 +170,13 @@ class ActivityRegisterController extends Controller
             actor: $request->user(),
         );
 
+        $message = $entry->wasRecentlyCreated
+            ? 'Participant « '.$entry->displayName().' » ajouté pour '.$member->name.'.'
+            : 'Participant « '.$entry->displayName().' » déjà présent pour ce jour — aucun doublon créé.';
+
         return redirect()
             ->route('it-manager.activity-register.show', ['date' => Carbon::parse($data['activity_date'])->toDateString()])
-            ->with('success', 'Participant « '.$entry->displayName().' » ajouté pour '.$member->name.'.');
+            ->with('success', $message);
     }
 
     /**

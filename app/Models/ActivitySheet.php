@@ -43,13 +43,20 @@ class ActivitySheet extends Model
     {
         $day = \Illuminate\Support\Carbon::parse($date)->toDateString();
 
-        return static::query()->firstOrCreate(
-            ['activity_date' => $day],
-            [
+        $existing = static::query()->whereDate('activity_date', $day)->first();
+        if ($existing) {
+            return $existing;
+        }
+
+        try {
+            return static::query()->create([
+                'activity_date' => $day,
                 'title' => 'Registre du '.$day,
                 'created_by' => $creator?->id,
-            ]
-        );
+            ]);
+        } catch (\Illuminate\Database\UniqueConstraintViolationException) {
+            return static::query()->whereDate('activity_date', $day)->firstOrFail();
+        }
     }
 
     /** Feuille non persistée pour l’affichage d’un jour encore vide. */

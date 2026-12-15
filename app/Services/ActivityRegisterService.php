@@ -41,10 +41,6 @@ class ActivityRegisterService
         $sheet = ActivitySheet::forDate($date, $actor);
         $inviteType = $data['invite_type'] ?? ActivityEntry::INVITE_FORMATION;
 
-        $nextOrder = (int) $sheet->entries()
-            ->where('member_id', $member->id)
-            ->max('sort_order') + 1;
-
         $nom = trim((string) ($data['nom'] ?? ''));
         $postnom = trim((string) ($data['postnom'] ?? ''));
         $prenom = trim((string) ($data['prenom'] ?? ''));
@@ -52,6 +48,46 @@ class ActivityRegisterService
         if ($fullName === '') {
             $fullName = trim((string) ($data['name'] ?? ''));
         }
+
+        $phone = isset($data['phone']) ? trim((string) $data['phone']) : null;
+        if ($phone === '') {
+            $phone = null;
+        }
+
+        // Anti-doublon : même jour + même parrain + même nom (ou même téléphone)
+        $existing = $this->findDuplicateOnSheet(
+            sheetId: (int) $sheet->id,
+            memberId: (int) $member->id,
+            participantName: $fullName,
+            phone: $phone,
+        );
+
+        if ($existing) {
+            $this->fillMissingParticipantProfile($existing, [
+                'nom' => $nom,
+                'postnom' => $postnom,
+                'prenom' => $prenom,
+                'phone' => $phone,
+                'birth_date' => $data['birth_date'] ?? null,
+                'gender' => $data['gender'] ?? null,
+                'address' => $data['address'] ?? null,
+                'email' => $data['email'] ?? null,
+                'profession' => $data['profession'] ?? null,
+                'identity_number' => $data['identity_number'] ?? null,
+                'notes' => $data['notes'] ?? null,
+            ]);
+
+            if ($inviteType === ActivityEntry::INVITE_FORMATION && ! $existing->formation_done) {
+                $existing->forceFill(['formation_done' => true, 'invite_type' => ActivityEntry::INVITE_FORMATION])->save();
+            }
+
+            // wasRecentlyCreated reste false → le contrôleur peut distinguer « déjà présent »
+            return $existing;
+        }
+
+        $nextOrder = (int) $sheet->entries()
+            ->where('member_id', $member->id)
+            ->max('sort_order') + 1;
 
         return ActivityEntry::query()->create([
             'activity_sheet_id' => $sheet->id,
@@ -61,7 +97,7 @@ class ActivityRegisterService
             'participant_nom' => $nom !== '' ? $nom : null,
             'participant_postnom' => $postnom !== '' ? $postnom : null,
             'participant_prenom' => $prenom !== '' ? $prenom : null,
-            'participant_phone' => $data['phone'] ?? null,
+            'participant_phone' => $phone,
             'participant_birth_date' => $data['birth_date'] ?? null,
             'participant_gender' => $data['gender'] ?? null,
             'participant_address' => $data['address'] ?? null,
@@ -74,6 +110,231 @@ class ActivityRegisterService
             'notes' => $data['notes'] ?? null,
             'created_by' => $actor?->id,
         ]);
+    }
+
+    /**
+     * Doublon même feuille + parrain : nom normalisé identique, ou téléphone identique.
+     */
+    public function findDuplicateOnSheet(
+        int $sheetId,
+        int $memberId,
+        string $participantName,
+        ?string $phone = null,
+    ): ?ActivityEntry {
+        $needle = $this->normalizeName($participantName);
+        $phoneDigits = $this->normalizePhone($phone);
+
+        $candidates = ActivityEntry::query()
+            ->where('activity_sheet_id', $sheetId)
+            ->where('member_id', $memberId)
+            ->orderBy('id')
+            ->get();
+
+        if ($needle !== '') {
+            $byName = $candidates->first(
+                fn (ActivityEntry $entry) => $entry->normalizedParticipantName() === $needle
+            );
+            if ($byName) {
+                return $byName;
+            }
+        }
+
+        if ($phoneDigits !== '') {
+            return $candidates->first(function (ActivityEntry $entry) use ($phoneDigits) {
+                $candidate = $this->normalizePhone($entry->participant_phone);
+
+                return $candidate !== '' && (
+                    $candidate === $phoneDigits
+                    || str_contains($candidate, $phoneDigits)
+                    || str_contains($phoneDigits, $candidate)
+                );
+            });
+        }
+
+        return null;
+    }
+
+    /**
+     * Fusionne les doublons (même feuille + membre + nom) : garde la meilleure ligne, supprime le reste.
+     *
+     * @return array{groups: int, deleted: int, kept: int}
+     */
+    public function deduplicateExisting(bool $dryRun = false): array
+    {
+        $entries = ActivityEntry::query()
+            ->orderBy('activity_sheet_id')
+            ->orderBy('member_id')
+            ->orderBy('id')
+            ->get();
+
+        $groups = $entries->groupBy(function (ActivityEntry $entry) {
+            $name = $entry->normalizedParticipantName();
+            if ($name === '') {
+                $name = 'id:'.$entry->id;
+            }
+
+            return $entry->activity_sheet_id.'|'.$entry->member_id.'|'.$name;
+        });
+
+        $deleted = 0;
+        $kept = 0;
+        $duplicateGroups = 0;
+
+        foreach ($groups as $group) {
+            if ($group->count() < 2) {
+                continue;
+            }
+
+            $duplicateGroups++;
+            $sorted = $group
+                ->sort(function (ActivityEntry $a, ActivityEntry $b) {
+                    $scoreDiff = $this->entryProgressScore($b) <=> $this->entryProgressScore($a);
+                    if ($scoreDiff !== 0) {
+                        return $scoreDiff;
+                    }
+
+                    return $a->id <=> $b->id;
+                })
+                ->values();
+            /** @var ActivityEntry $keeper */
+            $keeper = $sorted->first();
+            $dupes = $sorted->slice(1);
+
+            if (! $dryRun) {
+                foreach ($dupes as $dupe) {
+                    $this->mergeEntryInto($keeper, $dupe);
+                    $dupe->delete();
+                    $deleted++;
+                }
+                $keeper->save();
+            } else {
+                $deleted += $dupes->count();
+            }
+
+            $kept++;
+        }
+
+        return [
+            'groups' => $duplicateGroups,
+            'deleted' => $deleted,
+            'kept' => $kept,
+        ];
+    }
+
+    protected function entryProgressScore(ActivityEntry $entry): int
+    {
+        return ((int) $entry->purchase_done) * 8
+            + ((int) $entry->consultation_done) * 4
+            + ((int) $entry->adhesion_done) * 4
+            + ((int) $entry->formation_done) * 1
+            + (filled($entry->participant_phone) ? 1 : 0);
+    }
+
+    protected function mergeEntryInto(ActivityEntry $keeper, ActivityEntry $dupe): void
+    {
+        if ($dupe->formation_done && ! $keeper->formation_done) {
+            $keeper->formation_done = true;
+        }
+
+        if ($dupe->adhesion_done && ! $keeper->adhesion_done) {
+            $keeper->adhesion_done = true;
+            $keeper->adhesion_user_id = $dupe->adhesion_user_id;
+            $keeper->adhesion_at = $dupe->adhesion_at;
+        }
+
+        if ($dupe->consultation_done && ! $keeper->consultation_done) {
+            $keeper->consultation_done = true;
+            $keeper->consultation_id = $dupe->consultation_id;
+            $keeper->consultation_at = $dupe->consultation_at;
+        }
+
+        if ($dupe->purchase_done && ! $keeper->purchase_done) {
+            $keeper->purchase_done = true;
+            $keeper->order_id = $dupe->order_id;
+            $keeper->purchases_amount = $dupe->purchases_amount;
+            $keeper->net_sales_amount = $dupe->net_sales_amount;
+            $keeper->validated_amount = $dupe->validated_amount;
+            $keeper->purchase_at = $dupe->purchase_at;
+        } elseif ($dupe->purchase_done && $keeper->purchase_done) {
+            $keeperAmount = (float) ($keeper->purchases_amount ?? 0);
+            $dupeAmount = (float) ($dupe->purchases_amount ?? 0);
+            if ($dupeAmount > $keeperAmount) {
+                $keeper->order_id = $dupe->order_id;
+                $keeper->purchases_amount = $dupe->purchases_amount;
+                $keeper->net_sales_amount = $dupe->net_sales_amount;
+                $keeper->validated_amount = $dupe->validated_amount;
+                $keeper->purchase_at = $dupe->purchase_at;
+            }
+        }
+
+        $this->fillMissingParticipantProfile($keeper, [
+            'nom' => $dupe->participant_nom,
+            'postnom' => $dupe->participant_postnom,
+            'prenom' => $dupe->participant_prenom,
+            'phone' => $dupe->participant_phone,
+            'birth_date' => $dupe->participant_birth_date?->toDateString(),
+            'gender' => $dupe->participant_gender,
+            'address' => $dupe->participant_address,
+            'email' => $dupe->participant_email,
+            'profession' => $dupe->participant_profession,
+            'identity_number' => $dupe->participant_identity_number,
+            'notes' => $dupe->notes,
+        ], persist: false);
+
+        if (! filled($keeper->participant_name) && filled($dupe->participant_name)) {
+            $keeper->participant_name = $dupe->participant_name;
+        }
+    }
+
+    /**
+     * @param  array<string, mixed>  $data
+     */
+    protected function fillMissingParticipantProfile(ActivityEntry $entry, array $data, bool $persist = true): void
+    {
+        $updates = [];
+
+        $map = [
+            'participant_nom' => 'nom',
+            'participant_postnom' => 'postnom',
+            'participant_prenom' => 'prenom',
+            'participant_phone' => 'phone',
+            'participant_birth_date' => 'birth_date',
+            'participant_gender' => 'gender',
+            'participant_address' => 'address',
+            'participant_email' => 'email',
+            'participant_profession' => 'profession',
+            'participant_identity_number' => 'identity_number',
+            'notes' => 'notes',
+        ];
+
+        foreach ($map as $column => $key) {
+            $incoming = $data[$key] ?? null;
+            if (! filled($incoming)) {
+                continue;
+            }
+            if (! filled($entry->{$column})) {
+                $updates[$column] = $incoming;
+            }
+        }
+
+        if ($updates === []) {
+            return;
+        }
+
+        $entry->forceFill($updates);
+        if ($persist) {
+            $entry->save();
+        }
+    }
+
+    protected function normalizeName(string $name): string
+    {
+        return mb_strtolower(trim(preg_replace('/\s+/u', ' ', $name) ?? ''));
+    }
+
+    protected function normalizePhone(?string $phone): string
+    {
+        return preg_replace('/\D+/', '', (string) $phone) ?? '';
     }
 
     /**
