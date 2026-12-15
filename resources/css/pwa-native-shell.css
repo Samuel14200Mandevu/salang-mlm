@@ -91,10 +91,11 @@ select,
    * En standalone, ajouter un peu d’air : le logo Services dépasse au-dessus du dock.
    */
   @media (display-mode: standalone), (display-mode: fullscreen) {
+    body.admin-app .main-content,
     body.member-app .main-content,
     body.member-app.cashier-app .main-content {
-      padding-bottom: calc(var(--mobile-nav-height, 7.5rem) + 1.75rem) !important;
-      scroll-padding-bottom: calc(var(--mobile-nav-height, 7.5rem) + 1.75rem);
+      padding-bottom: calc(var(--mobile-nav-height, 7.5rem) + 1.75rem + env(safe-area-inset-bottom, 0px)) !important;
+      scroll-padding-bottom: calc(var(--mobile-nav-height, 7.5rem) + 1.75rem + env(safe-area-inset-bottom, 0px));
     }
   }
 }

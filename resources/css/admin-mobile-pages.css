@@ -219,6 +219,8 @@
     padding-left: 0.65rem !important;
     padding-right: 0.65rem !important;
     padding-top: 0.65rem !important;
+    padding-bottom: calc(var(--mobile-nav-height, 7.5rem) + 1.25rem + env(safe-area-inset-bottom, 0px)) !important;
+    scroll-padding-bottom: calc(var(--mobile-nav-height, 7.5rem) + 1.25rem + env(safe-area-inset-bottom, 0px));
   }
 
   .admin-app .admin-mobile-page {
