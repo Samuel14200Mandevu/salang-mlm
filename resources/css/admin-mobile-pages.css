@@ -219,8 +219,9 @@
     padding-left: 0.65rem !important;
     padding-right: 0.65rem !important;
     padding-top: 0.65rem !important;
-    padding-bottom: calc(var(--mobile-nav-height, 7.5rem) + 1.25rem + env(safe-area-inset-bottom, 0px)) !important;
-    scroll-padding-bottom: calc(var(--mobile-nav-height, 7.5rem) + 1.25rem + env(safe-area-inset-bottom, 0px));
+    /* --mobile-nav-height inclut déjà safe-area ; pas de spacer ::after (évite le double vide) */
+    padding-bottom: calc(var(--mobile-nav-height, 7.5rem) + 0.85rem) !important;
+    scroll-padding-bottom: calc(var(--mobile-nav-height, 7.5rem) + 0.85rem);
   }
 
   .admin-app .admin-mobile-page {
@@ -228,16 +229,6 @@
     flex-direction: column;
     gap: 0.65rem;
     max-width: 100%;
-  }
-
-  /* Spacer sous le contenu : derniers blocs (Autres retraits, etc.) restent scrollables */
-  .admin-app .admin-mobile-page::after {
-    content: '';
-    display: block;
-    flex-shrink: 0;
-    height: calc(var(--mobile-nav-height, 7.5rem) + 1.5rem);
-    width: 100%;
-    pointer-events: none;
   }
 
   .admin-app .admin-mobile-page > .space-y-4,

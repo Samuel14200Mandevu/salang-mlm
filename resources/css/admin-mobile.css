@@ -69,7 +69,7 @@
   }
 
   body.admin-app {
-    scroll-padding-bottom: calc(var(--mobile-nav-height, 7.5rem) + 1.25rem);
+    scroll-padding-bottom: calc(var(--mobile-nav-height, 7.5rem) + 0.85rem);
   }
 
   .admin-app canvas,
@@ -116,9 +116,9 @@
   body.admin-app .main-content,
   .admin-app main.main-content {
     padding: 0.75rem !important;
-    /* Air sous le dock fixe — sinon derniers blocs (Autres retraits, pagination) invisibles */
-    padding-bottom: calc(var(--mobile-nav-height, 7.5rem) + 1.25rem + env(safe-area-inset-bottom, 0px)) !important;
-    scroll-padding-bottom: calc(var(--mobile-nav-height, 7.5rem) + 1.25rem + env(safe-area-inset-bottom, 0px));
+    /* Air sous le dock fixe ; --mobile-nav-height inclut déjà safe-area */
+    padding-bottom: calc(var(--mobile-nav-height, 7.5rem) + 0.85rem) !important;
+    scroll-padding-bottom: calc(var(--mobile-nav-height, 7.5rem) + 0.85rem);
   }
 
   @keyframes admin-nav-icon-pop {
