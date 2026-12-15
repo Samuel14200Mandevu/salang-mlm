@@ -543,8 +543,17 @@ body.account-notif-sheet-open .mobile-bottom-nav {
   display: none !important;
 }
 
-.member-pay-result__btn--action + .member-pay-result__btn {
+/* Fermer = neutre quand « Gérer » (action) est visible — pas la même couleur */
+.member-pay-result:has([data-wallet-tx-action]:not([hidden])) [data-wallet-tx-close] {
   margin-top: 0;
+  background: #f1f5f9 !important;
+  color: #334155 !important;
+  border: 1px solid #e2e8f0;
+}
+
+.member-pay-result:has([data-wallet-tx-action]:not([hidden])) [data-wallet-tx-close]:hover {
+  filter: none;
+  background: #e2e8f0 !important;
 }
 
 .member-pay-result__btn {
