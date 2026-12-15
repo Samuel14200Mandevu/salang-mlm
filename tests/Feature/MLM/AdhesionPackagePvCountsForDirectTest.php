@@ -12,11 +12,18 @@ use App\Services\MLM\CommissionDistributor;
 use App\Services\MLM\PeriodCommissionCalculator;
 use App\Support\MlmPeriod;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Queue;
 use Tests\TestCase;
 
 class AdhesionPackagePvCountsForDirectTest extends TestCase
 {
     use RefreshDatabase;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        Queue::fake();
+    }
 
     public function test_bronze_adhesion_pv_qualifies_for_direct_despite_sponsor_bonus(): void
     {
@@ -37,6 +44,7 @@ class AdhesionPackagePvCountsForDirectTest extends TestCase
             'monthly_pv' => 100,
             'team_pv' => 0,
         ]);
+        $sponsor->forceFill(['monthly_pv' => 100, 'team_pv' => 0, 'rank_level' => 4, 'pv_balance' => 0])->saveQuietly();
 
         $buyer = User::factory()->create([
             'parrain_id' => $sponsor->id,
@@ -47,6 +55,7 @@ class AdhesionPackagePvCountsForDirectTest extends TestCase
             'pv_balance' => 200,
             'team_pv' => 0,
         ]);
+        $buyer->forceFill(['monthly_pv' => 200, 'pv_balance' => 200, 'rank_level' => 3])->saveQuietly();
 
         $package = Package::where('slug', 'bronze')->firstOrFail();
 

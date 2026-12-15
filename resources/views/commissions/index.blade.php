@@ -317,7 +317,7 @@ const commissionTypes = {
     sponsor: {
         label: 'Commission de parrainage',
         description: 'Commission de parrainage sur l’adhésion / package d’un filleul',
-        formula: 'Prix du package × 30% (ou 10$ fixe selon le grade)',
+        formula: 'Starter $30 → $10 fixe ; autres packages → 30%',
         icon: 'S'
     },
     direct: {

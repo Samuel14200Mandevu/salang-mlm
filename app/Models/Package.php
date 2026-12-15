@@ -70,15 +70,11 @@ class Package extends Model
 
     /**
      * Montant du bonus parrain pour ce package.
-     * Starter ($30) → $10 fixe ; sinon 30 % du prix (ou $10 si grade Distributeur).
+     * Starter ($30) → $10 fixe ; sinon 30 % du prix (grade sans effet sur le montant).
      */
     public function sponsorBonusAmount(?int $sponsorRankLevel = null): float
     {
         if ($this->isFixedSponsorBonusPackage()) {
-            return 10.0;
-        }
-
-        if ($sponsorRankLevel !== null && (int) $sponsorRankLevel <= 1) {
             return 10.0;
         }
 
@@ -93,10 +89,6 @@ class Package extends Model
     public function sponsorBonusLabel(?int $sponsorRankLevel = null): string
     {
         if ($this->isFixedSponsorBonusPackage()) {
-            return '$10 au parrain';
-        }
-
-        if ($sponsorRankLevel !== null && (int) $sponsorRankLevel <= 1) {
             return '$10 au parrain';
         }
 

@@ -341,8 +341,11 @@ class CommissionDistributor
         if ($this->getItemType($item) !== 'package') return null;
         if ($this->hasReceivedSponsorBonus($sponsor, $buyer)) return null;
 
-        $rank = $sponsor->rankObject;
-        $rankLevel = $rank ? $rank->level : 1;
+        // rank_level colonne / accessor — ne pas dépendre seul de rank_id (sinon défaut = 1 → $10)
+        $rankLevel = (int) ($sponsor->rank_level ?: 1);
+        if ($rankLevel < 1) {
+            $rankLevel = 1;
+        }
 
         if (!$this->checkPVConditions($sponsor, $rankLevel)) return null;
 
@@ -352,12 +355,8 @@ class CommissionDistributor
         $itemData  = $item instanceof Package ? $item : $this->getItemData($item);
         $package   = $itemData instanceof Package ? $itemData : null;
 
-        // Package $30 (Starter) : toujours $10 au parrain — pas un %
+        // Starter $30 → $10 fixe ; tout autre package → 30 % (indépendant du grade)
         if ($package instanceof Package && $package->isFixedSponsorBonusPackage()) {
-            $amount = 10;
-            $percentage = 0;
-            $description = "Sponsor bonus (10\$ fixe) pour activation de {$buyer->name} avec {$itemName}";
-        } elseif ($rankLevel == 1) {
             $amount = 10;
             $percentage = 0;
             $description = "Sponsor bonus (10\$ fixe) pour activation de {$buyer->name} avec {$itemName}";
