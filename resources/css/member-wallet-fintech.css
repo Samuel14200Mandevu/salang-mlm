@@ -979,8 +979,8 @@
 
 .member-app .member-wallet-bankcard__brand-logo {
   width: auto;
-  height: 1.85rem;
-  max-width: 6.75rem;
+  height: 2.25rem;
+  max-width: 8rem;
   object-fit: contain;
   opacity: 0.98;
   filter: brightness(0) invert(1);
