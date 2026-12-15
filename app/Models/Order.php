@@ -155,6 +155,24 @@ class Order extends Model
         return $this->isSponsoredPosFor($user);
     }
 
+    /**
+     * Parrain affiché sur facture : metadata.sponsor_id (id user), sinon users.parrain_id.
+     */
+    public function resolveInvoiceSponsor(): ?User
+    {
+        $metaSponsorId = data_get($this->metadata, 'sponsor_id');
+        if ($metaSponsorId) {
+            $fromMeta = User::find($metaSponsorId);
+            if ($fromMeta) {
+                return $fromMeta;
+            }
+        }
+
+        $this->loadMissing('user.parrain');
+
+        return $this->user?->parrain;
+    }
+
     // ============================================================
     // ACCESSEURS
     // ============================================================

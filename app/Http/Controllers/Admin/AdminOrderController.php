@@ -116,12 +116,9 @@ class AdminOrderController extends Controller
 
     public function invoice(Order $order)
     {
-        $order->load(['user', 'cashier', 'items', 'items.product', 'items.package']);
+        $order->load(['user.parrain', 'cashier', 'items', 'items.product', 'items.package']);
 
-        $sponsor = null;
-        if (isset($order->metadata['sponsor_id'])) {
-            $sponsor = User::find($order->metadata['sponsor_id']);
-        }
+        $sponsor = $order->resolveInvoiceSponsor();
 
         $cashier = null;
         if (isset($order->metadata['cashier_id'])) {

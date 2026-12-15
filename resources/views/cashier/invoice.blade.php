@@ -449,7 +449,7 @@
         @if($order->user->country)
         <div class="row"><span class="label">Pays</span><span>{{ $order->user->country }}</span></div>
         @endif
-        <div class="row"><span class="label">N° ID</span><span>{{ $order->user->sponsor_id ?? 'N/A' }}</span></div>
+        <div class="row"><span class="label">Code membre</span><span class="value">{{ $order->user->sponsor_id ?? 'N/A' }}</span></div>
         <div class="row">
             <span class="label">Source</span>
             <span class="value">
@@ -465,12 +465,27 @@
     </div>
 
     <!-- ============================================================
-    PARRAIN (SPONSOR)
+    PARRAIN (SPONSOR) — coordonnées sur adhésion / si parrain connu
     ============================================================ -->
     @if(isset($sponsor) && $sponsor)
     <div class="sponsor-info">
-        <div class="row"><span class="label">Code Parrain</span><span class="value">{{ $sponsor->sponsor_id }}</span></div>
-        <div class="row"><span class="label">Membre</span><span class="value">{{ $sponsor->name }}</span></div>
+        <div class="row"><span class="label">Code parrain</span><span class="value">{{ $sponsor->sponsor_id ?? 'N/A' }}</span></div>
+        <div class="row"><span class="label">Parrain</span><span class="value">{{ $sponsor->name }}</span></div>
+        @if($sponsor->email)
+        <div class="row"><span class="label">Email</span><span class="value">{{ $sponsor->email }}</span></div>
+        @endif
+        @if($sponsor->phone && $sponsor->phone != 'N/A')
+        <div class="row"><span class="label">Tel</span><span class="value">{{ $sponsor->phone }}</span></div>
+        @endif
+        @if($sponsor->address)
+        <div class="row"><span class="label">Adresse</span><span class="value">{{ $sponsor->address }}</span></div>
+        @endif
+        @if($sponsor->city)
+        <div class="row"><span class="label">Ville</span><span class="value">{{ $sponsor->city }}</span></div>
+        @endif
+        @if($sponsor->country)
+        <div class="row"><span class="label">Pays</span><span class="value">{{ $sponsor->country }}</span></div>
+        @endif
         <div class="row"><span class="label">Grade</span><span class="value">{{ $sponsor->rank ?? 'Distributeur' }}</span></div>
     </div>
     @endif

@@ -1833,23 +1833,20 @@ public function destroyProfile(Request $request)
      */
     public function invoice($id)
     {
-        $order = Order::with(['user', 'cashier', 'items', 'items.product'])
+        $order = Order::with(['user.parrain', 'cashier', 'items', 'items.product'])
             ->where(function($query) use ($id) {
                 $query->where('id', $id)
                       ->orWhere('order_number', $id);
             })
             ->firstOrFail();
-        
-        $sponsor = null;
-        if (isset($order->metadata['sponsor_id'])) {
-            $sponsor = User::find($order->metadata['sponsor_id']);
-        }
-        
+
+        $sponsor = $order->resolveInvoiceSponsor();
+
         $cashier = null;
         if (isset($order->metadata['cashier_id'])) {
             $cashier = User::find($order->metadata['cashier_id']);
         }
-        
+
         return view('cashier.invoice', compact('order', 'sponsor', 'cashier'));
     }
 
