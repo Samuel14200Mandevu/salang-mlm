@@ -153,16 +153,18 @@ class WalletController extends Controller
             DB::commit();
 
             $action = $request->type === 'credit' ? 'crédité' : 'débité';
-            return redirect()->route('admin.wallets')
-                ->with('success', "Solde {$action} de " . number_format(abs($amount), 2) . " $ avec succès.");
 
+            return redirect()
+                ->route('admin.wallets.show', $wallet->id)
+                ->with('success', "Solde {$action} de ".number_format(abs($amount), 2).' $ avec succès.');
         } catch (\Exception $e) {
             DB::rollBack();
             Log::error('Erreur ajustement solde', [
                 'wallet_id' => $id,
-                'error' => $e->getMessage()
+                'error' => $e->getMessage(),
             ]);
-            return back()->with('error', 'Erreur: ' . $e->getMessage());
+
+            return back()->with('error', 'Erreur: '.$e->getMessage());
         }
     }
 
@@ -172,18 +174,19 @@ class WalletController extends Controller
     public function toggleStatus($id)
     {
         $wallet = Wallet::findOrFail($id);
-        $wallet->is_active = !$wallet->is_active;
+        $wallet->is_active = ! $wallet->is_active;
         $wallet->save();
 
         $status = $wallet->is_active ? 'débloqué' : 'bloqué';
 
-        Log::info('Portefeuille ' . $status, [
+        Log::info('Portefeuille '.$status, [
             'wallet_id' => $wallet->id,
             'user_id' => $wallet->user_id,
             'admin_id' => auth()->id(),
         ]);
 
-        return redirect()->route('admin.wallets')
+        return redirect()
+            ->route('admin.wallets.show', $wallet->id)
             ->with('success', "Portefeuille {$status} avec succès.");
     }
 

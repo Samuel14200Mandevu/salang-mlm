@@ -495,6 +495,10 @@
                             <td class="font-medium text-sm">
                                 {{ $wallet->user?->name ?? 'N/A' }}
                                 <span class="text-[10px] text-[var(--text-secondary)] block">
+                                    @if($wallet->user?->sponsor_id)
+                                        <span class="font-mono font-semibold text-[var(--color-primary-600)]">{{ $wallet->user->sponsor_id }}</span>
+                                        ·
+                                    @endif
                                     {{ $wallet->user?->email ?? '' }}
                                 </span>
                             </td>

@@ -1,358 +1,204 @@
-{{-- resources/views/admin/wallets/show.blade.php --}}
+{{-- resources/views/admin/wallets/show.blade.php — détail type Binance --}}
 @extends('admin.layouts.app')
 
-@push('styles')
-<style>
-.stat-card {
-    background: var(--bg-card);
-    border: 1px solid var(--border-color);
-    border-radius: 8px;
-    padding: 0.875rem 1rem;
-    box-shadow: 0 1px 3px rgba(0,0,0,0.04);
-    transition: box-shadow 0.15s ease;
-}
-.stat-card:hover {
-    box-shadow: 0 4px 12px rgba(0,0,0,0.06);
-}
-
-.stat-card .stat-icon {
-    width: 2.5rem;
-    height: 2.5rem;
-    border-radius: 8px;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    flex-shrink: 0;
-}
-.stat-icon-primary { background: var(--primary-blue-bg); color: var(--primary-blue); }
-.stat-icon-success { background: rgba(28, 126, 74, 0.08); color: #1C7E4A; }
-.stat-icon-info { background: rgba(6, 95, 156, 0.08); color: #065F9C; }
-.stat-icon-warning { background: rgba(181, 71, 8, 0.08); color: #B54708; }
-
-.card {
-    background: var(--bg-card);
-    border: 1px solid var(--border-color);
-    border-radius: 8px;
-    padding: 1.25rem;
-    box-shadow: 0 1px 3px rgba(0,0,0,0.04);
-}
-
-.badge {
-    display: inline-block;
-    padding: 0.2rem 0.6rem;
-    border-radius: 9999px;
-    font-size: 0.625rem;
-    font-weight: 600;
-    border: 1px solid transparent;
-}
-.badge-success { background: rgba(28, 126, 74, 0.12); color: #1C7E4A; border-color: rgba(28, 126, 74, 0.15); }
-.badge-warning { background: rgba(181, 71, 8, 0.12); color: #B54708; border-color: rgba(181, 71, 8, 0.15); }
-.badge-danger { background: rgba(185, 28, 28, 0.12); color: #B91C1C; border-color: rgba(185, 28, 28, 0.15); }
-.badge-info { background: rgba(6, 95, 156, 0.12); color: #065F9C; border-color: rgba(6, 95, 156, 0.15); }
-.badge-neutral { background: var(--bg-secondary); color: var(--text-secondary); border-color: var(--border-color); }
-
-.btn {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    gap: 0.5rem;
-    padding: 0.5rem 1.25rem;
-    border-radius: 8px;
-    font-weight: 500;
-    font-size: 0.813rem;
-    transition: background 0.15s ease, border-color 0.15s ease, transform 0.1s ease;
-    cursor: pointer;
-    border: 1px solid transparent;
-    text-decoration: none;
-}
-.btn:active {
-    transform: scale(0.97);
-}
-.btn-sm { padding: 0.25rem 0.75rem; font-size: 0.75rem; }
-
-.btn-primary {
-    background: var(--primary-blue);
-    color: white;
-    border-color: var(--primary-blue);
-}
-.btn-primary:hover {
-    background: var(--primary-blue-dark);
-    border-color: var(--primary-blue-dark);
-}
-
-.btn-success {
-    background: #1C7E4A;
-    color: white;
-    border-color: #1C7E4A;
-}
-.btn-success:hover {
-    background: #14633A;
-    border-color: #14633A;
-}
-
-.btn-danger {
-    background: #B91C1C;
-    color: white;
-    border-color: #B91C1C;
-}
-.btn-danger:hover {
-    background: #991B1B;
-    border-color: #991B1B;
-}
-
-.btn-outline {
-    background: transparent;
-    color: var(--text-primary);
-    border-color: var(--border-color);
-}
-.btn-outline:hover {
-    background: var(--bg-hover);
-    border-color: var(--border-color);
-}
-
-.table-wrap { overflow-x: auto; }
-.table { width: 100%; border-collapse: collapse; font-size: 0.875rem; }
-.table thead th {
-    padding: 0.5rem 0.75rem;
-    text-align: left;
-    font-size: 0.688rem;
-    font-weight: 600;
-    text-transform: uppercase;
-    letter-spacing: 0.04em;
-    color: var(--text-secondary);
-    background: var(--bg-secondary);
-    border-bottom: 2px solid var(--border-color);
-}
-.table tbody td {
-    padding: 0.5rem 0.75rem;
-    color: var(--text-primary);
-    vertical-align: middle;
-    border-bottom: 1px solid var(--border-light);
-}
-.table-striped tbody tr:nth-child(even) { background: var(--bg-secondary); }
-
-.amount-positive { color: #1C7E4A; }
-.amount-negative { color: #B91C1C; }
-
-@keyframes fadeInUp {
-    from { opacity: 0; transform: translateY(12px); }
-    to { opacity: 1; transform: translateY(0); }
-}
-.animate-fadeInUp { animation: fadeInUp 0.3s ease forwards; }
-.delay-1 { animation-delay: 0.05s; }
-.delay-2 { animation-delay: 0.1s; }
-.delay-3 { animation-delay: 0.15s; }
-.delay-4 { animation-delay: 0.2s; }
-.delay-5 { animation-delay: 0.25s; }
-.delay-6 { animation-delay: 0.3s; }
-
-@media (max-width: 640px) {
-    .stat-card { padding: 0.625rem; }
-    .stat-card .text-2xl { font-size: 1.25rem; }
-    .card { padding: 0.875rem; }
-    .table thead th, .table tbody td { padding: 0.375rem 0.5rem; font-size: 0.7rem; }
-    .btn { font-size: 0.75rem; padding: 0.375rem 0.75rem; }
-    .stats-grid { grid-template-columns: 1fr 1fr !important; }
-}
-
-@media (max-width: 480px) {
-    .stats-grid { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; }
-}
-</style>
-@endpush
-
 @section('content')
-<div class="space-y-4 sm:space-y-6">
+@php
+    $owner = $wallet->user;
+    $ownerName = $owner?->name ?? 'Utilisateur';
+    $memberCode = $owner?->sponsor_id;
+    $isActive = (bool) $wallet->is_active;
+    $typeIcons = [
+        'commission' => ['bg' => '#16a34a', 'letter' => 'C'],
+        'deposit' => ['bg' => '#2563eb', 'letter' => 'D'],
+        'withdrawal' => ['bg' => '#f59e0b', 'letter' => 'R'],
+        'purchase' => ['bg' => '#7c3aed', 'letter' => 'A'],
+        'refund' => ['bg' => '#0891b2', 'letter' => '↩'],
+        'adjustment' => ['bg' => '#64748b', 'letter' => '±'],
+    ];
+@endphp
 
-    <!-- Header -->
-    <div class="flex flex-wrap items-center justify-between gap-3 animate-fadeInUp">
-        <div>
-            <h1 class="text-xl sm:text-2xl font-bold text-[var(--text-primary)]">
-                Portefeuille #{{ $wallet->id }}
-            </h1>
-            <p class="text-sm text-[var(--text-secondary)] mt-0.5">
-                {{ $wallet->user->name ?? 'Utilisateur' }}
-            </p>
-        </div>
-        <div class="flex flex-wrap gap-1.5 sm:gap-2">
-            <a href="{{ route('admin.wallets') }}" class="btn btn-outline btn-sm btn-round-icon" title="Retour" aria-label="Retour">
-                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2" aria-hidden="true">
-                    <path stroke-linecap="round" stroke-linejoin="round" d="M10 19l-7-7m0 0l7-7m-7 7h18"/>
+<div class="admin-wallet-detail space-y-4 sm:space-y-5" x-data="{ adjustOpen: false }">
+
+    <div class="admin-wallet-detail__top animate-fadeInUp">
+        <div class="admin-wallet-detail__identity">
+            <a href="{{ route('admin.wallets') }}" class="admin-wallet-detail__back" title="Retour" aria-label="Retour">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2" aria-hidden="true">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7"/>
                 </svg>
             </a>
-            <a href="{{ route('admin.wallets.adjust', $wallet->id) }}"
-               class="btn btn-primary btn-sm btn-round-icon" title="Ajuster" aria-label="Ajuster">
-                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2" aria-hidden="true">
-                    <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4"/>
-                </svg>
-            </a>
-        </div>
-    </div>
-
-    <!-- Statistics -->
-    <div class="stats-grid grid grid-cols-2 md:grid-cols-4 gap-2 sm:gap-3 animate-fadeInUp delay-1">
-        <div class="stat-card border-l-4 border-[var(--primary-blue)]">
-            <div class="flex items-center justify-between">
-                <div>
-                    <p class="text-[10px] sm:text-xs text-[var(--text-secondary)] uppercase tracking-wider">Solde</p>
-                    <p class="text-lg sm:text-xl font-bold text-[var(--primary-blue)]">
-                        ${{ number_format($wallet->balance, 2) }}
-                    </p>
-                </div>
-                <div class="stat-icon stat-icon-primary">
-                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2">
-                        <path stroke-linecap="round" stroke-linejoin="round" d="M3 10h18M3 14h18m-9-4v8m-7 0h14a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z"/>
-                    </svg>
-                </div>
-            </div>
-        </div>
-        <div class="stat-card border-l-4 border-[#1C7E4A] animate-fadeInUp delay-2">
-            <div class="flex items-center justify-between">
-                <div>
-                    <p class="text-[10px] sm:text-xs text-[var(--text-secondary)] uppercase tracking-wider">Total crédits</p>
-                    <p class="text-lg sm:text-xl font-bold text-[var(--ui-stat-success)]">
-                        ${{ number_format($stats['total_credited'] ?? 0, 2) }}
-                    </p>
-                </div>
-                <div class="stat-icon stat-icon-success">
-                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2">
-                        <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4"/>
-                    </svg>
-                </div>
-            </div>
-        </div>
-        <div class="stat-card border-l-4 border-[#B91C1C] animate-fadeInUp delay-3">
-            <div class="flex items-center justify-between">
-                <div>
-                    <p class="text-[10px] sm:text-xs text-[var(--text-secondary)] uppercase tracking-wider">Total débits</p>
-                    <p class="text-lg sm:text-xl font-bold text-[var(--ui-stat-danger)]">
-                        ${{ number_format($stats['total_debited'] ?? 0, 2) }}
-                    </p>
-                </div>
-                <div class="stat-icon stat-icon-warning">
-                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2">
-                        <path stroke-linecap="round" stroke-linejoin="round" d="M20 12H4"/>
-                    </svg>
-                </div>
-            </div>
-        </div>
-        <div class="stat-card border-l-4 border-[#065F9C] animate-fadeInUp delay-4">
-            <div class="flex items-center justify-between">
-                <div>
-                    <p class="text-[10px] sm:text-xs text-[var(--text-secondary)] uppercase tracking-wider">Transactions</p>
-                    <p class="text-lg sm:text-xl font-bold text-[var(--ui-stat-info)]">
-                        {{ $stats['transaction_count'] ?? 0 }}
-                    </p>
-                </div>
-                <div class="stat-icon stat-icon-info">
-                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2">
-                        <path stroke-linecap="round" stroke-linejoin="round" d="M9 17V7m0 10a2 2 0 01-2 2H5a2 2 0 01-2-2V7a2 2 0 012-2h2a2 2 0 012 2m0 10a2 2 0 002 2h2a2 2 0 002-2M9 7a2 2 0 012-2h2a2 2 0 012 2m0 10V7m0 10a2 2 0 002 2h2a2 2 0 002-2V7a2 2 0 00-2-2h-2a2 2 0 00-2 2"/>
-                    </svg>
-                </div>
-            </div>
-        </div>
-    </div>
-
-    <!-- Wallet Information -->
-    <div class="card animate-fadeInUp delay-5">
-        <h3 class="font-semibold text-[var(--text-primary)] text-sm sm:text-base mb-3">
-            Informations du portefeuille
-        </h3>
-        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 sm:gap-4">
-            <div>
-                <p class="text-xs text-[var(--text-secondary)]">Utilisateur</p>
-                <p class="font-semibold text-[var(--text-primary)]">{{ $wallet->user->name ?? 'N/A' }}</p>
-            </div>
-            <div>
-                <p class="text-xs text-[var(--text-secondary)]">Email</p>
-                <p class="font-semibold text-[var(--text-primary)]">{{ $wallet->user->email ?? 'N/A' }}</p>
-            </div>
-            <div>
-                <p class="text-xs text-[var(--text-secondary)]">Statut</p>
-                <p>
-                    <span class="badge {{ $wallet->status == 'active' ? 'badge-success' : 'badge-danger' }}">
-                        {{ ucfirst($wallet->status ?? 'Actif') }}
-                    </span>
+            <div class="min-w-0">
+                <h1 class="admin-wallet-detail__title">{{ $ownerName }}</h1>
+                <p class="admin-wallet-detail__sub">
+                    @if($memberCode)
+                        <span class="admin-wallet-detail__code">{{ $memberCode }}</span>
+                    @endif
+                    <span>{{ $owner?->email }}</span>
                 </p>
             </div>
+        </div>
+        <span class="admin-wallet-detail__status {{ $isActive ? 'is-active' : 'is-blocked' }}">
+            {{ $isActive ? 'Actif' : 'Bloqué' }}
+        </span>
+    </div>
+
+    @if(session('success'))
+        <div class="p-3 salang-flash-success border rounded-lg text-sm">{{ session('success') }}</div>
+    @endif
+    @if(session('error'))
+        <div class="p-3 salang-flash-error border rounded-lg text-sm">{{ session('error') }}</div>
+    @endif
+
+    {{-- Hero solde --}}
+    <section class="admin-wallet-hero animate-fadeInUp">
+        <p class="admin-wallet-hero__label">Solde disponible</p>
+        <p class="admin-wallet-hero__balance tabular-nums">${{ number_format((float) $wallet->balance, 2) }}</p>
+        <div class="admin-wallet-hero__row">
             <div>
-                <p class="text-xs text-[var(--text-secondary)]">Créé le</p>
-                <p class="font-semibold text-[var(--text-primary)]">{{ $wallet->created_at->format('d/m/Y H:i') }}</p>
+                <span class="admin-wallet-hero__meta-label">En attente</span>
+                <span class="admin-wallet-hero__meta-value is-pending tabular-nums">${{ number_format((float) $wallet->pending_balance, 2) }}</span>
             </div>
             <div>
-                <p class="text-xs text-[var(--text-secondary)]">Dernière mise à jour</p>
-                <p class="font-semibold text-[var(--text-primary)]">{{ $wallet->updated_at->format('d/m/Y H:i') }}</p>
+                <span class="admin-wallet-hero__meta-label">Devise</span>
+                <span class="admin-wallet-hero__meta-value">{{ $wallet->currency ?? 'USD' }}</span>
             </div>
+        </div>
+    </section>
+
+    {{-- Actions rapides --}}
+    <nav class="admin-wallet-actions animate-fadeInUp" aria-label="Actions portefeuille">
+        <button type="button" class="admin-wallet-actions__item" @click="adjustOpen = true">
+            <span class="admin-wallet-actions__icon" style="background:#2563eb;">±</span>
+            <span>Ajuster</span>
+        </button>
+        <a href="{{ route('admin.wallets.toggle-status', $wallet->id) }}"
+           class="admin-wallet-actions__item"
+           onclick="return confirm('{{ $isActive ? 'Bloquer ce portefeuille ?' : 'Débloquer ce portefeuille ?' }}')">
+            <span class="admin-wallet-actions__icon" style="background:{{ $isActive ? '#b91c1c' : '#1c7e4a' }};">
+                {{ $isActive ? '✕' : '✓' }}
+            </span>
+            <span>{{ $isActive ? 'Bloquer' : 'Débloquer' }}</span>
+        </a>
+        @if($owner)
+            <a href="{{ route('admin.users.show', $owner->id) }}" class="admin-wallet-actions__item">
+                <span class="admin-wallet-actions__icon" style="background:#0f766e;">U</span>
+                <span>Profil</span>
+            </a>
+        @endif
+    </nav>
+
+    {{-- Métriques --}}
+    <div class="admin-wallet-metrics animate-fadeInUp">
+        <div class="admin-wallet-metric">
+            <span class="admin-wallet-metric__label">Déposé</span>
+            <span class="admin-wallet-metric__value is-up tabular-nums">${{ number_format((float) ($stats['total_deposited'] ?? 0), 2) }}</span>
+        </div>
+        <div class="admin-wallet-metric">
+            <span class="admin-wallet-metric__label">Retiré</span>
+            <span class="admin-wallet-metric__value tabular-nums">${{ number_format((float) ($stats['total_withdrawn'] ?? 0), 2) }}</span>
+        </div>
+        <div class="admin-wallet-metric">
+            <span class="admin-wallet-metric__label">Commissions</span>
+            <span class="admin-wallet-metric__value is-up tabular-nums">${{ number_format((float) ($stats['total_commission'] ?? 0), 2) }}</span>
+        </div>
+        <div class="admin-wallet-metric">
+            <span class="admin-wallet-metric__label">Ajustements</span>
+            <span class="admin-wallet-metric__value tabular-nums">${{ number_format((float) ($stats['total_adjustment'] ?? 0), 2) }}</span>
         </div>
     </div>
 
-    <!-- Transactions -->
-    <div class="card animate-fadeInUp delay-6">
-        <div class="flex items-center justify-between mb-3">
-            <h3 class="font-semibold text-[var(--text-primary)] text-sm sm:text-base">
-                Historique des transactions
-            </h3>
-            <span class="badge badge-neutral text-[10px] sm:text-xs">
-                {{ $transactions->count() ?? 0 }} transactions
-            </span>
+    {{-- Historique feed --}}
+    <section class="admin-wallet-feed animate-fadeInUp">
+        <div class="admin-wallet-feed__head">
+            <div>
+                <h2 class="admin-wallet-feed__title">Historique</h2>
+                <p class="admin-wallet-feed__sub">Opérations du portefeuille</p>
+            </div>
+            <span class="admin-wallet-feed__badge">{{ $stats['transaction_count'] ?? $transactions->total() }}</span>
         </div>
 
-        <div class="table-wrap">
-            <table class="table table-striped">
-                <thead>
-                    <tr>
-                        <th class="text-xs sm:text-sm">Date</th>
-                        <th class="text-xs sm:text-sm">Type</th>
-                        <th class="text-xs sm:text-sm text-right">Montant</th>
-                        <th class="text-xs sm:text-sm">Statut</th>
-                        <th class="text-xs sm:text-sm hidden lg:table-cell">Description</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    @forelse($transactions ?? [] as $transaction)
-                        <tr>
-                            <td class="text-xs sm:text-sm text-[var(--text-secondary)]">
+        @if($transactions->count() > 0)
+            <ul class="admin-wallet-feed__list">
+                @foreach($transactions as $transaction)
+                    @php
+                        $meta = $typeIcons[$transaction->type] ?? ['bg' => 'var(--primary-navy)', 'letter' => strtoupper(substr((string) $transaction->type, 0, 1))];
+                        $amount = (float) $transaction->amount;
+                        $isCredit = $amount > 0;
+                        $statusHint = match ($transaction->status) {
+                            'failed' => 'Échec',
+                            'cancelled' => 'Annulé',
+                            'pending', 'processing' => 'En attente',
+                            default => null,
+                        };
+                    @endphp
+                    <li class="admin-wallet-tx">
+                        <span class="admin-wallet-tx__icon" style="background: {{ $meta['bg'] }};">{{ $meta['letter'] }}</span>
+                        <div class="admin-wallet-tx__body">
+                            <p class="admin-wallet-tx__title">
+                                {{ $transaction->type_label }}
+                                @if($statusHint)
+                                    <span class="admin-wallet-tx__status">· {{ $statusHint }}</span>
+                                @endif
+                            </p>
+                            <p class="admin-wallet-tx__meta">
                                 {{ $transaction->created_at->format('d/m/Y H:i') }}
-                            </td>
-                            <td>
-                                <span class="badge {{ $transaction->type == 'credit' ? 'badge-success' : 'badge-danger' }}">
-                                    {{ ucfirst($transaction->type ?? 'N/A') }}
-                                </span>
-                            </td>
-                            <td class="text-right font-bold {{ $transaction->type == 'credit' ? 'amount-positive' : 'amount-negative' }}">
-                                {{ $transaction->type == 'credit' ? '+' : '-' }}
-                                ${{ number_format(abs($transaction->amount ?? 0), 2) }}
-                            </td>
-                            <td>
-                                <span class="badge {{ $transaction->status == 'completed' ? 'badge-success' : 'badge-warning' }}">
-                                    {{ ucfirst($transaction->status ?? 'N/A') }}
-                                </span>
-                            </td>
-                            <td class="text-xs sm:text-sm text-[var(--text-secondary)] hidden lg:table-cell">
-                                {{ Str::limit($transaction->description ?? '-', 30) }}
-                            </td>
-                        </tr>
-                    @empty
-                        <tr>
-                            <td colspan="5" class="text-center py-6 sm:py-8 text-[var(--text-secondary)] text-sm">
-                                <svg class="w-12 h-12 sm:w-16 sm:h-16 mx-auto text-[var(--text-tertiary)] mb-3" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="1.5">
-                                    <path stroke-linecap="round" stroke-linejoin="round" d="M9 17V7m0 10a2 2 0 01-2 2H5a2 2 0 01-2-2V7a2 2 0 012-2h2a2 2 0 012 2m0 10a2 2 0 002 2h2a2 2 0 002-2M9 7a2 2 0 012-2h2a2 2 0 012 2m0 10V7m0 10a2 2 0 002 2h2a2 2 0 002-2V7a2 2 0 00-2-2h-2a2 2 0 00-2 2"/>
-                                </svg>
-                                <p class="text-base sm:text-lg font-medium">Aucune transaction</p>
-                                <p class="text-sm text-[var(--text-tertiary)]">Ce portefeuille n'a pas encore de transactions</p>
-                            </td>
-                        </tr>
-                    @endforelse
-                </tbody>
-            </table>
-        </div>
+                                @if($transaction->description)
+                                    · {{ \Illuminate\Support\Str::limit($transaction->description, 40) }}
+                                @endif
+                            </p>
+                        </div>
+                        <span class="admin-wallet-tx__amount {{ $isCredit ? 'is-credit' : 'is-debit' }} tabular-nums">
+                            {{ $isCredit ? '+' : '' }}${{ number_format($amount, 2) }}
+                        </span>
+                    </li>
+                @endforeach
+            </ul>
+        @else
+            <p class="admin-wallet-feed__empty">Aucune transaction pour le moment.</p>
+        @endif
 
         @if($transactions instanceof \Illuminate\Pagination\LengthAwarePaginator && $transactions->hasPages())
-            <div class="mt-3 sm:mt-4">
+            <div class="mt-3">
                 <x-salang-pagination :paginator="$transactions" />
             </div>
         @endif
+    </section>
+
+    {{-- Modal ajustement --}}
+    <div
+        x-show="adjustOpen"
+        x-cloak
+        class="admin-wallet-modal"
+        @keydown.escape.window="adjustOpen = false"
+    >
+        <div class="admin-wallet-modal__backdrop" @click="adjustOpen = false"></div>
+        <div class="admin-wallet-modal__panel" role="dialog" aria-modal="true" aria-labelledby="walletAdjustTitle">
+            <div class="admin-wallet-modal__head">
+                <h3 id="walletAdjustTitle">Ajuster le solde</h3>
+                <button type="button" class="admin-wallet-modal__close" @click="adjustOpen = false" aria-label="Fermer">×</button>
+            </div>
+            <form method="POST" action="{{ route('admin.wallets.adjust', $wallet->id) }}" class="admin-wallet-modal__form">
+                @csrf
+                <label class="admin-wallet-field">
+                    <span>Type</span>
+                    <select name="type" required class="input">
+                        <option value="credit">Crédit (+)</option>
+                        <option value="debit">Débit (−)</option>
+                    </select>
+                </label>
+                <label class="admin-wallet-field">
+                    <span>Montant (USD)</span>
+                    <input type="number" name="amount" step="0.01" min="0.01" required class="input" placeholder="0.00">
+                </label>
+                <label class="admin-wallet-field">
+                    <span>Motif</span>
+                    <textarea name="reason" rows="3" required minlength="5" maxlength="500" class="input" placeholder="Raison de l’ajustement…"></textarea>
+                </label>
+                <div class="admin-wallet-modal__actions">
+                    <button type="button" class="btn btn-outline btn-sm" @click="adjustOpen = false">Annuler</button>
+                    <button type="submit" class="btn btn-primary btn-sm">Enregistrer</button>
+                </div>
+            </form>
+        </div>
     </div>
-    
 </div>
 @endsection

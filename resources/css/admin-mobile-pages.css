@@ -846,6 +846,433 @@
     margin-left: auto;
   }
 
+  /* —— Détail portefeuille (style Binance / fintech) —— */
+  .admin-app .admin-wallet-detail__top {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 0.75rem;
+  }
+
+  .admin-app .admin-wallet-detail__identity {
+    display: flex;
+    align-items: center;
+    gap: 0.65rem;
+    min-width: 0;
+  }
+
+  .admin-app .admin-wallet-detail__back {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 2.25rem;
+    height: 2.25rem;
+    border-radius: 9999px;
+    border: 1px solid var(--border-color);
+    color: var(--text-primary);
+    background: var(--bg-card);
+    flex-shrink: 0;
+    text-decoration: none;
+  }
+
+  .admin-app .admin-wallet-detail__title {
+    font-size: 1.125rem;
+    font-weight: 700;
+    color: var(--text-primary);
+    line-height: 1.25;
+    margin: 0;
+  }
+
+  @media (min-width: 640px) {
+    .admin-app .admin-wallet-detail__title {
+      font-size: 1.35rem;
+    }
+  }
+
+  .admin-app .admin-wallet-detail__sub {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.35rem 0.5rem;
+    margin: 0.2rem 0 0;
+    font-size: 0.75rem;
+    color: var(--text-secondary);
+  }
+
+  .admin-app .admin-wallet-detail__code {
+    font-family: ui-monospace, monospace;
+    font-weight: 700;
+    font-size: 0.6875rem;
+    color: var(--color-primary-600, #0a2a6c);
+    background: var(--bg-secondary);
+    padding: 0.1rem 0.4rem;
+    border-radius: 6px;
+  }
+
+  .admin-app .admin-wallet-detail__status {
+    font-size: 0.6875rem;
+    font-weight: 700;
+    padding: 0.25rem 0.55rem;
+    border-radius: 9999px;
+    flex-shrink: 0;
+  }
+
+  .admin-app .admin-wallet-detail__status.is-active {
+    background: color-mix(in srgb, #1c7e4a 14%, transparent);
+    color: #1c7e4a;
+  }
+
+  .admin-app .admin-wallet-detail__status.is-blocked {
+    background: color-mix(in srgb, #b91c1c 14%, transparent);
+    color: #b91c1c;
+  }
+
+  .admin-app .admin-wallet-hero {
+    background: linear-gradient(160deg, #0b1c36 0%, #0f3360 55%, #123a6b 100%);
+    color: #fff;
+    border-radius: 16px;
+    padding: 1.25rem 1.15rem 1.1rem;
+    box-shadow: 0 10px 28px rgba(11, 28, 54, 0.22);
+  }
+
+  .admin-app .admin-wallet-hero__label {
+    margin: 0;
+    font-size: 0.75rem;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: rgba(255, 255, 255, 0.65);
+  }
+
+  .admin-app .admin-wallet-hero__balance {
+    margin: 0.35rem 0 0.85rem;
+    font-size: 2rem;
+    font-weight: 800;
+    letter-spacing: -0.02em;
+    line-height: 1.1;
+  }
+
+  @media (min-width: 640px) {
+    .admin-app .admin-wallet-hero__balance {
+      font-size: 2.35rem;
+    }
+  }
+
+  .admin-app .admin-wallet-hero__row {
+    display: flex;
+    gap: 1.5rem;
+    padding-top: 0.75rem;
+    border-top: 1px solid rgba(255, 255, 255, 0.12);
+  }
+
+  .admin-app .admin-wallet-hero__meta-label {
+    display: block;
+    font-size: 0.625rem;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: rgba(255, 255, 255, 0.55);
+  }
+
+  .admin-app .admin-wallet-hero__meta-value {
+    display: block;
+    margin-top: 0.15rem;
+    font-size: 0.9375rem;
+    font-weight: 700;
+  }
+
+  .admin-app .admin-wallet-hero__meta-value.is-pending {
+    color: #fbbf24;
+  }
+
+  .admin-app .admin-wallet-actions {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 0.5rem;
+  }
+
+  .admin-app .admin-wallet-actions__item {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0.35rem;
+    padding: 0.65rem 0.35rem;
+    border-radius: 12px;
+    border: 1px solid var(--border-color);
+    background: var(--bg-card);
+    color: var(--text-primary);
+    font-size: 0.6875rem;
+    font-weight: 600;
+    text-decoration: none;
+    cursor: pointer;
+  }
+
+  .admin-app .admin-wallet-actions__item:hover {
+    background: var(--bg-hover);
+  }
+
+  .admin-app .admin-wallet-actions__icon {
+    width: 2.25rem;
+    height: 2.25rem;
+    border-radius: 9999px;
+    color: #fff;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 0.875rem;
+    font-weight: 700;
+  }
+
+  .admin-app .admin-wallet-metrics {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.5rem;
+  }
+
+  @media (min-width: 768px) {
+    .admin-app .admin-wallet-metrics {
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+    }
+  }
+
+  .admin-app .admin-wallet-metric {
+    background: var(--bg-card);
+    border: 1px solid var(--border-color);
+    border-radius: 12px;
+    padding: 0.75rem 0.85rem;
+  }
+
+  .admin-app .admin-wallet-metric__label {
+    display: block;
+    font-size: 0.625rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: var(--text-secondary);
+  }
+
+  .admin-app .admin-wallet-metric__value {
+    display: block;
+    margin-top: 0.25rem;
+    font-size: 1rem;
+    font-weight: 700;
+    color: var(--text-primary);
+  }
+
+  .admin-app .admin-wallet-metric__value.is-up {
+    color: var(--ui-stat-success, #1c7e4a);
+  }
+
+  .admin-app .admin-wallet-feed {
+    background: var(--bg-card);
+    border: 1px solid var(--border-color);
+    border-radius: 14px;
+    padding: 0.9rem 0.85rem 0.75rem;
+  }
+
+  .admin-app .admin-wallet-feed__head {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 0.75rem;
+    margin-bottom: 0.65rem;
+  }
+
+  .admin-app .admin-wallet-feed__title {
+    margin: 0;
+    font-size: 0.9375rem;
+    font-weight: 700;
+    color: var(--text-primary);
+  }
+
+  .admin-app .admin-wallet-feed__sub {
+    margin: 0.15rem 0 0;
+    font-size: 0.6875rem;
+    color: var(--text-secondary);
+  }
+
+  .admin-app .admin-wallet-feed__badge {
+    font-size: 0.6875rem;
+    font-weight: 700;
+    color: var(--text-secondary);
+    background: var(--bg-secondary);
+    border-radius: 9999px;
+    padding: 0.2rem 0.55rem;
+  }
+
+  .admin-app .admin-wallet-feed__list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+  }
+
+  .admin-app .admin-wallet-tx {
+    display: flex;
+    align-items: center;
+    gap: 0.65rem;
+    padding: 0.65rem 0;
+    border-bottom: 1px solid var(--border-light);
+  }
+
+  .admin-app .admin-wallet-tx:last-child {
+    border-bottom: none;
+  }
+
+  .admin-app .admin-wallet-tx__icon {
+    width: 2.25rem;
+    height: 2.25rem;
+    border-radius: 9999px;
+    color: #fff;
+    font-size: 0.75rem;
+    font-weight: 700;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+  }
+
+  .admin-app .admin-wallet-tx__body {
+    flex: 1;
+    min-width: 0;
+  }
+
+  .admin-app .admin-wallet-tx__title {
+    margin: 0;
+    font-size: 0.8125rem;
+    font-weight: 600;
+    color: var(--text-primary);
+    line-height: 1.3;
+  }
+
+  .admin-app .admin-wallet-tx__status {
+    font-weight: 500;
+    color: var(--text-secondary);
+  }
+
+  .admin-app .admin-wallet-tx__meta {
+    margin: 0.15rem 0 0;
+    font-size: 0.6875rem;
+    color: var(--text-secondary);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .admin-app .admin-wallet-tx__amount {
+    font-size: 0.875rem;
+    font-weight: 700;
+    flex-shrink: 0;
+  }
+
+  .admin-app .admin-wallet-tx__amount.is-credit {
+    color: var(--ui-stat-success, #1c7e4a);
+  }
+
+  .admin-app .admin-wallet-tx__amount.is-debit {
+    color: var(--ui-stat-danger, #b91c1c);
+  }
+
+  .admin-app .admin-wallet-feed__empty {
+    margin: 0;
+    padding: 1.5rem 0.5rem;
+    text-align: center;
+    font-size: 0.8125rem;
+    color: var(--text-secondary);
+  }
+
+  .admin-app .admin-wallet-modal {
+    position: fixed;
+    inset: 0;
+    z-index: 80;
+    display: flex;
+    align-items: flex-end;
+    justify-content: center;
+  }
+
+  @media (min-width: 640px) {
+    .admin-app .admin-wallet-modal {
+      align-items: center;
+    }
+  }
+
+  .admin-app .admin-wallet-modal__backdrop {
+    position: absolute;
+    inset: 0;
+    background: rgba(8, 15, 30, 0.45);
+  }
+
+  .admin-app .admin-wallet-modal__panel {
+    position: relative;
+    width: min(100%, 26rem);
+    background: var(--bg-card);
+    border-radius: 16px 16px 0 0;
+    padding: 1rem 1rem 1.15rem;
+    box-shadow: 0 -8px 30px rgba(0, 0, 0, 0.18);
+    z-index: 1;
+  }
+
+  @media (min-width: 640px) {
+    .admin-app .admin-wallet-modal__panel {
+      border-radius: 16px;
+      box-shadow: 0 16px 40px rgba(0, 0, 0, 0.2);
+    }
+  }
+
+  .admin-app .admin-wallet-modal__head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 0.85rem;
+  }
+
+  .admin-app .admin-wallet-modal__head h3 {
+    margin: 0;
+    font-size: 1rem;
+    font-weight: 700;
+  }
+
+  .admin-app .admin-wallet-modal__close {
+    border: none;
+    background: transparent;
+    font-size: 1.5rem;
+    line-height: 1;
+    color: var(--text-secondary);
+    cursor: pointer;
+  }
+
+  .admin-app .admin-wallet-modal__form {
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+  }
+
+  .admin-app .admin-wallet-field {
+    display: flex;
+    flex-direction: column;
+    gap: 0.3rem;
+    font-size: 0.75rem;
+    font-weight: 600;
+    color: var(--text-secondary);
+  }
+
+  .admin-app .admin-wallet-field .input {
+    width: 100%;
+    padding: 0.55rem 0.7rem;
+    border: 1px solid var(--border-color);
+    border-radius: 8px;
+    background: var(--bg-card);
+    color: var(--text-primary);
+    font-size: 0.875rem;
+    font-weight: 500;
+  }
+
+  .admin-app .admin-wallet-modal__actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 0.5rem;
+    margin-top: 0.25rem;
+  }
+
   /* Liste filleuls (cartes) */
   .admin-app .admin-entity-list {
     display: flex;
