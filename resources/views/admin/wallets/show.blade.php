@@ -19,7 +19,33 @@
 
 <div class="admin-wallet-detail space-y-4 sm:space-y-5" x-data="{ adjustOpen: {{ $errors->any() ? 'true' : 'false' }} }">
 
-    <div class="admin-wallet-detail__identity animate-fadeInUp">
+    {{-- Mobile : retour + nom + statut dans le bandeau bleu --}}
+    <div class="admin-page-header page-header md:hidden animate-fadeInUp">
+        <div class="admin-mobile-page-head is-mobile-banner admin-wallet-show-banner">
+            <a href="{{ route('admin.wallets') }}" class="admin-banner-icon-btn" title="Retour" aria-label="Retour">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2" aria-hidden="true">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7"/>
+                </svg>
+            </a>
+            <div class="admin-title-banner__text">
+                <h1>{{ $ownerName }}</h1>
+                <p>
+                    @if($memberCode)
+                        <span class="admin-wallet-banner-code">{{ $memberCode }}</span>
+                    @endif
+                    {{ $owner?->email }}
+                </p>
+            </div>
+            <div class="admin-title-banner__tools admin-title-banner__tools--wallet-show">
+                <span class="admin-wallet-banner-status {{ $isActive ? 'is-active' : 'is-blocked' }}">
+                    {{ $isActive ? 'Actif' : 'Bloqué' }}
+                </span>
+            </div>
+        </div>
+    </div>
+
+    {{-- Desktop : identité classique --}}
+    <div class="admin-wallet-detail__identity hidden md:flex animate-fadeInUp">
         <a href="{{ route('admin.wallets') }}" class="admin-wallet-detail__back" title="Retour" aria-label="Retour">
             <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2" aria-hidden="true">
                 <path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7"/>

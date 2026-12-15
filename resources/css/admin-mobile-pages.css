@@ -275,6 +275,51 @@
     gap: 0.35rem;
   }
 
+  .admin-app .admin-mobile-page-head.is-mobile-banner.admin-wallet-show-banner {
+    background: var(--primary);
+    box-shadow: 0 10px 28px color-mix(in srgb, var(--primary) 28%, transparent);
+    align-items: center;
+  }
+
+  .admin-app .admin-mobile-page-head.is-mobile-banner.admin-wallet-show-banner > .admin-banner-icon-btn {
+    flex-shrink: 0;
+    border-color: rgba(255, 255, 255, 0.35);
+    background: rgba(255, 255, 255, 0.14);
+    color: #fff;
+  }
+
+  .admin-app .admin-mobile-page-head.is-mobile-banner .admin-title-banner__tools--wallet-show {
+    max-width: none;
+    flex-shrink: 0;
+  }
+
+  .admin-app .admin-wallet-banner-code {
+    font-family: ui-monospace, monospace;
+    font-weight: 700;
+    margin-right: 0.35rem;
+    opacity: 0.95;
+  }
+
+  .admin-app .admin-wallet-banner-status {
+    display: inline-flex;
+    align-items: center;
+    font-size: 0.6875rem;
+    font-weight: 700;
+    padding: 0.3rem 0.55rem;
+    border-radius: 9999px;
+    white-space: nowrap;
+  }
+
+  .admin-app .admin-wallet-banner-status.is-active {
+    background: rgba(255, 255, 255, 0.2);
+    color: #fff;
+  }
+
+  .admin-app .admin-wallet-banner-status.is-blocked {
+    background: rgba(185, 28, 28, 0.35);
+    color: #fecaca;
+  }
+
   .admin-app .admin-mobile-page-head.is-mobile-banner .admin-title-banner__tools--pv-show {
     max-width: min(48%, 8.5rem);
   }
