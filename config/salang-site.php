@@ -59,7 +59,7 @@ return [
 
     'income_types' => [
         ['Bénéfice de détail', 'Varie de 5 $ à 15 $ selon le produit (profit POS / retail).'],
-        ['Bonus de parrainage', 'À l’activation d’un filleul : 10 $ fixe sur l’adhésion 30 $ ; 30 % sur les autres packages (10 $ si le parrain est Distributeur).'],
+        ['Bonus de parrainage', 'À l’activation d’un filleul : 10 $ fixe sur l’adhésion 30 $ ; 30 % sur tous les autres packages (indépendant du grade).'],
         ['Bonus direct', 'À partir du Cumul Directeur (niv. 3) : PV personnel du mois × taux du grade (22 % → 45 %). Pas de direct aux niv. 1–2.'],
         ['Bonus indirect', 'Différentiel sur le PV des descendants (générations 1–8) selon l’écart de taux entre grades.'],
         ['Bonus de leadership', 'À partir du Manager Senior (niv. 5) : 0,5 % → 3,5 % selon le grade, sur le PV réseau.'],

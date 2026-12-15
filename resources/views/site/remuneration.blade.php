@@ -1,6 +1,6 @@
 @extends('layouts.public')
 
-@section('title', 'Rémunération — Salang Group')
+@section('title', 'Règles d’exploration — Salang Group')
 
 @php
     use App\Support\MlmRank;
@@ -12,7 +12,7 @@
 @section('content')
 <section class="public-page-hero">
     <div class="public-shell">
-        <p class="public-kicker">Commencer à gagner</p>
+        <p class="public-kicker">Règles d’exploration</p>
         <h1 class="public-page-hero__title">Types de revenus et grades</h1>
         <p class="public-page-hero__lead">
             {{ $site['pv_note'] }}

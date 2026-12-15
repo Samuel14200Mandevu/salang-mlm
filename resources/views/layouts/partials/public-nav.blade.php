@@ -38,7 +38,7 @@
         <nav class="public-nav-links" aria-label="Navigation principale">
             <a href="{{ url('/?site=1') }}" class="{{ $isHome ? 'is-active' : '' }}">Accueil</a>
             <a href="{{ route('site.offer') }}" class="{{ request()->routeIs('site.offer') ? 'is-active' : '' }}">Offre</a>
-            <a href="{{ route('site.remuneration') }}" class="{{ request()->routeIs('site.remuneration') ? 'is-active' : '' }}">Rémunération</a>
+            <a href="{{ route('site.remuneration') }}" class="{{ request()->routeIs('site.remuneration') ? 'is-active' : '' }}">Règles d’exploration</a>
             <a href="{{ route('contact') }}" class="{{ request()->routeIs('contact') ? 'is-active' : '' }}">Contact</a>
             <a href="{{ route('site.about') }}" class="{{ request()->routeIs('site.about') ? 'is-active' : '' }}">À propos</a>
         </nav>
@@ -87,7 +87,7 @@
     >
         <a href="{{ url('/?site=1') }}" @click="navOpen = false" class="{{ $isHome ? 'is-active' : '' }}">Accueil</a>
         <a href="{{ route('site.offer') }}" @click="navOpen = false">Offre</a>
-        <a href="{{ route('site.remuneration') }}" @click="navOpen = false">Rémunération</a>
+        <a href="{{ route('site.remuneration') }}" @click="navOpen = false">Règles d’exploration</a>
         <a href="{{ route('contact') }}" @click="navOpen = false">Contact</a>
         <a href="{{ route('site.about') }}" @click="navOpen = false">À propos</a>
         <div class="public-nav-mobile-divider" aria-hidden="true"></div>
