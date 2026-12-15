@@ -231,8 +231,22 @@
             </div>
             <ul class="admin-wallet-feed__list">
                 @foreach($userWithdrawals as $other)
+                    @php
+                        $otherPayload = $other->memberDetailPayload();
+                        $otherPayload['title'] = 'Retrait #'.$other->id;
+                        $otherPayload['subtitle'] = ($statusLabels[$other->status] ?? ucfirst((string) $other->status))
+                            .' · '.ucfirst((string) ($other->method ?? 'N/A'));
+                        $otherPayload['detailsTitle'] = 'Détails du retrait';
+                        $otherPayload['typeLabel'] = 'Méthode';
+                        $otherPayload['actionHref'] = route('admin.withdrawals.show', $other->id);
+                        $otherPayload['actionLabel'] = 'Gérer ce retrait';
+                    @endphp
                     <li>
-                        <a href="{{ route('admin.withdrawals.show', $other->id) }}" class="admin-wallet-tx">
+                        <button
+                            type="button"
+                            class="admin-wallet-tx"
+                            data-wallet-tx-open="{{ base64_encode(json_encode($otherPayload, JSON_UNESCAPED_UNICODE)) }}"
+                        >
                             <span class="admin-wallet-tx__icon" style="background: #f59e0b;">R</span>
                             <div class="admin-wallet-tx__body">
                                 <p class="admin-wallet-tx__title">
@@ -247,12 +261,14 @@
                             <span class="admin-wallet-tx__amount is-debit tabular-nums">
                                 ${{ number_format((float) $other->amount, 2) }}
                             </span>
-                        </a>
+                        </button>
                     </li>
                 @endforeach
             </ul>
         </section>
     @endif
+
+    @include('wallet.partials.transaction-detail-sheet')
 </div>
 
 <div id="rejectModal" class="admin-wallet-modal" hidden aria-hidden="true">

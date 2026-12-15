@@ -58,6 +58,24 @@ class AdminWithdrawalShowTest extends TestCase
         $response->assertSee('aria-label="Approuver"', false);
         $response->assertSee('aria-label="Rejeter"', false);
         $response->assertSee('243800000000', false);
+
+        $other = Withdrawal::create([
+            'user_id' => $member->id,
+            'wallet_id' => $wallet->id,
+            'amount' => 40,
+            'fee' => 1,
+            'net_amount' => 39,
+            'method' => 'guichet',
+            'status' => 'completed',
+        ]);
+
+        $response = $this->actingAs($admin)->get(route('admin.withdrawals.show', $withdrawal->id));
+        $response->assertOk();
+        $response->assertSee('Autres retraits', false);
+        $response->assertSee('data-wallet-tx-open', false);
+        $response->assertSee('data-wallet-tx-sheet', false);
+        $response->assertSee('data-wallet-tx-action', false);
+        $response->assertSee('#'.$other->id, false);
     }
 
     public function test_admin_withdrawals_index_rows_link_to_show(): void

@@ -530,6 +530,23 @@ body.account-notif-sheet-open .mobile-bottom-nav {
   word-break: break-all;
 }
 
+.member-pay-result__btn--action {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-decoration: none;
+  margin-top: 1.15rem;
+  margin-bottom: 0.5rem;
+}
+
+.member-pay-result__btn--action[hidden] {
+  display: none !important;
+}
+
+.member-pay-result__btn--action + .member-pay-result__btn {
+  margin-top: 0;
+}
+
 .member-pay-result__btn {
   display: flex;
   align-items: center;

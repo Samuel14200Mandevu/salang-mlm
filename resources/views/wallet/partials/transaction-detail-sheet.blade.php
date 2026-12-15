@@ -61,6 +61,12 @@
             </dl>
         </div>
 
+        <a
+            href="#"
+            class="member-pay-result__btn member-pay-result__btn--action"
+            data-wallet-tx-action
+            hidden
+        >Ouvrir</a>
         <button type="button" class="member-pay-result__btn" data-wallet-tx-close>
             Fermer
         </button>

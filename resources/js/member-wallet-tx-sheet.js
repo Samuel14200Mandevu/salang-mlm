@@ -63,6 +63,7 @@ function initWalletTxSheet() {
     const referenceEl = sheet.querySelector('[data-wallet-tx-reference]');
     const statusEl = sheet.querySelector('[data-wallet-tx-status]');
     const iconRoot = sheet.querySelector('[data-wallet-tx-icon]');
+    const actionEl = sheet.querySelector('[data-wallet-tx-action]');
 
     const variants = ['success', 'failed', 'cancelled', 'pending', 'approved', 'processing'];
 
@@ -106,6 +107,21 @@ function initWalletTxSheet() {
         if (referenceEl) referenceEl.textContent = payload.reference || '—';
         if (statusEl) statusEl.textContent = payload.status || '—';
         setIcon(payload.icon || 'clock');
+
+        if (actionEl) {
+            const actionHref = payload.actionHref || payload.action_href || '';
+            const actionLabel = payload.actionLabel || payload.action_label || 'Ouvrir';
+            if (actionHref) {
+                actionEl.href = actionHref;
+                actionEl.textContent = actionLabel;
+                actionEl.hidden = false;
+                actionEl.removeAttribute('hidden');
+            } else {
+                actionEl.hidden = true;
+                actionEl.setAttribute('hidden', 'hidden');
+                actionEl.removeAttribute('href');
+            }
+        }
 
         sheet.hidden = false;
         sheet.classList.add('is-open');
