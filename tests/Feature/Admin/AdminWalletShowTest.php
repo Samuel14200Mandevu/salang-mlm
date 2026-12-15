@@ -61,6 +61,7 @@ class AdminWalletShowTest extends TestCase
         $response->assertSee('admin-wallet-hero', false);
         $response->assertSee('admin-wallet-show-banner', false);
         $response->assertSee('is-mobile-banner', false);
+        $response->assertDontSee('admin-wallet-detail__identity', false);
         $response->assertDontSee('admin-wallet-actions', false);
         $response->assertSee(route('admin.wallets.adjust', $wallet->id), false);
         $response->assertSee('data-wallet-tx-open', false);
