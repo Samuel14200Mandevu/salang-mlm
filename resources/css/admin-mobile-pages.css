@@ -219,9 +219,9 @@
     padding-left: 0.65rem !important;
     padding-right: 0.65rem !important;
     padding-top: 0.65rem !important;
-    /* --mobile-nav-height inclut déjà safe-area ; pas de spacer ::after (évite le double vide) */
-    padding-bottom: calc(var(--mobile-nav-height, 7.5rem) + 0.85rem) !important;
-    scroll-padding-bottom: calc(var(--mobile-nav-height, 7.5rem) + 0.85rem);
+    /* Une seule marge sous le dock ; --mobile-nav-height inclut déjà safe-area + air */
+    padding-bottom: calc(var(--mobile-nav-height, 7.5rem) + 1.25rem) !important;
+    scroll-padding-bottom: calc(var(--mobile-nav-height, 7.5rem) + 1.25rem);
   }
 
   .admin-app .admin-mobile-page {

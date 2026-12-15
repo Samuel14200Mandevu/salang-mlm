@@ -1243,10 +1243,10 @@ html.shell-is-desktop.shell-sidebar-rail .member-app #sidebar .sidebar-link .lab
         display: flex;
     }
     .main-content {
-        padding-bottom: calc(var(--mobile-nav-height, 7.5rem) + 0.85rem) !important;
+        padding-bottom: calc(var(--mobile-nav-height, 7.5rem) + 1.25rem) !important;
     }
     .main-footer {
-        padding-bottom: calc(var(--mobile-nav-height, 7.5rem) + 0.85rem) !important;
+        padding-bottom: calc(var(--mobile-nav-height, 7.5rem) + 1.25rem) !important;
     }
     .confirm-dialog {
         padding: 1.25rem;

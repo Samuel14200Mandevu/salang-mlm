@@ -5,8 +5,12 @@
     --mobile-nav-dock-inset-x: 0.7rem;
     --mobile-nav-dock-inset-bottom: 0.55rem;
     --mobile-nav-dock-height: 3.65rem;
+    /* Réserve dock + inset + safe-area + petit air (comme membre) — une seule source */
     --mobile-nav-height: calc(
-      var(--mobile-nav-dock-height) + var(--mobile-nav-dock-inset-bottom) + env(safe-area-inset-bottom, 0px)
+      var(--mobile-nav-dock-height)
+      + var(--mobile-nav-dock-inset-bottom)
+      + env(safe-area-inset-bottom, 0px)
+      + 0.5rem
     );
     /* Même dégradé que le bandeau titre Packages */
     --member-mobile-head-gradient: linear-gradient(
@@ -54,22 +58,26 @@
     max-width: 100%;
     overflow-x: hidden;
     /* Évite un scrollport imbriqué qui coupe le bas sous le dock */
-    overflow-y: visible;
+    overflow-y: visible !important;
   }
 
   .admin-app .app-container {
-    height: auto;
+    height: auto !important;
+    max-height: none !important;
     min-height: 100dvh;
     min-height: 100vh;
+    overflow: visible !important;
   }
 
   .admin-app .main-wrapper {
-    min-height: auto;
+    height: auto !important;
+    min-height: auto !important;
+    max-height: none !important;
     background: var(--bg-page);
   }
 
   body.admin-app {
-    scroll-padding-bottom: calc(var(--mobile-nav-height, 7.5rem) + 0.85rem);
+    scroll-padding-bottom: calc(var(--mobile-nav-height, 7.5rem) + 1.25rem);
   }
 
   .admin-app canvas,
@@ -116,9 +124,9 @@
   body.admin-app .main-content,
   .admin-app main.main-content {
     padding: 0.75rem !important;
-    /* Air sous le dock fixe ; --mobile-nav-height inclut déjà safe-area */
-    padding-bottom: calc(var(--mobile-nav-height, 7.5rem) + 0.85rem) !important;
-    scroll-padding-bottom: calc(var(--mobile-nav-height, 7.5rem) + 0.85rem);
+    /* Une seule marge sous le dock (pas de spacer ::after) — aligné membre */
+    padding-bottom: calc(var(--mobile-nav-height, 7.5rem) + 1.25rem) !important;
+    scroll-padding-bottom: calc(var(--mobile-nav-height, 7.5rem) + 1.25rem);
   }
 
   @keyframes admin-nav-icon-pop {

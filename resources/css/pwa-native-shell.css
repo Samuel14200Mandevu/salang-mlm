@@ -94,8 +94,9 @@ select,
     body.admin-app .main-content,
     body.member-app .main-content,
     body.member-app.cashier-app .main-content {
-      padding-bottom: calc(var(--mobile-nav-height, 7.5rem) + 1.75rem + env(safe-area-inset-bottom, 0px)) !important;
-      scroll-padding-bottom: calc(var(--mobile-nav-height, 7.5rem) + 1.75rem + env(safe-area-inset-bottom, 0px));
+      /* safe-area déjà dans --mobile-nav-height ; ne pas la recompter */
+      padding-bottom: calc(var(--mobile-nav-height, 7.5rem) + 1.75rem) !important;
+      scroll-padding-bottom: calc(var(--mobile-nav-height, 7.5rem) + 1.75rem);
     }
   }
 }
