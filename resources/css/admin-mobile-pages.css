@@ -1485,6 +1485,20 @@
   word-break: break-word;
 }
 
+.admin-app .admin-wd-details__row.is-event {
+  align-items: flex-start;
+}
+
+.admin-app .admin-wd-details__row.is-event dt {
+  color: var(--color-primary-600, var(--primary));
+}
+
+.admin-app .admin-wd-details__row.is-event dd {
+  text-align: left;
+  font-weight: 600;
+  line-height: 1.4;
+}
+
 .admin-app .admin-wallet-detail__status {
   font-size: 0.6875rem;
   font-weight: 700;

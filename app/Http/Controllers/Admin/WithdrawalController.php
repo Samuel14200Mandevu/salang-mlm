@@ -80,7 +80,7 @@ class WithdrawalController extends Controller
      */
     public function show($id)
     {
-        $withdrawal = Withdrawal::with(['user', 'user.wallet', 'wallet'])
+        $withdrawal = Withdrawal::with(['user', 'user.wallet', 'wallet', 'cashier'])
             ->findOrFail($id);
 
         $userWithdrawals = Withdrawal::where('user_id', $withdrawal->user_id)

@@ -258,6 +258,109 @@ class Withdrawal extends Model
         return $colors[$this->status] ?? 'gray';
     }
 
+    /**
+     * Faits structurés pour l’écran admin (sans tags techniques [bonus_phase=…]).
+     *
+     * @return list<array{label: string, value: string}>
+     */
+    public function adminPaymentFacts(): array
+    {
+        $facts = [];
+        $meta = is_array($this->metadata) ? $this->metadata : [];
+        $rawNotes = is_string($this->notes) ? $this->notes : '';
+
+        $phase = data_get($meta, 'bonus_phase');
+        if (! filled($phase) && preg_match('/\[bonus_phase=(direct|il|cash_pos|sponsor)\]/', $rawNotes, $m)) {
+            $phase = $m[1];
+        }
+        if (filled($phase)) {
+            $facts[] = [
+                'label' => 'Phase',
+                'value' => match ((string) $phase) {
+                    'il' => 'Indirect & Leadership',
+                    'cash_pos' => 'Cash POS',
+                    'sponsor' => 'Commission de parrainage',
+                    default => 'Direct',
+                },
+            ];
+        }
+
+        $paidOn = data_get($meta, 'paid_on');
+        if (! filled($paidOn) && preg_match('/\[paid_on=(\d{4}-\d{2}-\d{2})\]/', $rawNotes, $m)) {
+            $paidOn = $m[1];
+        }
+        if (filled($paidOn)) {
+            try {
+                $paidOnLabel = \Carbon\Carbon::createFromFormat('Y-m-d', (string) $paidOn)->format('d/m/Y');
+            } catch (\Throwable) {
+                $paidOnLabel = (string) $paidOn;
+            }
+            $facts[] = ['label' => 'Date paiement', 'value' => $paidOnLabel];
+        }
+
+        if ($this->cashier) {
+            $facts[] = ['label' => 'Caissier', 'value' => (string) $this->cashier->name];
+        } elseif (filled(data_get($meta, 'source'))) {
+            $source = (string) data_get($meta, 'source');
+            if ($source === 'guichet_cashier') {
+                $facts[] = ['label' => 'Origine', 'value' => 'Initié au guichet'];
+            }
+        }
+
+        $cleanNotes = preg_replace('/\[[^\]]+\]/', '', $rawNotes) ?? '';
+        $segments = preg_split('/\s*\|\s*/', $cleanNotes) ?: [];
+        $timeline = [];
+        $summaryBits = [];
+
+        foreach ($segments as $segment) {
+            $segment = trim(preg_replace('/\s+/', ' ', $segment) ?? '');
+            if ($segment === '') {
+                continue;
+            }
+            if (preg_match('/^(Remis au guichet|Annulé|Rejeté|1ʳᵉ validation)/ui', $segment)) {
+                $timeline[] = $segment;
+                continue;
+            }
+            foreach (preg_split('/\s*·\s*/u', $segment) ?: [] as $bit) {
+                $bit = trim($bit);
+                if ($bit === '') {
+                    continue;
+                }
+                if (preg_match('/^date paiement\s+(.+)$/ui', $bit, $dm)) {
+                    if (! collect($facts)->contains(fn ($f) => $f['label'] === 'Date paiement')) {
+                        $facts[] = ['label' => 'Date paiement', 'value' => trim($dm[1])];
+                    }
+                    continue;
+                }
+                if (preg_match('/^paiement\s+(.+)$/ui', $bit, $pm)) {
+                    if (! collect($facts)->contains(fn ($f) => $f['label'] === 'Phase')) {
+                        $facts[] = ['label' => 'Phase', 'value' => trim($pm[1])];
+                    }
+                    continue;
+                }
+                if (preg_match('/^initi[ée]\s+au comptoir\s+par\s+(.+)$/ui', $bit, $im)) {
+                    $facts[] = ['label' => 'Initié par', 'value' => trim($im[1])];
+                    continue;
+                }
+                if (preg_match('/^retrait guichet$/ui', $bit)) {
+                    continue;
+                }
+                $summaryBits[] = $bit;
+            }
+        }
+
+        foreach ($timeline as $event) {
+            $facts[] = ['label' => 'Événement', 'value' => $event];
+        }
+
+        $leftover = trim(implode(' · ', $summaryBits));
+        if ($leftover !== '') {
+            $facts[] = ['label' => 'Notes', 'value' => $leftover];
+        }
+
+        return $facts;
+    }
+
     public function getMethodLabelAttribute()
     {
         $labels = [

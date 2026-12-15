@@ -78,6 +78,48 @@ class AdminWithdrawalShowTest extends TestCase
         $response->assertSee('#'.$other->id, false);
     }
 
+    public function test_admin_withdrawal_show_parses_guichet_notes_into_facts(): void
+    {
+        $this->seed(PermissionSeeder::class);
+
+        $admin = User::factory()->create(['name' => 'Administrator']);
+        $admin->assignRole('admin');
+
+        $member = User::factory()->create();
+        $wallet = Wallet::create([
+            'user_id' => $member->id,
+            'balance' => 300,
+            'currency' => 'USD',
+            'is_active' => true,
+        ]);
+
+        $withdrawal = Withdrawal::create([
+            'user_id' => $member->id,
+            'wallet_id' => $wallet->id,
+            'cashier_id' => $admin->id,
+            'amount' => 80,
+            'fee' => 0,
+            'net_amount' => 80,
+            'method' => 'guichet',
+            'status' => 'completed',
+            'notes' => "Retrait guichet · paiement Indirect & Leadership · initié au comptoir par Administrator (sans demande smartphone) · date paiement 02/12/2026\n[bonus_phase=il]\n[paid_on=2026-12-02] | Remis au guichet par Administrator le 02/12/2026",
+            'metadata' => [
+                'bonus_phase' => 'il',
+                'paid_on' => '2026-12-02',
+                'source' => 'guichet_cashier',
+            ],
+        ]);
+
+        $response = $this->actingAs($admin)->get(route('admin.withdrawals.show', $withdrawal->id));
+
+        $response->assertOk();
+        $response->assertSee('Indirect &amp; Leadership', false);
+        $response->assertSee('02/12/2026', false);
+        $response->assertSee('Remis au guichet par Administrator', false);
+        $response->assertDontSee('[bonus_phase=il]', false);
+        $response->assertDontSee('[paid_on=', false);
+    }
+
     public function test_admin_withdrawals_index_rows_link_to_show(): void
     {
         $this->seed(PermissionSeeder::class);

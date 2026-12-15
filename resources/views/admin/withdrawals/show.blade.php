@@ -182,14 +182,24 @@
         </div>
     </div>
 
+    @php
+        $paymentFacts = $withdrawal->adminPaymentFacts();
+        $hasPaymentCoords = filled($withdrawal->payment_address)
+            || filled($withdrawal->phone_number)
+            || filled($withdrawal->bank_details);
+    @endphp
     <section class="admin-wallet-feed animate-fadeInUp">
         <div class="admin-wallet-feed__head">
             <div>
                 <h2 class="admin-wallet-feed__title">Paiement</h2>
-                <p class="admin-wallet-feed__sub">Coordonnées et notes</p>
+                <p class="admin-wallet-feed__sub">Coordonnées et historique</p>
             </div>
         </div>
         <dl class="admin-wd-details">
+            <div class="admin-wd-details__row">
+                <dt>Méthode</dt>
+                <dd>{{ $methodLabel }}</dd>
+            </div>
             @if($withdrawal->payment_address)
                 <div class="admin-wd-details__row">
                     <dt>Adresse</dt>
@@ -208,13 +218,13 @@
                     <dd class="whitespace-pre-line">{{ $withdrawal->bank_details }}</dd>
                 </div>
             @endif
-            @if($withdrawal->notes)
-                <div class="admin-wd-details__row">
-                    <dt>Notes</dt>
-                    <dd>{{ $withdrawal->notes }}</dd>
+            @foreach($paymentFacts as $fact)
+                <div class="admin-wd-details__row {{ $fact['label'] === 'Événement' ? 'is-event' : '' }}">
+                    <dt>{{ $fact['label'] }}</dt>
+                    <dd>{{ $fact['value'] }}</dd>
                 </div>
-            @endif
-            @if(! $withdrawal->payment_address && ! $withdrawal->phone_number && ! $withdrawal->bank_details && ! $withdrawal->notes)
+            @endforeach
+            @if(! $hasPaymentCoords && $paymentFacts === [])
                 <p class="admin-wallet-feed__empty">Aucun détail de paiement renseigné.</p>
             @endif
         </dl>
