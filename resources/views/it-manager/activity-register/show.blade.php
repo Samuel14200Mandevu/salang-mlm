@@ -517,9 +517,11 @@
     const lookupUrl = @json(route('it-manager.activity-register.lookup-member'));
     let timer = null;
     let lastCode = '';
+    window.__activityRegisterMemberName = '';
 
     function renderIdle() {
         result.innerHTML = '';
+        window.__activityRegisterMemberName = '';
     }
 
     function renderLoading() {
@@ -527,6 +529,7 @@
     }
 
     function renderValid(member) {
+        window.__activityRegisterMemberName = member.name || [member.nom, member.postnom].filter(Boolean).join(' ');
         const nom = member.nom || '';
         const postnom = member.postnom || '';
         const label = postnom
@@ -538,6 +541,7 @@
     }
 
     function renderInvalid(message) {
+        window.__activityRegisterMemberName = '';
         result.innerHTML = `<span class="text-rose-600 text-xs">${escapeHtml(message || 'Code introuvable')}</span>`;
     }
 
@@ -601,11 +605,96 @@
 (function () {
     const form = document.getElementById('activity-participant-form');
     if (!form) return;
-    form.addEventListener('submit', function () {
-        const btn = form.querySelector('button[type="submit"]');
-        if (btn) {
-            btn.disabled = true;
-            btn.textContent = 'Enregistrement…';
+    let submitting = false;
+
+    form.addEventListener('submit', function (e) {
+        if (submitting) {
+            e.preventDefault();
+            return;
+        }
+
+        e.preventDefault();
+        if (!form.reportValidity()) {
+            return;
+        }
+
+        const val = function (id) {
+            const el = document.getElementById(id);
+            return el ? String(el.value || '').trim() : '';
+        };
+
+        const dateVal = val('activity_date');
+        let dateLabel = dateVal;
+        if (dateVal) {
+            const parts = dateVal.split('-');
+            if (parts.length === 3) {
+                dateLabel = parts[2] + '/' + parts[1] + '/' + parts[0];
+            }
+        }
+
+        const code = val('member_code');
+        const memberName = window.__activityRegisterMemberName || '';
+        const memberLine = memberName ? code + ' (' + memberName + ')' : code;
+        const typeVal = val('invite_type') || 'formation';
+        const typeLabel = typeVal === 'formation' ? 'Formation' : 'Autre';
+        const guestName = [val('participant_nom'), val('participant_postnom'), val('participant_prenom')]
+            .filter(Boolean)
+            .join(' ');
+        const genderVal = val('participant_gender');
+        const genderLabel = genderVal === 'male' ? 'Masculin' : (genderVal === 'female' ? 'Féminin' : '');
+        const birth = val('participant_birth_date');
+        let birthLabel = birth;
+        if (birth) {
+            const bp = birth.split('-');
+            if (bp.length === 3) {
+                birthLabel = bp[2] + '/' + bp[1] + '/' + bp[0];
+            }
+        }
+
+        const lines = [
+            'Date : ' + dateLabel,
+            'Code membre : ' + memberLine,
+            'Type : ' + typeLabel,
+            'Invité : ' + guestName,
+        ];
+        if (birthLabel) lines.push('Naissance : ' + birthLabel);
+        if (genderLabel) lines.push('Sexe : ' + genderLabel);
+        if (val('participant_phone')) lines.push('Téléphone : ' + val('participant_phone'));
+        if (val('participant_email')) lines.push('Email : ' + val('participant_email'));
+        if (val('participant_address')) lines.push('Adresse : ' + val('participant_address'));
+        if (val('participant_profession')) lines.push('Profession : ' + val('participant_profession'));
+        if (val('participant_identity_number')) lines.push('N° identité : ' + val('participant_identity_number'));
+        lines.push('', 'Confirmer l’enregistrement ?');
+
+        const doSubmit = function () {
+            submitting = true;
+            const btn = form.querySelector('button[type="submit"]');
+            if (btn) {
+                btn.disabled = true;
+                btn.textContent = 'Enregistrement…';
+            }
+            form.submit();
+        };
+
+        if (typeof window.showConfirmDialog === 'function') {
+            window.showConfirmDialog({
+                type: 'warning',
+                title: 'Confirmer l’enregistrement',
+                message: lines.join('\n'),
+                confirmText: 'Enregistrer',
+                cancelText: 'Annuler',
+                onConfirm: function () {
+                    doSubmit();
+                    if (typeof window.closeConfirmDialog === 'function') {
+                        window.closeConfirmDialog();
+                    }
+                },
+            });
+            return;
+        }
+
+        if (window.confirm(lines.join('\n'))) {
+            doSubmit();
         }
     });
 })();

@@ -360,6 +360,8 @@ document.addEventListener('DOMContentLoaded', function () {
         const lookupUrl = @json(route('it-manager.activity-register.lookup-member'));
         let lookupTimer = null;
         let lastCode = '';
+        let lastMemberName = '';
+        let inviteSubmitting = false;
 
         function renumberGuests() {
             list.querySelectorAll('[data-guest-row]').forEach(function (row, index) {
@@ -432,6 +434,7 @@ document.addEventListener('DOMContentLoaded', function () {
                 .then(function (data) {
                     if (memberInput.value.trim() !== code) return;
                     if (data.valid) {
+                        lastMemberName = data.member.name || [data.member.nom, data.member.postnom].filter(Boolean).join(' ');
                         const nom = data.member.nom || '';
                         const postnom = data.member.postnom || '';
                         const label = postnom
@@ -439,11 +442,13 @@ document.addEventListener('DOMContentLoaded', function () {
                             : '<span class="font-semibold text-emerald-800">' + escapeHtml(data.member.name || nom) + '</span>';
                         memberResult.innerHTML = '<p class="text-sm">' + label + '</p>';
                     } else {
+                        lastMemberName = '';
                         memberResult.innerHTML = '<span class="text-rose-600 text-xs">' + escapeHtml(data.message || 'Code introuvable') + '</span>';
                     }
                 })
                 .catch(function () {
                     if (memberInput.value.trim() !== code) return;
+                    lastMemberName = '';
                     memberResult.innerHTML = '<span class="text-rose-600 text-xs">Erreur de vérification</span>';
                 });
         }
@@ -454,6 +459,7 @@ document.addEventListener('DOMContentLoaded', function () {
                 const code = memberInput.value.trim();
                 if (!code) {
                     lastCode = '';
+                    lastMemberName = '';
                     if (memberResult) memberResult.innerHTML = '';
                     return;
                 }
@@ -469,11 +475,89 @@ document.addEventListener('DOMContentLoaded', function () {
 
         const inviteForm = document.getElementById('followUpInviteForm');
         if (inviteForm) {
-            inviteForm.addEventListener('submit', function () {
-                const btn = inviteForm.querySelector('button[type="submit"]');
-                if (btn) {
-                    btn.disabled = true;
-                    btn.textContent = 'Enregistrement…';
+            inviteForm.addEventListener('submit', function (e) {
+                if (inviteSubmitting) {
+                    e.preventDefault();
+                    return;
+                }
+
+                e.preventDefault();
+                if (!inviteForm.reportValidity()) {
+                    return;
+                }
+
+                const dateInput = document.getElementById('follow_up_activity_date');
+                const typeSelect = document.getElementById('follow_up_invite_type');
+                const code = (memberInput && memberInput.value || '').trim();
+                const dateVal = (dateInput && dateInput.value) || '';
+                const typeVal = (typeSelect && typeSelect.value) || 'formation';
+                const typeLabel = typeVal === 'formation' ? 'Formation' : 'Autre';
+
+                let dateLabel = dateVal;
+                if (dateVal) {
+                    const parts = dateVal.split('-');
+                    if (parts.length === 3) {
+                        dateLabel = parts[2] + '/' + parts[1] + '/' + parts[0];
+                    }
+                }
+
+                const guests = [];
+                inviteForm.querySelectorAll('[data-guest-row]').forEach(function (row) {
+                    const nom = (row.querySelector('[name*="[nom]"]') || {}).value || '';
+                    const postnom = (row.querySelector('[name*="[postnom]"]') || {}).value || '';
+                    const full = (nom.trim() + ' ' + postnom.trim()).trim();
+                    if (full) guests.push(full);
+                });
+
+                if (!guests.length) {
+                    inviteForm.reportValidity();
+                    return;
+                }
+
+                const memberLine = lastMemberName
+                    ? code + ' (' + lastMemberName + ')'
+                    : code;
+
+                const lines = [
+                    'Date : ' + dateLabel,
+                    'Code membre : ' + memberLine,
+                    'Type : ' + typeLabel,
+                    'Invité' + (guests.length > 1 ? 's' : '') + ' (' + guests.length + ') :',
+                ];
+                guests.forEach(function (name, i) {
+                    lines.push((i + 1) + '. ' + name);
+                });
+                lines.push('', 'Confirmer l’enregistrement ?');
+
+                const doSubmit = function () {
+                    inviteSubmitting = true;
+                    const btn = inviteForm.querySelector('button[type="submit"]');
+                    if (btn) {
+                        btn.disabled = true;
+                        btn.textContent = 'Enregistrement…';
+                    }
+                    inviteForm.submit();
+                };
+
+                if (typeof window.showConfirmDialog === 'function') {
+                    window.showConfirmDialog({
+                        type: 'warning',
+                        title: 'Confirmer l’enregistrement',
+                        message: lines.join('\n'),
+                        confirmText: 'Enregistrer',
+                        cancelText: 'Annuler',
+                        onConfirm: function () {
+                            doSubmit();
+                            if (typeof window.closeConfirmDialog === 'function') {
+                                window.closeConfirmDialog();
+                            }
+                        },
+                    });
+                    return;
+                }
+
+                if (window.confirm(lines.join('\n'))) {
+                    doSubmit();
                 }
             });
         }

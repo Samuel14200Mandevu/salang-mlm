@@ -203,6 +203,7 @@
             text-align: center;
             margin-bottom: 1.5rem;
             line-height: 1.5;
+            white-space: pre-line;
         }
         .confirm-dialog .actions {
             display: flex;
