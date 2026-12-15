@@ -61,6 +61,14 @@ class Package extends Model
     }
 
     /**
+     * Adhésion / package ouvrant droit au bonus parrain (y compris Starter/Silver à PV 0).
+     */
+    public function paysAdhesionSponsorBonus(): bool
+    {
+        return (float) $this->price > 0;
+    }
+
+    /**
      * Montant du bonus parrain pour ce package.
      * Starter ($30) → $10 fixe ; sinon 30 % du prix (ou $10 si grade Distributeur).
      */

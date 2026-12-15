@@ -419,11 +419,12 @@ class UserController extends Controller
 
                 if ($request->package_id) {
                     $createdPackage = Package::find($request->package_id);
-                    if ($createdPackage && (float) $createdPackage->pv_value > 0) {
+                    // Inclut Starter ($30) / Silver ($85) même si pv_value = 0
+                    if ($createdPackage && $createdPackage->paysAdhesionSponsorBonus()) {
                         // Membre actif + parrain → sponsor wallet + mail + notif (+ pv_history)
                         if ($user->is_active && $parrain) {
                             $this->payAdhesionSponsorCommission($user, $createdPackage, 'admin_create');
-                        } else {
+                        } elseif ((float) $createdPackage->pv_value > 0) {
                             $this->recordPackageAdhesionPvHistory($user, $createdPackage, 'admin_create');
                         }
                     }
@@ -945,10 +946,11 @@ class UserController extends Controller
         $user->monthly_bv = (float) ($user->monthly_bv ?? 0) + (float) $package->bv_value;
         $user->save();
 
-        if ((float) $package->pv_value > 0) {
+        // Inclut Starter ($30) / Silver ($85) même si pv_value = 0
+        if ($package->paysAdhesionSponsorBonus()) {
             if ($user->is_active && $user->parrain_id && $user->user_type === 'member') {
                 $this->payAdhesionSponsorCommission($user, $package, 'admin_assign_package');
-            } else {
+            } elseif ((float) $package->pv_value > 0) {
                 $this->recordPackageAdhesionPvHistory($user, $package, 'admin_assign_package');
             }
         }
