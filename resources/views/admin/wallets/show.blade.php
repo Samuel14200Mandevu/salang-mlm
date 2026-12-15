@@ -17,32 +17,28 @@
     ];
 @endphp
 
-<div class="admin-wallet-detail space-y-4 sm:space-y-5" x-data="{ adjustOpen: {{ $errors->any() ? 'true' : 'false' }} }">
+<div class="admin-wallet-detail admin-mobile-no-auto-greeting space-y-4 sm:space-y-5" x-data="{ adjustOpen: {{ $errors->any() ? 'true' : 'false' }} }">
 
-    {{-- Retour + nom + statut dans le même bandeau bleu (mobile + desktop) --}}
-    <div class="admin-page-header page-header animate-fadeInUp">
-        <div class="admin-mobile-page-head is-mobile-banner admin-wallet-show-banner">
-            <a href="{{ route('admin.wallets') }}" class="admin-banner-icon-btn" title="Retour" aria-label="Retour">
-                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2" aria-hidden="true">
-                    <path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7"/>
-                </svg>
-            </a>
-            <div class="admin-title-banner__text">
-                <h1>{{ $ownerName }}</h1>
-                <p>
-                    @if($memberCode)
-                        <span class="admin-wallet-banner-code">{{ $memberCode }}</span>
-                    @endif
-                    {{ $owner?->email }}
-                </p>
-            </div>
-            <div class="admin-title-banner__tools admin-title-banner__tools--wallet-show">
-                <span class="admin-wallet-banner-status {{ $isActive ? 'is-active' : 'is-blocked' }}">
-                    {{ $isActive ? 'Actif' : 'Bloqué' }}
-                </span>
-            </div>
+    {{-- Un seul bandeau (hors chrome admin-mobile pour éviter les doublons) --}}
+    <header class="admin-wallet-show-banner animate-fadeInUp">
+        <a href="{{ route('admin.wallets') }}" class="admin-wallet-show-banner__back" title="Retour" aria-label="Retour">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2" aria-hidden="true">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7"/>
+            </svg>
+        </a>
+        <div class="admin-wallet-show-banner__text">
+            <p class="admin-wallet-show-banner__name">{{ $ownerName }}</p>
+            <p class="admin-wallet-show-banner__sub">
+                @if($memberCode)
+                    <span class="admin-wallet-banner-code">{{ $memberCode }}</span>
+                @endif
+                {{ $owner?->email }}
+            </p>
         </div>
-    </div>
+        <span class="admin-wallet-banner-status {{ $isActive ? 'is-active' : 'is-blocked' }}">
+            {{ $isActive ? 'Actif' : 'Bloqué' }}
+        </span>
+    </header>
 
     @if(session('success'))
         <div class="p-3 salang-flash-success border rounded-lg text-sm">{{ session('success') }}</div>

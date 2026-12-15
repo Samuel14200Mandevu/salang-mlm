@@ -515,7 +515,9 @@
       return;
     }
 
-    const hasCustomMobileBanner = page.querySelector('.admin-mobile-page-head.is-mobile-banner');
+    const hasCustomMobileBanner =
+      page.querySelector('.admin-mobile-page-head.is-mobile-banner') ||
+      page.querySelector('.admin-wallet-show-banner');
 
     if (hasCustomMobileBanner) {
       page.querySelectorAll('.admin-mobile-greeting[data-auto-greeting="1"]').forEach((el) => {
@@ -535,6 +537,7 @@
     const skipAutoGreeting =
       page.classList.contains('admin-mobile-no-auto-greeting') ||
       page.closest('.admin-mobile-no-auto-greeting') ||
+      page.querySelector('.admin-wallet-detail') ||
       document.body.classList.contains('admin-dashboard') ||
       document.body.classList.contains('cashier-dashboard');
 
