@@ -7,6 +7,8 @@
             'approved' => '2ᵉ validation',
             'completed' => 'Terminé',
             'failed' => 'Échoué',
+            'rejected' => 'Refusé',
+            'cancelled' => 'Annulé',
         ];
         $statusClasses = [
             'pending' => 'badge-warning',
@@ -14,65 +16,51 @@
             'approved' => 'badge-info',
             'completed' => 'badge-success',
             'failed' => 'badge-danger',
+            'rejected' => 'badge-danger',
+            'cancelled' => 'badge-secondary',
         ];
+        $showUrl = route('admin.withdrawals.show', $withdrawal->id);
+        $owner = $withdrawal->user;
     @endphp
-    <tr class="withdrawal-row">
-        <td class="font-mono text-xs text-[var(--primary-navy)]">#{{ $withdrawal->id }}</td>
+    <tr class="withdrawal-row"
+        role="link"
+        tabindex="0"
+        data-href="{{ $showUrl }}"
+        onclick="window.location='{{ $showUrl }}'"
+        onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();window.location=this.dataset.href}">
         <td class="font-medium text-sm">
-            {{ $withdrawal->user?->name ?? 'N/A' }}
+            {{ $owner?->name ?? 'N/A' }}
+            <span class="text-[10px] text-[var(--text-secondary)] block">
+                @if($owner?->sponsor_id)
+                    <span class="font-mono font-semibold text-[var(--color-primary-600)]">{{ $owner->sponsor_id }}</span>
+                    ·
+                @endif
+                #{{ $withdrawal->id }}
+                @if($owner?->email)
+                    · {{ $owner->email }}
+                @endif
+            </span>
         </td>
-        <td class="hidden sm:table-cell text-[var(--text-secondary)] text-xs sm:text-sm">
-            {{ $withdrawal->user?->email ?? 'N/A' }}
-        </td>
-        <td class="font-bold text-sm text-[var(--ui-stat-success)]">
-            {{ number_format($withdrawal->amount, 2) }} $
+        <td class="font-bold text-sm text-[var(--ui-stat-success)] tabular-nums">
+            {{ number_format((float) $withdrawal->amount, 2) }} $
         </td>
         <td class="hidden md:table-cell">
             <span class="badge badge-info text-[10px] sm:text-xs">
-                {{ ucfirst($withdrawal->method) }}
+                {{ ucfirst((string) ($withdrawal->method ?? 'N/A')) }}
             </span>
         </td>
         <td>
             <span class="badge {{ $statusClasses[$withdrawal->status] ?? 'badge-warning' }} text-[10px] sm:text-xs">
-                {{ $statusLabels[$withdrawal->status] ?? ucfirst($withdrawal->status) }}
+                {{ $statusLabels[$withdrawal->status] ?? ucfirst((string) $withdrawal->status) }}
             </span>
         </td>
         <td class="hidden lg:table-cell text-[var(--text-secondary)] text-xs sm:text-sm">
             {{ $withdrawal->created_at->format('d/m/Y H:i') }}
         </td>
-        <td class="text-right">
-            <div class="flex items-center justify-end gap-1">
-                <a href="{{ route('admin.withdrawals.show', $withdrawal->id) }}"
-                   class="btn btn-outline btn-sm btn-icon" title="Voir">
-                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2">
-                        <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/>
-                        <path stroke-linecap="round" stroke-linejoin="round" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/>
-                    </svg>
-                </a>
-                @if(in_array($withdrawal->status, ['pending', 'processing', 'approved'], true))
-                    <form action="{{ route('admin.withdrawals.approve', $withdrawal->id) }}" method="POST" class="inline">
-                        @csrf
-                        <button type="submit" class="btn btn-success btn-sm btn-icon"
-                                onclick="return confirm('{{ $withdrawal->awaitsSecondApproval() ? 'Confirmer le paiement (2ᵉ validation) ?' : 'Approuver ce retrait ?' }}')"
-                                title="{{ $withdrawal->awaitsSecondApproval() ? '2ᵉ validation' : 'Approuver' }}">
-                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2">
-                                <path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/>
-                            </svg>
-                        </button>
-                    </form>
-                    <button onclick="openRejectModal('{{ $withdrawal->id }}')"
-                            class="btn btn-danger btn-sm btn-icon" title="Rejeter">
-                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2">
-                            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/>
-                        </svg>
-                    </button>
-                @endif
-            </div>
-        </td>
     </tr>
 @empty
     <tr>
-        <td colspan="8" class="text-center py-8 text-[var(--text-secondary)]">
+        <td colspan="5" class="text-center py-8 text-[var(--text-secondary)]">
             <svg class="w-12 h-12 sm:w-16 sm:h-16 mx-auto text-[var(--text-tertiary)] mb-3" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="1.5">
                 <path stroke-linecap="round" stroke-linejoin="round" d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/>
             </svg>

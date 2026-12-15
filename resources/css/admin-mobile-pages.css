@@ -1423,12 +1423,66 @@
   color: #fecaca;
 }
 
-/* Empêche tout second bandeau auto injecté sous le détail wallet */
+.admin-app .admin-wallet-banner-status.is-pending {
+  background: rgba(251, 191, 36, 0.28);
+  color: #fef3c7;
+}
+
+/* Empêche tout second bandeau auto injecté sous le détail wallet / retrait */
 .admin-app .admin-wallet-detail > .admin-mobile-greeting,
 .admin-app .admin-wallet-detail > .admin-page-header,
 .admin-app .admin-wallet-detail > .admin-mobile-page-head,
-.admin-app .admin-wallet-detail .admin-wallet-detail__identity {
+.admin-app .admin-wallet-detail .admin-wallet-detail__identity,
+.admin-app .admin-wd-detail > .admin-mobile-greeting,
+.admin-app .admin-wd-detail > .admin-page-header,
+.admin-app .admin-wd-detail > .admin-mobile-page-head {
   display: none !important;
+}
+
+.admin-app .admin-wd-notice {
+  padding: 0.75rem 0.9rem;
+  border-radius: 12px;
+  border: 1px solid color-mix(in srgb, var(--color-accent-400, #f5b020) 35%, var(--border-color));
+  background: color-mix(in srgb, var(--color-accent-400, #f5b020) 10%, var(--bg-card));
+  color: var(--text-secondary);
+  font-size: 0.8125rem;
+  line-height: 1.45;
+}
+
+.admin-app .admin-wd-details {
+  margin: 0;
+  padding: 0 0.15rem;
+}
+
+.admin-app .admin-wd-details__row {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.65rem 0;
+  border-bottom: 1px solid var(--border-light);
+}
+
+.admin-app .admin-wd-details__row:last-child {
+  border-bottom: none;
+}
+
+.admin-app .admin-wd-details__row dt {
+  margin: 0;
+  font-size: 0.6875rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--text-tertiary);
+  flex-shrink: 0;
+}
+
+.admin-app .admin-wd-details__row dd {
+  margin: 0;
+  font-size: 0.875rem;
+  font-weight: 500;
+  color: var(--text-primary);
+  text-align: right;
+  word-break: break-word;
 }
 
 .admin-app .admin-wallet-detail__status {
@@ -1723,6 +1777,7 @@
   cursor: pointer;
   color: inherit;
   font: inherit;
+  text-decoration: none;
 }
 
 .admin-app .admin-wallet-tx:hover {

@@ -538,6 +538,7 @@
       page.classList.contains('admin-mobile-no-auto-greeting') ||
       page.closest('.admin-mobile-no-auto-greeting') ||
       page.querySelector('.admin-wallet-detail') ||
+      page.querySelector('.admin-wd-detail') ||
       document.body.classList.contains('admin-dashboard') ||
       document.body.classList.contains('cashier-dashboard');
 

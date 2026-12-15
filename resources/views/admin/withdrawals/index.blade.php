@@ -24,6 +24,7 @@
 
 .withdrawal-row {
     transition: background 0.1s ease;
+    cursor: pointer;
 }
 .withdrawal-row:hover {
     background: var(--bg-hover);
@@ -625,14 +626,11 @@
                 <table class="table table-striped">
                     <thead>
                         <tr>
-                            <th>ID</th>
                             <th>Utilisateur</th>
-                            <th class="hidden sm:table-cell">Email</th>
                             <th>Montant</th>
                             <th class="hidden md:table-cell">Méthode</th>
                             <th>Statut</th>
                             <th class="hidden lg:table-cell">Date</th>
-                            <th class="text-right">Actions</th>
                         </tr>
                     </thead>
                     <tbody id="withdrawalsTableBody">

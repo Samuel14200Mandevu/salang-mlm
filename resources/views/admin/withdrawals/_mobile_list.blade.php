@@ -1,64 +1,55 @@
-{{-- Liste mobile (cartes) — sync AJAX via #withdrawalsMobileList --}}
-{{-- processing : --info/--info-light absents → --primary/--primary-light --}}
-<div id="withdrawalsMobileList" class="md:hidden space-y-3">
+{{-- Liste mobile (cartes Binance) — sync AJAX via #withdrawalsMobileList --}}
+<div id="withdrawalsMobileList" class="admin-wallet-list md:hidden">
     @forelse($withdrawals as $withdrawal)
         @php
+            $owner = $withdrawal->user;
+            $ownerName = $owner?->name ?? ('Utilisateur #' . $withdrawal->user_id);
+            $ownerEmail = $owner?->email ?? '';
+            $sponsorCode = $owner?->sponsor_id;
             $statusMap = [
-                'pending' => ['label' => 'En attente', 'token' => 'warning'],
-                'processing' => ['label' => 'En traitement', 'token' => 'primary'],
-                'approved' => ['label' => '2ᵉ validation', 'token' => 'primary'],
-                'completed' => ['label' => 'Terminé', 'token' => 'success'],
-                'failed' => ['label' => 'Échoué', 'token' => 'danger'],
+                'pending' => ['label' => 'En attente', 'class' => 'badge-warning'],
+                'processing' => ['label' => 'En traitement', 'class' => 'badge-info'],
+                'approved' => ['label' => '2ᵉ validation', 'class' => 'badge-info'],
+                'completed' => ['label' => 'Terminé', 'class' => 'badge-success'],
+                'failed' => ['label' => 'Échoué', 'class' => 'badge-danger'],
+                'rejected' => ['label' => 'Refusé', 'class' => 'badge-danger'],
+                'cancelled' => ['label' => 'Annulé', 'class' => 'badge-secondary'],
             ];
-            $status = $statusMap[$withdrawal->status] ?? ['label' => ucfirst((string) $withdrawal->status), 'token' => 'neutral'];
+            $status = $statusMap[$withdrawal->status] ?? [
+                'label' => ucfirst((string) $withdrawal->status),
+                'class' => 'badge-secondary',
+            ];
         @endphp
-        <x-ui.list-card
-            :title="$withdrawal->user?->name ?? ('Utilisateur #' . $withdrawal->user_id)"
-            :subtitle="($withdrawal->user?->email ?? '') . ' · ' . ucfirst((string) ($withdrawal->method ?? 'N/A')) . ' · ' . $withdrawal->created_at->format('d/m/Y H:i')"
-            :amount="number_format($withdrawal->amount, 2) . ' $'"
-        >
-            <x-slot:status>
-                <span @class([
-                    'inline-flex items-center rounded-md px-2 py-0.5 text-xs font-semibold',
-                    'text-[var(--warning)] bg-[var(--warning-light)]' => $status['token'] === 'warning',
-                    'text-[var(--primary)] bg-[var(--primary-light)]' => $status['token'] === 'primary',
-                    'text-[var(--success)] bg-[var(--success-light)]' => $status['token'] === 'success',
-                    'text-[var(--danger)] bg-[var(--danger-light)]' => $status['token'] === 'danger',
-                    'text-[var(--text-secondary)] bg-[var(--bg-secondary)]' => $status['token'] === 'neutral',
-                ])>{{ $status['label'] }}</span>
-            </x-slot:status>
-            <x-slot:actions>
-                <a href="{{ route('admin.withdrawals.show', $withdrawal->id) }}"
-                   class="btn btn-outline btn-sm btn-icon"
-                   title="Voir">
-                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2" aria-hidden="true">
-                        <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/>
-                        <path stroke-linecap="round" stroke-linejoin="round" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/>
+        <a href="{{ route('admin.withdrawals.show', $withdrawal->id) }}" class="admin-wallet-card">
+            <div class="admin-wallet-card__main">
+                <div class="admin-wallet-card__avatar" aria-hidden="true">
+                    {{ strtoupper(substr($ownerName, 0, 1)) }}
+                </div>
+                <div class="admin-wallet-card__text">
+                    <span class="admin-wallet-card__name">{{ $ownerName }}</span>
+                    @if($ownerEmail !== '')
+                        <span class="admin-wallet-card__email" title="{{ $ownerEmail }}">{{ $ownerEmail }}</span>
+                    @endif
+                </div>
+                <div class="admin-wallet-card__balance-wrap">
+                    <span class="admin-wallet-card__balance">${{ number_format((float) $withdrawal->amount, 2) }}</span>
+                    <svg class="admin-wallet-card__chevron" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2" aria-hidden="true">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7"/>
                     </svg>
-                </a>
-                @if(in_array($withdrawal->status, ['pending', 'processing', 'approved'], true))
-                    <form action="{{ route('admin.withdrawals.approve', $withdrawal->id) }}" method="POST" class="inline">
-                        @csrf
-                        <button type="submit"
-                                class="btn btn-success btn-sm btn-icon"
-                                onclick="return confirm('{{ $withdrawal->awaitsSecondApproval() ? 'Confirmer le paiement (2ᵉ validation) ?' : 'Approuver ce retrait ?' }}')"
-                                title="{{ $withdrawal->awaitsSecondApproval() ? '2ᵉ validation' : 'Approuver' }}">
-                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2" aria-hidden="true">
-                                <path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/>
-                            </svg>
-                        </button>
-                    </form>
-                    <button type="button"
-                            onclick="openRejectModal({{ Js::from((string) $withdrawal->id) }})"
-                            class="btn btn-danger btn-sm btn-icon"
-                            title="Rejeter">
-                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2" aria-hidden="true">
-                            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/>
-                        </svg>
-                    </button>
+                </div>
+            </div>
+            <div class="admin-wallet-card__meta">
+                <span class="admin-wallet-card__code">#{{ $withdrawal->id }}</span>
+                @if($sponsorCode)
+                    <span class="admin-wallet-card__chip">{{ $sponsorCode }}</span>
                 @endif
-            </x-slot:actions>
-        </x-ui.list-card>
+                <span class="admin-wallet-card__chip">{{ ucfirst((string) ($withdrawal->method ?? 'N/A')) }}</span>
+                <span class="admin-wallet-card__chip">{{ $withdrawal->created_at->format('d/m/Y') }}</span>
+                <span class="admin-wallet-card__status badge {{ $status['class'] }}">
+                    {{ $status['label'] }}
+                </span>
+            </div>
+        </a>
     @empty
         <x-ui.empty-state
             title="Aucun retrait"
