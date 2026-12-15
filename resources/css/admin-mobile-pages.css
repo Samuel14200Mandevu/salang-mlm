@@ -1309,18 +1309,23 @@
 }
 
 /* —— Détail portefeuille (style Binance / fintech) —— */
-.admin-app .admin-wallet-detail__top {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 0.75rem;
-}
-
 .admin-app .admin-wallet-detail__identity {
   display: flex;
   align-items: center;
   gap: 0.65rem;
   min-width: 0;
+}
+
+.admin-app .admin-wallet-detail__identity-main {
+  flex: 1;
+  min-width: 0;
+}
+
+.admin-app .admin-wallet-detail__identity-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
 }
 
 .admin-app .admin-wallet-detail__back {
@@ -1343,6 +1348,10 @@
   color: var(--text-primary);
   line-height: 1.25;
   margin: 0;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 @media (min-width: 640px) {

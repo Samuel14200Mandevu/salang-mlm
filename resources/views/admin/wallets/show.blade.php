@@ -19,26 +19,26 @@
 
 <div class="admin-wallet-detail space-y-4 sm:space-y-5" x-data="{ adjustOpen: {{ $errors->any() ? 'true' : 'false' }} }">
 
-    <div class="admin-wallet-detail__top animate-fadeInUp">
-        <div class="admin-wallet-detail__identity">
-            <a href="{{ route('admin.wallets') }}" class="admin-wallet-detail__back" title="Retour" aria-label="Retour">
-                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2" aria-hidden="true">
-                    <path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7"/>
-                </svg>
-            </a>
-            <div class="min-w-0">
+    <div class="admin-wallet-detail__identity animate-fadeInUp">
+        <a href="{{ route('admin.wallets') }}" class="admin-wallet-detail__back" title="Retour" aria-label="Retour">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2" aria-hidden="true">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7"/>
+            </svg>
+        </a>
+        <div class="admin-wallet-detail__identity-main min-w-0">
+            <div class="admin-wallet-detail__identity-row">
                 <h1 class="admin-wallet-detail__title">{{ $ownerName }}</h1>
-                <p class="admin-wallet-detail__sub">
-                    @if($memberCode)
-                        <span class="admin-wallet-detail__code">{{ $memberCode }}</span>
-                    @endif
-                    <span>{{ $owner?->email }}</span>
-                </p>
+                <span class="admin-wallet-detail__status {{ $isActive ? 'is-active' : 'is-blocked' }}">
+                    {{ $isActive ? 'Actif' : 'Bloqué' }}
+                </span>
             </div>
+            <p class="admin-wallet-detail__sub">
+                @if($memberCode)
+                    <span class="admin-wallet-detail__code">{{ $memberCode }}</span>
+                @endif
+                <span>{{ $owner?->email }}</span>
+            </p>
         </div>
-        <span class="admin-wallet-detail__status {{ $isActive ? 'is-active' : 'is-blocked' }}">
-            {{ $isActive ? 'Actif' : 'Bloqué' }}
-        </span>
     </div>
 
     @if(session('success'))
