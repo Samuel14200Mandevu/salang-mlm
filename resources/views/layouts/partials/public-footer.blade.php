@@ -28,7 +28,7 @@
                     <a href="{{ url('/?site=1') }}">Accueil</a>
                     <a href="{{ route('site.about') }}">À propos</a>
                     <a href="{{ route('site.offer') }}">Offre</a>
-                    <a href="{{ route('site.remuneration') }}">Règles d’exploration</a>
+                    <a href="{{ route('site.remuneration') }}">Rémunération</a>
                     <a href="{{ route('contact') }}">Contact</a>
                 </nav>
             </div>

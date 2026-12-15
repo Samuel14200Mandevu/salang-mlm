@@ -75,7 +75,7 @@
 
                 <div class="public-contact-aside__links">
                     <a href="{{ asset('docs/livret-salang-international.pdf') }}" class="public-btn-secondary" target="_blank" rel="noopener">Livret PDF</a>
-                    <a href="{{ route('site.remuneration') }}" class="public-contact-aside__textlink">Voir les règles d’exploration →</a>
+                    <a href="{{ route('site.remuneration') }}" class="public-contact-aside__textlink">Voir la rémunération →</a>
                     <a href="{{ route('register') }}" class="public-contact-aside__textlink">Adhérer — {{ $site['membership_fee_usd'] }}&nbsp;USD →</a>
                 </div>
             </aside>
