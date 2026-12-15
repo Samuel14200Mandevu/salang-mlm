@@ -281,35 +281,57 @@
     font-size: 0.75rem;
   }
 
-  .member-app .commissions-type-hub__grid {
-    display: flex;
-    flex-direction: column;
-    gap: 0.45rem;
+  .member-app .commissions-type-hub__grid,
+  .member-app .commissions-type-hub__grid--4,
+  .member-app .commissions-type-hub__grid--5,
+  .member-app .commissions-type-hub__grid--6 {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.5rem;
   }
 
   .member-app .commissions-type-card {
-    min-height: 0;
-    gap: 0.55rem;
-    padding: 0.75rem 0.65rem 0.75rem 0.7rem;
+    flex-direction: column;
+    align-items: flex-start;
+    justify-content: space-between;
+    min-height: 5.1rem;
+    gap: 0.35rem;
+    padding: 0.7rem 0.65rem 0.65rem;
     border-radius: 12px;
+    position: relative;
+  }
+
+  .member-app .commissions-type-card__text {
+    width: 100%;
+    padding-right: 1rem;
   }
 
   .member-app .commissions-type-card__label {
-    font-size: 0.8125rem;
+    font-size: 0.6875rem;
+    font-weight: 650;
+    letter-spacing: 0.02em;
+    line-height: 1.25;
   }
 
   .member-app .commissions-type-card__value {
-    margin-top: 0.1rem;
+    margin-top: 0.25rem;
     font-size: 1.05rem;
   }
 
   .member-app .commissions-type-card__meta {
-    font-size: 0.6875rem;
+    font-size: 0.625rem;
+    line-height: 1.3;
+  }
+
+  .member-app .commissions-type-card__chevron {
+    position: absolute;
+    top: 0.65rem;
+    right: 0.5rem;
   }
 
   .member-app .commissions-type-card__chevron svg {
-    width: 1.05rem;
-    height: 1.05rem;
+    width: 0.95rem;
+    height: 0.95rem;
   }
 
   .member-app .commissions-hub-hint {
