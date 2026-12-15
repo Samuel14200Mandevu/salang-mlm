@@ -33,11 +33,10 @@
             <span class="text-[10px] text-[var(--text-secondary)] block">
                 @if($owner?->sponsor_id)
                     <span class="font-mono font-semibold text-[var(--color-primary-600)]">{{ $owner->sponsor_id }}</span>
-                    ·
+                    @if($owner?->email) · @endif
                 @endif
-                #{{ $withdrawal->id }}
                 @if($owner?->email)
-                    · {{ $owner->email }}
+                    {{ $owner->email }}
                 @endif
             </span>
         </td>

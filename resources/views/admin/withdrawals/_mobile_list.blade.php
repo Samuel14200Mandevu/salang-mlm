@@ -39,9 +39,8 @@
                 </div>
             </div>
             <div class="admin-wallet-card__meta">
-                <span class="admin-wallet-card__code">#{{ $withdrawal->id }}</span>
                 @if($sponsorCode)
-                    <span class="admin-wallet-card__chip">{{ $sponsorCode }}</span>
+                    <span class="admin-wallet-card__code">{{ $sponsorCode }}</span>
                 @endif
                 <span class="admin-wallet-card__chip">{{ ucfirst((string) ($withdrawal->method ?? 'N/A')) }}</span>
                 <span class="admin-wallet-card__chip">{{ $withdrawal->created_at->format('d/m/Y') }}</span>

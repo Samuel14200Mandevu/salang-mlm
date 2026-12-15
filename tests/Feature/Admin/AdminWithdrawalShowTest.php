@@ -75,7 +75,8 @@ class AdminWithdrawalShowTest extends TestCase
         $response->assertSee('data-wallet-tx-open', false);
         $response->assertSee('data-wallet-tx-sheet', false);
         $response->assertSee('data-wallet-tx-action', false);
-        $response->assertSee('#'.$other->id, false);
+        $response->assertSee('Guichet', false);
+        $response->assertDontSee('#'.$other->id, false);
     }
 
     public function test_admin_withdrawal_show_parses_guichet_notes_into_facts(): void

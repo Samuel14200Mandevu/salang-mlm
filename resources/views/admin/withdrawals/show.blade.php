@@ -49,9 +49,8 @@
                 @if($memberCode)
                     <span class="admin-wallet-banner-code">{{ $memberCode }}</span>
                 @endif
-                #{{ $withdrawal->id }}
                 @if($owner?->email)
-                    · {{ $owner->email }}
+                    {{ $memberCode ? '· ' : '' }}{{ $owner->email }}
                 @endif
             </p>
         </div>
@@ -243,9 +242,10 @@
                 @foreach($userWithdrawals as $other)
                     @php
                         $otherPayload = $other->memberDetailPayload();
-                        $otherPayload['title'] = 'Retrait #'.$other->id;
-                        $otherPayload['subtitle'] = ($statusLabels[$other->status] ?? ucfirst((string) $other->status))
-                            .' · '.ucfirst((string) ($other->method ?? 'N/A'));
+                        $otherMethod = ucfirst((string) ($other->method ?? 'N/A'));
+                        $otherStatus = $statusLabels[$other->status] ?? ucfirst((string) $other->status);
+                        $otherPayload['title'] = 'Retrait '.$otherMethod;
+                        $otherPayload['subtitle'] = $otherStatus.' · '.$other->created_at->format('d/m/Y H:i');
                         $otherPayload['detailsTitle'] = 'Détails du retrait';
                         $otherPayload['typeLabel'] = 'Méthode';
                         $otherPayload['actionHref'] = route('admin.withdrawals.show', $other->id);
@@ -260,12 +260,11 @@
                             <span class="admin-wallet-tx__icon" style="background: #f59e0b;">R</span>
                             <div class="admin-wallet-tx__body">
                                 <p class="admin-wallet-tx__title">
-                                    #{{ $other->id }}
-                                    <span class="admin-wallet-tx__status">· {{ $statusLabels[$other->status] ?? ucfirst((string) $other->status) }}</span>
+                                    {{ $otherMethod }}
+                                    <span class="admin-wallet-tx__status">· {{ $otherStatus }}</span>
                                 </p>
                                 <p class="admin-wallet-tx__meta">
                                     {{ $other->created_at->format('d/m/Y H:i') }}
-                                    · {{ ucfirst((string) ($other->method ?? 'N/A')) }}
                                 </p>
                             </div>
                             <span class="admin-wallet-tx__amount is-debit tabular-nums">
