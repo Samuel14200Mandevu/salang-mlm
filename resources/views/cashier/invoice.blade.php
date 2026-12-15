@@ -633,7 +633,7 @@ BOUTONS D'ACTION
     <button onclick="window.print()" class="btn btn-print">
          Imprimer
     </button>
-    <a href="{{ route('cashier.orders') }}" class="btn btn-back">
+    <a href="{{ $backUrl ?? route('cashier.orders') }}" class="btn btn-back">
         ↩ Retour
     </a>
 </div>

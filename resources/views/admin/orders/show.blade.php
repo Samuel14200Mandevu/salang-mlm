@@ -358,7 +358,7 @@
             <p class="text-sm text-[var(--text-secondary)] mt-0.5">Détails de la commande</p>
         </div>
         <div class="flex gap-1.5 sm:gap-2 flex-wrap">
-            <a href="{{ route('admin.orders.invoice', $order) }}" class="btn btn-primary btn-sm btn-round-icon" title="Facture" aria-label="Facture">
+            <a href="{{ route('admin.orders.invoice', $order) }}" class="btn btn-primary btn-sm btn-round-icon" title="Facture" aria-label="Facture" target="_blank" rel="noopener">
                 <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2" aria-hidden="true">
                     <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v16h16V4H4zm2 2h12v12H6V6zm2 2h8v8H8V8z"/>
                 </svg>
