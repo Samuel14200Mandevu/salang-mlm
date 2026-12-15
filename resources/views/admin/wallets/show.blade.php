@@ -36,38 +36,9 @@
                 </p>
             </div>
         </div>
-        <div class="admin-wallet-detail__tools">
-            <span class="admin-wallet-detail__status {{ $isActive ? 'is-active' : 'is-blocked' }}">
-                {{ $isActive ? 'Actif' : 'Bloqué' }}
-            </span>
-            <button type="button" class="admin-wallet-detail__tool" @click="adjustOpen = true" title="Ajuster" aria-label="Ajuster">
-                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2" aria-hidden="true">
-                    <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4"/>
-                </svg>
-            </button>
-            <a href="{{ route('admin.wallets.toggle-status', $wallet->id) }}"
-               class="admin-wallet-detail__tool {{ $isActive ? 'is-danger' : 'is-success' }}"
-               title="{{ $isActive ? 'Bloquer' : 'Débloquer' }}"
-               aria-label="{{ $isActive ? 'Bloquer' : 'Débloquer' }}"
-               onclick="return confirm('{{ $isActive ? 'Bloquer ce portefeuille ?' : 'Débloquer ce portefeuille ?' }}')">
-                @if($isActive)
-                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2" aria-hidden="true">
-                        <path stroke-linecap="round" stroke-linejoin="round" d="M18.364 18.364A9 9 0 005.636 5.636m12.728 12.728A9 9 0 015.636 5.636m12.728 12.728L5.636 5.636"/>
-                    </svg>
-                @else
-                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2" aria-hidden="true">
-                        <path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/>
-                    </svg>
-                @endif
-            </a>
-            @if($owner)
-                <a href="{{ route('admin.users.show', $owner->id) }}" class="admin-wallet-detail__tool" title="Profil" aria-label="Profil">
-                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2" aria-hidden="true">
-                        <path stroke-linecap="round" stroke-linejoin="round" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z"/>
-                    </svg>
-                </a>
-            @endif
-        </div>
+        <span class="admin-wallet-detail__status {{ $isActive ? 'is-active' : 'is-blocked' }}">
+            {{ $isActive ? 'Actif' : 'Bloqué' }}
+        </span>
     </div>
 
     @if(session('success'))
@@ -82,9 +53,40 @@
         </div>
     @endif
 
-    {{-- Hero solde --}}
+    {{-- Hero solde + actions dans le même bloc --}}
     <section class="admin-wallet-hero animate-fadeInUp">
-        <p class="admin-wallet-hero__label">Solde disponible</p>
+        <div class="admin-wallet-hero__head">
+            <p class="admin-wallet-hero__label">Solde disponible</p>
+            <div class="admin-wallet-detail__tools">
+                <button type="button" class="admin-wallet-detail__tool" @click="adjustOpen = true" title="Ajuster" aria-label="Ajuster">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2" aria-hidden="true">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4"/>
+                    </svg>
+                </button>
+                <a href="{{ route('admin.wallets.toggle-status', $wallet->id) }}"
+                   class="admin-wallet-detail__tool {{ $isActive ? 'is-danger' : 'is-success' }}"
+                   title="{{ $isActive ? 'Bloquer' : 'Débloquer' }}"
+                   aria-label="{{ $isActive ? 'Bloquer' : 'Débloquer' }}"
+                   onclick="return confirm('{{ $isActive ? 'Bloquer ce portefeuille ?' : 'Débloquer ce portefeuille ?' }}')">
+                    @if($isActive)
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2" aria-hidden="true">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M18.364 18.364A9 9 0 005.636 5.636m12.728 12.728A9 9 0 015.636 5.636m12.728 12.728L5.636 5.636"/>
+                        </svg>
+                    @else
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2" aria-hidden="true">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/>
+                        </svg>
+                    @endif
+                </a>
+                @if($owner)
+                    <a href="{{ route('admin.users.show', $owner->id) }}" class="admin-wallet-detail__tool" title="Profil" aria-label="Profil">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2" aria-hidden="true">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z"/>
+                        </svg>
+                    </a>
+                @endif
+            </div>
+        </div>
         <p class="admin-wallet-hero__balance tabular-nums">${{ number_format((float) $wallet->balance, 2) }}</p>
         <div class="admin-wallet-hero__row">
             <div>

@@ -1438,12 +1438,46 @@
   box-shadow: 0 10px 28px color-mix(in srgb, var(--primary) 28%, transparent);
 }
 
+.admin-app .admin-wallet-hero__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.65rem;
+  margin-bottom: 0.15rem;
+}
+
 .admin-app .admin-wallet-hero__label {
   margin: 0;
   font-size: 0.75rem;
   letter-spacing: 0.04em;
   text-transform: uppercase;
   color: rgba(255, 255, 255, 0.65);
+}
+
+.admin-app .admin-wallet-hero .admin-wallet-detail__tools {
+  margin: 0;
+}
+
+.admin-app .admin-wallet-hero .admin-wallet-detail__tool {
+  border-color: rgba(255, 255, 255, 0.28);
+  background: rgba(255, 255, 255, 0.14);
+  color: #fff;
+}
+
+.admin-app .admin-wallet-hero .admin-wallet-detail__tool:hover {
+  background: rgba(255, 255, 255, 0.24);
+}
+
+.admin-app .admin-wallet-hero .admin-wallet-detail__tool.is-danger {
+  color: #fecaca;
+  border-color: rgba(254, 202, 202, 0.45);
+  background: rgba(185, 28, 28, 0.28);
+}
+
+.admin-app .admin-wallet-hero .admin-wallet-detail__tool.is-success {
+  color: #bbf7d0;
+  border-color: rgba(187, 247, 208, 0.45);
+  background: rgba(28, 126, 74, 0.28);
 }
 
 .admin-app .admin-wallet-hero__balance {
