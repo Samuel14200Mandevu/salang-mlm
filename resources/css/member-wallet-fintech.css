@@ -986,6 +986,14 @@
   filter: brightness(0) invert(1);
 }
 
+/* iOS / WKWebView : logo un cran plus grand */
+@supports (-webkit-touch-callout: none) {
+  .member-app .member-wallet-bankcard__brand-logo {
+    height: 2.65rem;
+    max-width: 9.25rem;
+  }
+}
+
 .member-app .member-wallet-bankcard__brand-mark {
   width: auto;
   height: 1.55rem;
