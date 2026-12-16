@@ -878,7 +878,7 @@
   display: flex;
   flex-direction: column;
   justify-content: flex-start;
-  padding: 0.85rem 1rem 0.85rem;
+  padding: 0.95rem 1rem 0.7rem;
   border-radius: 0.95rem;
   overflow: hidden;
   -webkit-backface-visibility: hidden;
@@ -937,76 +937,23 @@
   position: absolute;
   inset: 0;
   pointer-events: none;
-  z-index: 0;
-  /* Éventail de lignes courbes premium (type NSIA Classic) */
-  opacity: 1;
-  background-image: url("/images/wallet/card-guilloche-lines.svg");
-  background-size: 128% 128%;
-  background-position: 18% 78%;
+  opacity: 0.72;
+  background-image: url("/images/wallet/card-guilloche.svg");
+  background-size: 118% 118%;
+  background-position: 42% 58%;
   background-repeat: no-repeat;
-  /* fondu haut : les traits restent élégants derrière le logo */
-  -webkit-mask-image: linear-gradient(180deg, transparent 0%, rgba(0, 0, 0, 0.45) 28%, #000 55%, #000 100%);
-  mask-image: linear-gradient(180deg, transparent 0%, rgba(0, 0, 0, 0.45) 28%, #000 55%, #000 100%);
-  mix-blend-mode: normal;
+  mix-blend-mode: soft-light;
 }
 
 .member-app .member-wallet-bankcard__shine {
   position: absolute;
   top: -28%;
   right: -18%;
-  z-index: 0;
   width: 58%;
   height: 72%;
   border-radius: 50%;
-  background: radial-gradient(circle, rgba(255, 255, 255, 0.26) 0%, transparent 68%);
+  background: radial-gradient(circle, rgba(255, 255, 255, 0.2) 0%, transparent 68%);
   pointer-events: none;
-}
-
-/* iOS / WKWebView : composition un peu plus marquée + air entre sections */
-@supports (-webkit-touch-callout: none) {
-  .member-app .member-wallet-bankcard__guilloche {
-    background-size: 132% 132%;
-    background-position: 12% 82%;
-  }
-
-  .member-app .member-wallet-bankcard__shine {
-    background: radial-gradient(circle, rgba(255, 255, 255, 0.32) 0%, transparent 70%);
-  }
-
-  @media (max-width: 767px) {
-    .member-app .member-wallet--fintech {
-      gap: 1.15rem;
-      padding-bottom: 1.35rem;
-    }
-
-    .member-app .member-wallet-bankcard {
-      margin: 0.7rem 0.15rem 0.95rem;
-    }
-
-    .member-app .member-wallet-action-cards {
-      margin-top: 0.7rem;
-      gap: 0.55rem;
-      padding-top: 0.45rem;
-    }
-
-    .member-app .member-wallet-salang-section {
-      margin-top: 0.85rem;
-    }
-
-    .member-app .member-wallet-salang-section__head {
-      margin-bottom: 0.75rem;
-    }
-
-    .member-app .member-wallet-salang-grid {
-      gap: 0.65rem;
-    }
-
-    body.member-app .main-content:has(.member-wallet--fintech),
-    body.member-app.cashier-app .main-content:has(.member-wallet--fintech) {
-      padding-bottom: calc(var(--mobile-nav-height, 7.5rem) + 2rem) !important;
-      scroll-padding-bottom: calc(var(--mobile-nav-height, 7.5rem) + 2rem);
-    }
-  }
 }
 
 .member-app .member-wallet-bankcard__row {
@@ -1032,8 +979,8 @@
 
 .member-app .member-wallet-bankcard__brand-logo {
   width: auto;
-  height: 2.25rem;
-  max-width: 8rem;
+  height: 1.85rem;
+  max-width: 6.75rem;
   object-fit: contain;
   opacity: 0.98;
   filter: brightness(0) invert(1);
@@ -1071,9 +1018,9 @@
   flex-direction: column;
   align-items: flex-start;
   justify-content: center;
-  gap: 0.45rem;
-  margin-top: 0.55rem;
-  margin-bottom: 0;
+  gap: 0.5rem;
+  margin-top: 1.15rem;
+  margin-bottom: 0.25rem;
   align-self: flex-start;
   width: auto;
   max-width: 100%;
@@ -1120,9 +1067,8 @@
   align-items: flex-end;
   justify-content: space-between;
   gap: 0.75rem;
-  /* Collé sous chip/numéro : plus de trou au milieu, air libre en bas de carte */
-  margin-top: 0.65rem;
-  padding-top: 0;
+  margin-top: auto;
+  padding-top: 0.55rem;
 }
 
 .member-app .member-wallet-bankcard__holder {
