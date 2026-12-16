@@ -979,13 +979,14 @@
 
 .member-app .member-wallet-bankcard__brand-logo {
   width: auto;
-  height: 2.55rem;
-  max-width: 9.5rem;
+  /* Android : taille comme la capture de référence */
+  height: 1.85rem;
+  max-width: 6.75rem;
   object-fit: contain;
-  opacity: 1;
-  /* Logo original forcé en blanc + ombre pour rester visible sur la carte */
-  -webkit-filter: brightness(0) invert(1) drop-shadow(0 1px 2px rgba(0, 0, 0, 0.45));
-  filter: brightness(0) invert(1) drop-shadow(0 1px 2px rgba(0, 0, 0, 0.45));
+  opacity: 0.98;
+  /* Logo original forcé en blanc */
+  -webkit-filter: brightness(0) invert(1) drop-shadow(0 1px 2px rgba(0, 0, 0, 0.4));
+  filter: brightness(0) invert(1) drop-shadow(0 1px 2px rgba(0, 0, 0, 0.4));
 }
 
 .member-app .member-wallet-bankcard__brand-mark {
@@ -997,17 +998,17 @@
 
 .member-app .member-wallet-bankcard__brand-text {
   display: block;
-  margin: 0;
+  margin-top: -0.12rem;
   font-size: 0.5625rem;
-  font-weight: 700;
+  font-weight: 600;
   letter-spacing: 0.14em;
   text-transform: uppercase;
   color: #fff;
   line-height: 1.1;
-  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.4);
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.35);
 }
 
-/* iOS / WKWebView : logo original un cran plus grand */
+/* iOS / WKWebView : logo un cran plus grand */
 @supports (-webkit-touch-callout: none) {
   .member-app .member-wallet-bankcard__brand-logo {
     height: 3.15rem;
