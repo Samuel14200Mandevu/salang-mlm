@@ -72,9 +72,10 @@ class WalletController extends Controller
         $wallet = Wallet::with(['user', 'user.rank', 'user.package'])
             ->findOrFail($id);
 
+        // Pas de pagination sur le détail (feed mobile + desktop)
         $transactions = Transaction::where('wallet_id', $id)
             ->orderBy('created_at', 'desc')
-            ->paginate(20);
+            ->get();
 
         $stats = [
             'total_deposited' => Transaction::where('wallet_id', $id)

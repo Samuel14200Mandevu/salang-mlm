@@ -126,7 +126,7 @@
                 <h2 class="admin-wallet-feed__title">Historique</h2>
                 <p class="admin-wallet-feed__sub">Opérations du portefeuille</p>
             </div>
-            <span class="admin-wallet-feed__badge">{{ $stats['transaction_count'] ?? $transactions->total() }}</span>
+            <span class="admin-wallet-feed__badge">{{ $stats['transaction_count'] ?? $transactions->count() }}</span>
         </div>
 
         @if($transactions->count() > 0)
@@ -175,11 +175,6 @@
             <p class="admin-wallet-feed__empty">Aucune transaction pour le moment.</p>
         @endif
 
-        @if($transactions instanceof \Illuminate\Pagination\LengthAwarePaginator && $transactions->hasPages())
-            <div class="mt-3">
-                <x-salang-pagination :paginator="$transactions" />
-            </div>
-        @endif
     </section>
 
     @include('wallet.partials.transaction-detail-sheet')
