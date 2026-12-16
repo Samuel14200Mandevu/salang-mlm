@@ -938,13 +938,15 @@
   inset: 0;
   pointer-events: none;
   z-index: 0;
-  /* Lignes courbes vectorielles (type NSIA) — pas un filigrane bitmap */
-  opacity: 0.9;
+  /* Éventail de lignes courbes premium (type NSIA Classic) */
+  opacity: 1;
   background-image: url("/images/wallet/card-guilloche-lines.svg");
-  background-size: 115% 115%;
-  background-position: 38% 62%;
+  background-size: 128% 128%;
+  background-position: 18% 78%;
   background-repeat: no-repeat;
-  /* traits déjà blancs : pas de mix-blend (Safari les faisait disparaître) */
+  /* fondu haut : les traits restent élégants derrière le logo */
+  -webkit-mask-image: linear-gradient(180deg, transparent 0%, rgba(0, 0, 0, 0.45) 28%, #000 55%, #000 100%);
+  mask-image: linear-gradient(180deg, transparent 0%, rgba(0, 0, 0, 0.45) 28%, #000 55%, #000 100%);
   mix-blend-mode: normal;
 }
 
@@ -956,20 +958,19 @@
   width: 58%;
   height: 72%;
   border-radius: 50%;
-  background: radial-gradient(circle, rgba(255, 255, 255, 0.22) 0%, transparent 68%);
+  background: radial-gradient(circle, rgba(255, 255, 255, 0.26) 0%, transparent 68%);
   pointer-events: none;
 }
 
-/* iOS / WKWebView : lignes un peu plus marquées + air entre sections */
+/* iOS / WKWebView : composition un peu plus marquée + air entre sections */
 @supports (-webkit-touch-callout: none) {
   .member-app .member-wallet-bankcard__guilloche {
-    opacity: 1;
-    background-size: 120% 120%;
-    background-position: 36% 68%;
+    background-size: 132% 132%;
+    background-position: 12% 82%;
   }
 
   .member-app .member-wallet-bankcard__shine {
-    background: radial-gradient(circle, rgba(255, 255, 255, 0.3) 0%, transparent 70%);
+    background: radial-gradient(circle, rgba(255, 255, 255, 0.32) 0%, transparent 70%);
   }
 
   @media (max-width: 767px) {
