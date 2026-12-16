@@ -462,13 +462,7 @@
         <x-ui.stat title="Actifs" :value="$activeWallets ?? 0" id="kpi-active" />
     </x-ui.stat-grid>
 
-    @include('admin.wallets._mobile_list', ['wallets' => $wallets])
-
-    <div id="paginationContainerMobile" class="md:hidden">
-        @if($wallets->hasPages())
-            <x-salang-pagination :paginator="$wallets" />
-        @endif
-    </div>
+    @include('admin.wallets._mobile_list', ['wallets' => $walletsAll ?? $wallets])
 
     <!-- Liste desktop -->
     <div class="card p-3 sm:p-4 animate-fadeInUp hidden md:block" style="animation-delay: 0.1s;">
@@ -547,7 +541,7 @@
         </div>
 
         @if($wallets->hasPages())
-            <x-salang-pagination :paginator="$wallets" id="paginationContainer" class="mt-3 sm:mt-4" />
+            <x-salang-pagination :paginator="$wallets" id="paginationContainer" class="mt-3 sm:mt-4 hidden md:block" />
         @endif
     </div>
 

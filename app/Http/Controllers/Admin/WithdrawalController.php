@@ -58,7 +58,10 @@ class WithdrawalController extends Controller
             $query->whereDate('created_at', '<=', $request->date_to);
         }
 
-        $withdrawals = $query->orderBy('created_at', 'desc')->paginate(20);
+        $query->orderBy('created_at', 'desc');
+        // Mobile : liste complète sans pagination ; desktop : pages de 20
+        $withdrawalsAll = (clone $query)->get();
+        $withdrawals = $query->paginate(20)->withQueryString();
 
         // Statistiques
         $stats = [
@@ -72,7 +75,7 @@ class WithdrawalController extends Controller
         // Méthodes disponibles pour le filtre
         $methods = Withdrawal::distinct()->pluck('method')->filter()->values();
 
-        return view('admin.withdrawals.index', compact('withdrawals', 'stats', 'methods'));
+        return view('admin.withdrawals.index', compact('withdrawals', 'withdrawalsAll', 'stats', 'methods'));
     }
 
     /**

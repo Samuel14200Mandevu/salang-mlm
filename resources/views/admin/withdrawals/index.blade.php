@@ -640,9 +640,9 @@
             </div>
         </div>
 
-        @include('admin.withdrawals._mobile_list', ['withdrawals' => $withdrawals])
+        @include('admin.withdrawals._mobile_list', ['withdrawals' => $withdrawalsAll ?? $withdrawals])
 
-        <x-salang-pagination :paginator="$withdrawals" id="paginationContainer" class="mt-3 sm:mt-4" />
+        <x-salang-pagination :paginator="$withdrawals" id="paginationContainer" class="mt-3 sm:mt-4 hidden md:block" />
     </div>
 
 </div>

@@ -43,7 +43,10 @@ class WalletController extends Controller
             $query->where('balance', '<=', $request->max_balance);
         }
 
-        $wallets = $query->orderBy('balance', 'desc')->paginate(20);
+        $query->orderBy('balance', 'desc');
+        // Mobile : liste complète sans pagination ; desktop : pages de 20
+        $walletsAll = (clone $query)->get();
+        $wallets = $query->paginate(20)->withQueryString();
 
         // Statistiques globales
         $totalWallets = Wallet::count();
@@ -53,6 +56,7 @@ class WalletController extends Controller
 
         return view('admin.wallets.index', compact(
             'wallets',
+            'walletsAll',
             'totalWallets',
             'totalBalance',
             'pendingBalance',
