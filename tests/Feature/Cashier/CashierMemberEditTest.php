@@ -45,9 +45,17 @@ class CashierMemberEditTest extends TestCase
                 'name' => 'Nouveau Nom',
                 'email' => 'nouveau@example.com',
                 'phone' => '0888111222',
+                'birth_date' => '1990-05-15',
+                'gender' => 'female',
                 'country' => 'RDC',
                 'city' => 'Kinshasa',
                 'address' => 'Avenue 1',
+                'profession' => 'Commerçante',
+                'identity_number' => 'ID-123',
+                'bank_name' => 'NSIA',
+                'account_number' => '001122',
+                'account_holder' => 'Nouveau Nom',
+                'mobile_money' => '0888111222',
             ])
             ->assertRedirect(route('cashier.members.show', $member->id));
 
@@ -56,6 +64,10 @@ class CashierMemberEditTest extends TestCase
         $this->assertSame('nouveau@example.com', $member->email);
         $this->assertSame('0888111222', $member->phone);
         $this->assertSame('Kinshasa', $member->city);
+        $this->assertSame('female', $member->gender);
+        $this->assertSame('NSIA', $member->bank_name);
+        $this->assertSame('001122', $member->account_number);
+        $this->assertSame('0888111222', $member->mobile_money);
     }
 
     public function test_cashier_cannot_edit_staff_user_via_members_route(): void

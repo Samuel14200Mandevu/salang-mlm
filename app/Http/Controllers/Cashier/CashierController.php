@@ -4054,13 +4054,22 @@ public function history(Request $request)
         $validated = $request->validate([
             'name' => 'required|string|max:255',
             'email' => 'required|email|unique:users,email,'.$member->id,
-            'phone' => 'nullable|string|max:20',
-            'country' => 'nullable|string|max:100',
-            'city' => 'nullable|string|max:100',
-            'address' => 'nullable|string|max:500',
+            'phone' => 'required|string|max:20',
+            'birth_date' => 'nullable|date',
+            'gender' => 'nullable|string|in:male,female',
+            'address' => 'nullable|string|max:255',
+            'city' => 'nullable|string|max:255',
+            'country' => 'nullable|string|max:255',
+            'profession' => 'nullable|string|max:255',
+            'identity_number' => 'nullable|string|max:100',
+            'bank_name' => 'nullable|string|max:100',
+            'account_number' => 'nullable|string|max:100',
+            'account_holder' => 'nullable|string|max:255',
+            'mobile_money' => 'nullable|string|max:50',
             'password' => 'nullable|string|min:8|confirmed',
         ], [
             'email.unique' => 'Cet email est déjà utilisé.',
+            'phone.required' => 'Le téléphone est obligatoire.',
             'password.min' => 'Le mot de passe doit contenir au moins 8 caractères.',
             'password.confirmed' => 'La confirmation du mot de passe ne correspond pas.',
         ]);
@@ -4068,15 +4077,31 @@ public function history(Request $request)
         $data = [
             'name' => $validated['name'],
             'email' => $validated['email'],
-            'phone' => $validated['phone'] ?: null,
-            'country' => $validated['country'] ?: null,
-            'city' => $validated['city'] ?: null,
+            'phone' => $validated['phone'],
+            'birth_date' => $validated['birth_date'] ?? null,
+            'gender' => $validated['gender'] ?? null,
             'address' => $validated['address'] ?: null,
+            'city' => $validated['city'] ?: null,
+            'country' => $validated['country'] ?: null,
+            'profession' => $validated['profession'] ?: null,
+            'identity_number' => $validated['identity_number'] ?: null,
+            'bank_name' => $validated['bank_name'] ?: null,
+            'account_number' => $validated['account_number'] ?: null,
+            'account_holder' => $validated['account_holder'] ?: null,
+            'mobile_money' => $validated['mobile_money'] ?: null,
         ];
 
         if (! empty($validated['password'])) {
             $data['password'] = Hash::make($validated['password']);
         }
+
+        // Colonnes absentes selon l’environnement (ex. SQLite tests sans profil étendu).
+        $userColumns = array_flip(Schema::getColumnListing('users'));
+        $data = array_filter(
+            $data,
+            static fn ($value, $key) => isset($userColumns[$key]),
+            ARRAY_FILTER_USE_BOTH
+        );
 
         $member->update($data);
 
