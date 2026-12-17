@@ -4035,6 +4035,63 @@ public function history(Request $request)
     }
 
     /**
+     * Formulaire d’édition des informations membre (caisse).
+     */
+    public function memberEdit($id)
+    {
+        $member = $this->cashierMembersQuery()->findOrFail($id);
+
+        return view('cashier.members.edit', compact('member'));
+    }
+
+    /**
+     * Mettre à jour les informations de contact d’un membre (sans toucher grade / parrain / package).
+     */
+    public function memberUpdate(Request $request, $id)
+    {
+        $member = $this->cashierMembersQuery()->findOrFail($id);
+
+        $validated = $request->validate([
+            'name' => 'required|string|max:255',
+            'email' => 'required|email|unique:users,email,'.$member->id,
+            'phone' => 'nullable|string|max:20',
+            'country' => 'nullable|string|max:100',
+            'city' => 'nullable|string|max:100',
+            'address' => 'nullable|string|max:500',
+            'password' => 'nullable|string|min:8|confirmed',
+        ], [
+            'email.unique' => 'Cet email est déjà utilisé.',
+            'password.min' => 'Le mot de passe doit contenir au moins 8 caractères.',
+            'password.confirmed' => 'La confirmation du mot de passe ne correspond pas.',
+        ]);
+
+        $data = [
+            'name' => $validated['name'],
+            'email' => $validated['email'],
+            'phone' => $validated['phone'] ?: null,
+            'country' => $validated['country'] ?: null,
+            'city' => $validated['city'] ?: null,
+            'address' => $validated['address'] ?: null,
+        ];
+
+        if (! empty($validated['password'])) {
+            $data['password'] = Hash::make($validated['password']);
+        }
+
+        $member->update($data);
+
+        Log::info('Membre modifié par caissier', [
+            'member_id' => $member->id,
+            'cashier_id' => auth()->id(),
+            'fields' => array_keys($data),
+        ]);
+
+        return redirect()
+            ->route('cashier.members.show', $member->id)
+            ->with('success', 'Informations du membre mises à jour.');
+    }
+
+    /**
      * Commandes d'un membre
      */
     public function memberOrders($id)

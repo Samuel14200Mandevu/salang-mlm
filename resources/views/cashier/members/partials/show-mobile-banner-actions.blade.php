@@ -16,6 +16,11 @@
             <path d="M16 21V5a2 2 0 00-2-2h-4a2 2 0 00-2 2v16"/>
         </svg>
     </a>
+    <a href="{{ route('cashier.members.edit', $member->id) }}" class="btn btn-outline btn-sm btn-round-icon" title="Modifier" aria-label="Modifier">
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2" aria-hidden="true">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M11 5H6a2 2 0 00 0-2 2v11a2 2 0 0 0 2 2h11a2 2 0 0 0 2-2v-5m-1.414-9.414a2 2 0 1 1 2.828 2.828L11.828 15H9v-2.828l8.586-8.586z"/>
+        </svg>
+    </a>
     <button type="button" id="btnPrintAdhesionMobile" class="btn btn-pdf-icon btn-sm btn-round-icon" title="Adhésion PDF" aria-label="Adhésion PDF">
         <x-pdf-icon />
     </button>

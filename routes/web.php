@@ -491,6 +491,8 @@ Route::middleware(['auth', 'active'])->prefix('cashier')->name('cashier.')->grou
     Route::get('/check-member-code', [CashierController::class, 'checkMemberCode'])->name('check-member-code');         
     Route::get('/search-sponsors', [CashierController::class, 'searchSponsors'])->name('search-sponsors');
     Route::get('/members/{member}', [CashierController::class, 'memberShow'])->name('members.show');
+    Route::get('/members/{member}/edit', [CashierController::class, 'memberEdit'])->name('members.edit');
+    Route::put('/members/{member}', [CashierController::class, 'memberUpdate'])->name('members.update');
     Route::get('/members/{member}/commissions', [CashierController::class, 'memberCommissions'])->name('members.commissions');
     Route::get('/members/{member}/orders', [CashierController::class, 'memberOrders'])->name('members.orders');
     Route::get('/members/{id}/adhesion-pdf', [CashierController::class, 'generateAdhesionForm'])->name('members.adhesion-pdf');

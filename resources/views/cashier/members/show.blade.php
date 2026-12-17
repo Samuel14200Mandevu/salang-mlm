@@ -49,6 +49,12 @@
                 </svg>
                 Commandes
             </a>
+            <a href="{{ route('cashier.members.edit', $member->id) }}" class="btn btn-outline btn-sm">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M11 5H6a2 2 0 0 0-2 2v11a2 2 0 0 0 2 2h11a2 2 0 0 0 2-2v-5m-1.414-9.414a2 2 0 1 1 2.828 2.828L11.828 15H9v-2.828l8.586-8.586z"/>
+                </svg>
+                Modifier
+            </a>
             <button type="button" id="btnPrintAdhesion" class="btn btn-outline btn-sm">
                 <x-pdf-icon class="w-4 h-4" />
                 Adhésion PDF
@@ -125,7 +131,10 @@
     </div>
 
     <div class="admin-section md:hidden">
-        <h2 class="admin-section__title">Informations</h2>
+        <div class="flex items-center justify-between gap-2 mb-2">
+            <h2 class="admin-section__title mb-0">Informations</h2>
+            <a href="{{ route('cashier.members.edit', $member->id) }}" class="btn btn-outline btn-sm">Modifier</a>
+        </div>
         <div class="card">
             <div class="info-row">
                 <span class="label">Téléphone</span>
@@ -194,6 +203,7 @@
                             @if($roleName != 'user')
                                 <span class="badge badge-primary">{{ ucfirst(str_replace('_', ' ', $roleName)) }}</span>
                             @endif
+                            <a href="{{ route('cashier.members.edit', $member->id) }}" class="btn btn-outline btn-sm ml-1">Modifier</a>
                         </div>
                     </div>
                 </div>
