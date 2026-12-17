@@ -38,6 +38,8 @@ class CashierMemberEditTest extends TestCase
             ->get(route('cashier.members.edit', $member->id))
             ->assertOk()
             ->assertSee('Modifier le membre')
+            ->assertSee('Informations personnelles')
+            ->assertSee('Coordonnées bancaires')
             ->assertSee('Ancien Nom');
 
         $this->actingAs($cashier)

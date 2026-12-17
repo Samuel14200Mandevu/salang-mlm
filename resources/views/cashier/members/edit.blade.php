@@ -7,29 +7,14 @@
     $birthDate = old('birth_date', optional($member->birth_date)->toDateString());
     $gender = old('gender', $member->gender);
 @endphp
-<div class="max-w-3xl mx-auto space-y-4">
+<div class="space-y-4 sm:space-y-6">
 
-    <div class="admin-page-header page-header md:hidden animate-fadeInUp">
-        <div class="admin-mobile-page-head is-mobile-banner">
-            <div class="admin-title-banner__text">
-                <h1 class="page-title">Modifier</h1>
-                <p class="page-subtitle">{{ $member->name }} · {{ $member->sponsor_id ?? ('#'.$member->id) }}</p>
-            </div>
-            <div class="admin-title-banner__tools admin-title-banner__tools--member-show">
-                <a href="{{ route('cashier.members.show', $member->id) }}" class="btn btn-outline btn-sm btn-round-icon" title="Retour" aria-label="Retour">
-                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2" aria-hidden="true">
-                        <path stroke-linecap="round" stroke-linejoin="round" d="M10 19l-7-7m0 0l7-7m-7 7h18"/>
-                    </svg>
-                </a>
-            </div>
-        </div>
-    </div>
-
-    <div class="hidden md:flex items-center justify-between gap-3">
-        <div>
+    {{-- EN-TÊTE (comme adhésion) --}}
+    <div class="flex flex-wrap items-center justify-between gap-3">
+        <div class="min-w-0">
             <h1 class="text-xl sm:text-2xl font-bold text-[var(--text-primary)]">Modifier le membre</h1>
             <p class="text-sm text-[var(--text-secondary)] mt-0.5">
-                {{ $member->name }} · {{ $member->sponsor_id ?? ('#'.$member->id) }}
+                Informations personnelles et coordonnées · {{ $member->sponsor_id ?? ('#'.$member->id) }}
             </p>
         </div>
         <a href="{{ route('cashier.members.show', $member->id) }}" class="btn btn-outline btn-sm">← Retour</a>
@@ -45,11 +30,11 @@
         </div>
     @endif
 
-    <form method="POST" action="{{ route('cashier.members.update', $member->id) }}" class="space-y-4">
+    <form method="POST" action="{{ route('cashier.members.update', $member->id) }}">
         @csrf
         @method('PUT')
 
-        {{-- Informations personnelles (comme adhésion) --}}
+        {{-- Informations personnelles --}}
         <div class="form-section">
             <div class="form-section-title">
                 <svg fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2" aria-hidden="true">
@@ -125,7 +110,7 @@
             </div>
         </div>
 
-        {{-- Coordonnées bancaires (comme adhésion) --}}
+        {{-- Coordonnées bancaires --}}
         <div class="form-section">
             <div class="form-section-title">
                 <svg fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2" aria-hidden="true">
@@ -157,6 +142,7 @@
             </div>
         </div>
 
+        {{-- Mot de passe optionnel --}}
         <div class="form-section">
             <div class="form-section-title">
                 <svg fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2" aria-hidden="true">
@@ -164,7 +150,7 @@
                 </svg>
                 Mot de passe (optionnel)
             </div>
-            <p class="text-xs text-[var(--text-secondary)] mb-3">Laissez vide pour ne pas changer le mot de passe.</p>
+            <p class="help-text" style="margin-bottom: 0.75rem;">Laissez vide pour ne pas changer le mot de passe.</p>
             <div class="form-row">
                 <div class="form-group">
                     <label for="password">Nouveau mot de passe</label>
@@ -177,13 +163,13 @@
             </div>
         </div>
 
-        <div class="flex flex-wrap gap-2">
+        <div class="flex flex-wrap gap-2 pb-2">
             <button type="submit" class="btn btn-primary">Enregistrer</button>
             <a href="{{ route('cashier.members.show', $member->id) }}" class="btn btn-outline">Annuler</a>
         </div>
     </form>
 
-    <p class="text-xs text-[var(--text-tertiary)]">
+    <p class="text-xs text-[var(--text-tertiary)] pb-4">
         Code membre, grade, package et parrain ne sont pas modifiables ici — demandez à un administrateur si besoin.
     </p>
 </div>
