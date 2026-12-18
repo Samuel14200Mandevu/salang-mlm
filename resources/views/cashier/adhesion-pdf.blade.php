@@ -12,14 +12,18 @@
             font-size: 12px;
             color: #111;
             line-height: 1.45;
-            padding: 8px 18px 10px 18px;
+            padding: 0;
+            margin: 0;
             background: #fff;
         }
 
         @include('partials.pdf._styles')
+        @include('partials.pdf._letterhead_full_bleed')
 
-        .salang-letterhead--compact {
-            margin-bottom: 4px;
+        .salang-letterhead__img {
+            height: 300px !important;
+            min-height: 300px;
+            max-height: 300px;
         }
         .salang-pdf-footer {
             margin-top: 10px;
@@ -139,19 +143,24 @@
 
         @page {
             size: A4 portrait;
-            margin: 8mm 10mm 9mm 10mm;
+            margin: 0 0 12mm 0;
         }
 
         @media print {
-            body { padding: 0; }
+            body { padding: 0; margin: 0; }
             .no-print { display: none !important; }
+            @page {
+                size: A4 portrait;
+                margin: 0 0 12mm 0;
+            }
         }
     </style>
 </head>
 <body>
-<div class="page-content">
 
-    @include('partials.pdf.letterhead', ['letterheadCompact' => true])
+@include('partials.pdf.letterhead', ['letterheadCompact' => false, 'letterheadImgHeight' => 300])
+
+<div class="page-content page-content-padded">
 
     <div class="main-title">Formulaire d'Adhésion</div>
     <div class="main-title-rule"></div>
