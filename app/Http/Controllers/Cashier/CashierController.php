@@ -4679,6 +4679,7 @@ public function generateAdhesionForm($id)
             'sponsor' => $sponsor,
             'metadata' => $metadata,
             'logoBase64' => $this->loadPdfLogoBase64(),
+            'letterheadBase64' => $this->loadPdfLetterheadBase64(),
             'date' => now(),
         ];
 

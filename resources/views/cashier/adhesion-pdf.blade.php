@@ -18,12 +18,29 @@
         }
 
         @include('partials.pdf._styles')
-        @include('partials.pdf._letterhead_full_bleed')
 
+        /* En-tête pleine largeur — même structure que fiche consultation / rapports */
+        .salang-letterhead {
+            width: 100%;
+            margin: 0 0 4px 0;
+            padding: 0;
+            text-align: left;
+            line-height: 0;
+        }
         .salang-letterhead__img {
-            height: 300px !important;
-            min-height: 300px;
-            max-height: 300px;
+            width: 100%;
+            max-width: 100%;
+            height: 145px !important;
+            min-height: 145px;
+            max-height: 145px;
+            display: block;
+            border: 0;
+            margin: 0;
+        }
+        .page-content {
+            display: block;
+            margin: 12px 26px 12px 26px;
+            padding: 0;
         }
         .salang-pdf-footer {
             margin-top: 10px;
@@ -158,9 +175,9 @@
 </head>
 <body>
 
-@include('partials.pdf.letterhead', ['letterheadCompact' => false, 'letterheadImgHeight' => 300])
+@include('partials.pdf.letterhead', ['letterheadCompact' => false, 'letterheadImgHeight' => 145])
 
-<div class="page-content page-content-padded">
+<div class="page-content">
 
     <div class="main-title">Formulaire d'Adhésion</div>
     <div class="main-title-rule"></div>
