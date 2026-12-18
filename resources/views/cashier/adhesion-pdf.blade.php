@@ -132,28 +132,28 @@
             color: #0A254E;
         }
 
-        /* SIGNATURES — taille raisonnable */
+        /* SIGNATURES — zone compacte */
         .signatures-table {
             width: 100%;
-            margin-top: 4px;
+            margin-top: 2px;
             border-collapse: collapse;
         }
         .signatures-table td {
             width: 50%;
             vertical-align: top;
-            padding: 4px 8px;
-            font-size: 11.5px;
+            padding: 2px 6px;
+            font-size: 11px;
         }
         .signature-box {
             width: 100%;
             border-collapse: collapse;
-            margin-top: 4px;
+            margin-top: 2px;
         }
         .signature-box td {
-            border: 1.2px solid #0A254E;
-            height: 68px;
-            padding: 6px 8px;
-            font-size: 11px;
+            border: 1px solid #0A254E;
+            height: 38px;
+            padding: 3px 6px;
+            font-size: 10px;
             color: #555;
             vertical-align: top;
         }
