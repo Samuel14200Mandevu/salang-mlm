@@ -37,6 +37,7 @@ class GlobalCommissionReportPdfTest extends TestCase
 
         $this->assertSame(425.0, $built['totals']['total']);
         $this->assertCount(3, $built['citySections']);
+        $this->assertSame(['goma', 'butembo', 'autres'], collect($built['citySections'])->pluck('key')->all());
 
         $butembo = collect($built['citySections'])->firstWhere('key', 'butembo');
         $goma = collect($built['citySections'])->firstWhere('key', 'goma');

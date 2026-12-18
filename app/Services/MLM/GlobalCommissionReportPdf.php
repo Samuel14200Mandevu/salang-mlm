@@ -20,8 +20,8 @@ class GlobalCommissionReportPdf
 
     /** @var list<array{key:string,label:string}> */
     public const CITY_SECTIONS = [
-        ['key' => 'butembo', 'label' => 'Butembo'],
         ['key' => 'goma', 'label' => 'Goma'],
+        ['key' => 'butembo', 'label' => 'Butembo'],
         ['key' => 'autres', 'label' => 'Autres villes'],
     ];
 

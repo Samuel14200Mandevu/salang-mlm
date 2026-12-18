@@ -343,8 +343,8 @@
                 <td class="meta-right">Nombre de commissions : <strong>{{ $commissionsCount }}</strong></td>
             </tr>
             <tr>
-                <td class="meta-left">Butembo : <strong>${{ $money($butemboTotal) }}</strong></td>
-                <td class="meta-right">Goma : <strong>${{ $money($gomaTotal) }}</strong></td>
+                <td class="meta-left">Goma : <strong>${{ $money($gomaTotal) }}</strong></td>
+                <td class="meta-right">Butembo : <strong>${{ $money($butemboTotal) }}</strong></td>
             </tr>
         </table>
 
