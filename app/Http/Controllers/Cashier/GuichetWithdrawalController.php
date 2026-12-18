@@ -815,7 +815,7 @@ class GuichetWithdrawalController extends Controller
 
     /**
      * Rapport PDF de fin de paiement des bonus (période) :
-     * 1ʳᵉ date = Direct, 2ᵉ date = Indirect + Leadership.
+     * sections Direct puis Indirect + Leadership.
      * Les retraits sont imputés Direct d’abord, puis I&L.
      */
     public function exportDailyPdf(Request $request)

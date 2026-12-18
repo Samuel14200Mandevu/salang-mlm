@@ -1,4 +1,4 @@
-{{-- Rapport fin de paiement bonus : Direct (1re date) + I&L (2e date) --}}
+{{-- Rapport fin de paiement bonus : Direct + Indirect & Leadership --}}
 <!DOCTYPE html>
 <html lang="fr">
 <head>
@@ -165,28 +165,18 @@
 
 @php
     $totals = $totals ?? [];
-    $directDateLabel = !empty($directDate)
-        ? \Carbon\Carbon::createFromFormat('Y-m-d', $directDate)->format('d/m/Y')
-        : '—';
-    $ilDateLabel = !empty($ilDate)
-        ? \Carbon\Carbon::createFromFormat('Y-m-d', $ilDate)->format('d/m/Y')
-        : '—';
 @endphp
 
 <div class="page-content page-content-padded">
 
     <div class="main-title">Rapport de fin de paiement des bonus</div>
     <div class="main-title-rule"></div>
-    <div class="main-subtitle">Période {{ $period }} — Direct (1ʳᵉ date) + Indirect &amp; Leadership (2ᵉ date)</div>
+    <div class="main-subtitle">Période {{ $period }} — Direct + Indirect &amp; Leadership</div>
 
     <table class="form-meta">
         <tr>
             <td class="meta-left">Période : <strong>{{ $period }}</strong> · Membres : <strong>{{ $totals['members'] ?? 0 }}</strong></td>
             <td class="meta-right">Généré le : <strong>{{ $generatedAt->format('d/m/Y H:i') }}</strong></td>
-        </tr>
-        <tr>
-            <td class="meta-left">1ʳᵉ date (Direct) : <strong>{{ $directDateLabel }}</strong></td>
-            <td class="meta-right">2ᵉ date (I&amp;L) : <strong>{{ $ilDateLabel }}</strong></td>
         </tr>
     </table>
 
@@ -221,7 +211,7 @@
         </tbody>
     </table>
 
-    <div class="section-header">1. Première date — Bonus Direct (détail remis)</div>
+    <div class="section-header">1. Bonus Direct (détail remis)</div>
     <p class="note">Imputation : les retraits couvrent d’abord le Direct, puis l’Indirect &amp; Leadership.</p>
     @if(($directLines ?? collect())->count() > 0)
     <table class="data-table">
@@ -263,7 +253,7 @@
     <div class="empty-state">Aucun Direct remis pour cette période.</div>
     @endif
 
-    <div class="section-header">2. Deuxième date — Indirect &amp; Leadership (détail remis)</div>
+    <div class="section-header">2. Indirect &amp; Leadership (détail remis)</div>
     @if(($ilLines ?? collect())->count() > 0)
     <table class="data-table">
         <thead>
