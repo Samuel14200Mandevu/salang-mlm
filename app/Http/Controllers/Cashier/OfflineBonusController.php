@@ -239,6 +239,7 @@ class OfflineBonusController extends Controller
                     'totals' => $built['totals'],
                     'typeStats' => $built['typeStats'],
                     'beneficiaires' => $built['beneficiaires'],
+                    'citySections' => $built['citySections'] ?? [],
                     'logoBase64' => $this->loadPdfLogoBase64(),
                     'letterheadBase64' => $this->loadPdfLetterheadBase64(),
                     'date_generated' => now()->format('d/m/Y H:i'),

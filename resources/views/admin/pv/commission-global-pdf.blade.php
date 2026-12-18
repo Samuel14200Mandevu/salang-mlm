@@ -317,6 +317,22 @@
         <div class="main-title-rule"></div>
         <div class="main-subtitle">{{ $periodLabel }}</div>
 
+        @php
+            $citySections = collect($citySections ?? []);
+            if ($citySections->isEmpty()) {
+                $citySections = collect([[
+                    'key' => 'all',
+                    'label' => 'Tous les membres',
+                    'commissionsCount' => $commissionsCount,
+                    'totals' => $totals,
+                    'typeStats' => $typeStats,
+                    'beneficiaires' => $beneficiaires,
+                ]]);
+            }
+            $butemboTotal = (float) data_get($citySections->firstWhere('key', 'butembo'), 'totals.total', 0);
+            $gomaTotal = (float) data_get($citySections->firstWhere('key', 'goma'), 'totals.total', 0);
+        @endphp
+
         <table class="form-meta">
             <tr>
                 <td class="meta-left">Période : <strong>{{ $periodLabel }}</strong></td>
@@ -326,68 +342,84 @@
                 <td class="meta-left">Nombre de bénéficiaires : <strong>{{ $beneficiaires->count() }}</strong></td>
                 <td class="meta-right">Nombre de commissions : <strong>{{ $commissionsCount }}</strong></td>
             </tr>
+            <tr>
+                <td class="meta-left">Butembo : <strong>${{ $money($butemboTotal) }}</strong></td>
+                <td class="meta-right">Goma : <strong>${{ $money($gomaTotal) }}</strong></td>
+            </tr>
         </table>
 
-        <!-- 1. TABLEAU GLOBAL DES COMMISSIONS -->
-        <div class="section-header">1. Détail Global par Membre</div>
+        {{-- Détail divisé par ville du bénéficiaire --}}
+        @foreach($citySections as $sectionIndex => $section)
+            @php
+                $sectionBeneficiaires = collect($section['beneficiaires'] ?? []);
+                $sectionTotals = $section['totals'] ?? ['direct' => 0, 'indirect' => 0, 'leadership' => 0, 'cash_pos' => 0, 'total' => 0];
+                $sectionNum = $sectionIndex + 1;
+            @endphp
 
-        <table class="global-table">
-            <thead>
-                <tr class="page-top-gap">
-                    <td colspan="11">&nbsp;</td>
-                </tr>
-                <tr>
-                    <th style="width:4%;">N°</th>
-                    <th style="width:8%;">Code Membre</th>
-                    <th style="width:24%;">Membre</th>
-                    <th style="width:8%;">Code Parrain</th>
-                    <th style="width:5%;">Grade</th>
-                    <th style="width:7%;">PV</th>
-                    <th class="th-direct" style="width:8%;">Direct</th>
-                    <th class="th-indirect" style="width:8%;">Indirect</th>
-                    <th class="th-leadership" style="width:9%;">Leadership</th>
-                    <th class="th-cash" style="width:8%;">Cash POS</th>
-                    <th style="width:11%;">Total</th>
-                </tr>
-            </thead>
-            <tbody>
-                @php
-                    $numero = 1;
-                    $totalPV = 0;
-                @endphp
-                @foreach($beneficiaires as $userId => $beneficiaire)
-                    @php
-                        $userPV = (float) ($beneficiaire['pv'] ?? 0);
-                        $totalPV += $userPV;
-                    @endphp
-                    <tr>
-                        <td>{{ $numero++ }}</td>
-                        <td class="text-center" style="color:#0E2F76; font-weight:bold;">{{ $beneficiaire['code'] ?? 'N/A' }}</td>
-                        <td class="text-left"><strong>{{ $beneficiaire['name'] }}</strong></td>
-                        <td class="text-center" style="color:#000; font-weight:bold;">{{ $beneficiaire['parrain_code'] ?? 'N/A' }}</td>
-                        <td>{{ $beneficiaire['rank_level'] ?? 'N/A' }}</td>
-                        <td class="text-right" style="color:#0E2F76; font-weight:bold;">{{ number_format($userPV, 1, '.', ' ') }}</td>
-                        <td class="text-right td-direct">${{ $money($beneficiaire['direct'] ?? 0) }}</td>
-                        <td class="text-right td-indirect">${{ $money($beneficiaire['indirect'] ?? 0) }}</td>
-                        <td class="text-right td-leadership">${{ $money($beneficiaire['leadership'] ?? 0) }}</td>
-                        <td class="text-right td-cash">${{ $money($beneficiaire['cash_pos'] ?? 0) }}</td>
-                        <td class="text-right" style="color:#0E2F76; font-weight:bold;">${{ $money($beneficiaire['total']) }}</td>
+            <div class="section-header">{{ $sectionNum }}. {{ $section['label'] }} — Détail par membre</div>
+
+            <table class="global-table">
+                <thead>
+                    <tr class="page-top-gap">
+                        <td colspan="11">&nbsp;</td>
                     </tr>
-                @endforeach
-                <tr class="total-row">
-                    <td colspan="5" style="text-align:right;">TOTAL GÉNÉRAL :</td>
-                    <td class="text-right" style="color:#0E2F76;">{{ number_format($totalPV, 1, '.', ' ') }}</td>
-                    <td class="text-right td-direct">${{ $money($totals['direct'] ?? 0) }}</td>
-                    <td class="text-right td-indirect">${{ $money($totals['indirect'] ?? 0) }}</td>
-                    <td class="text-right td-leadership">${{ $money($totals['leadership'] ?? 0) }}</td>
-                    <td class="text-right td-cash">${{ $money($totals['cash_pos'] ?? 0) }}</td>
-                    <td class="text-right" style="color:#0E2F76;">${{ $money($totals['total'] ?? 0) }}</td>
-                </tr>
-            </tbody>
-        </table>
+                    <tr>
+                        <th style="width:4%;">N°</th>
+                        <th style="width:8%;">Code Membre</th>
+                        <th style="width:24%;">Membre</th>
+                        <th style="width:8%;">Code Parrain</th>
+                        <th style="width:5%;">Grade</th>
+                        <th style="width:7%;">PV</th>
+                        <th class="th-direct" style="width:8%;">Direct</th>
+                        <th class="th-indirect" style="width:8%;">Indirect</th>
+                        <th class="th-leadership" style="width:9%;">Leadership</th>
+                        <th class="th-cash" style="width:8%;">Cash POS</th>
+                        <th style="width:11%;">Total</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @php
+                        $numero = 1;
+                        $totalPV = 0;
+                    @endphp
+                    @forelse($sectionBeneficiaires as $beneficiaire)
+                        @php
+                            $userPV = (float) ($beneficiaire['pv'] ?? 0);
+                            $totalPV += $userPV;
+                        @endphp
+                        <tr>
+                            <td>{{ $numero++ }}</td>
+                            <td class="text-center" style="color:#0E2F76; font-weight:bold;">{{ $beneficiaire['code'] ?? 'N/A' }}</td>
+                            <td class="text-left"><strong>{{ $beneficiaire['name'] }}</strong></td>
+                            <td class="text-center" style="color:#000; font-weight:bold;">{{ $beneficiaire['parrain_code'] ?? 'N/A' }}</td>
+                            <td>{{ $beneficiaire['rank_level'] ?? 'N/A' }}</td>
+                            <td class="text-right" style="color:#0E2F76; font-weight:bold;">{{ number_format($userPV, 1, '.', ' ') }}</td>
+                            <td class="text-right td-direct">${{ $money($beneficiaire['direct'] ?? 0) }}</td>
+                            <td class="text-right td-indirect">${{ $money($beneficiaire['indirect'] ?? 0) }}</td>
+                            <td class="text-right td-leadership">${{ $money($beneficiaire['leadership'] ?? 0) }}</td>
+                            <td class="text-right td-cash">${{ $money($beneficiaire['cash_pos'] ?? 0) }}</td>
+                            <td class="text-right" style="color:#0E2F76; font-weight:bold;">${{ $money($beneficiaire['total']) }}</td>
+                        </tr>
+                    @empty
+                        <tr>
+                            <td colspan="11" style="text-align:center; font-style:italic;">Aucun bénéficiaire pour {{ $section['label'] }}.</td>
+                        </tr>
+                    @endforelse
+                    <tr class="total-row">
+                        <td colspan="5" style="text-align:right;">TOTAL {{ mb_strtoupper($section['label']) }} :</td>
+                        <td class="text-right" style="color:#0E2F76;">{{ number_format($totalPV, 1, '.', ' ') }}</td>
+                        <td class="text-right td-direct">${{ $money($sectionTotals['direct'] ?? 0) }}</td>
+                        <td class="text-right td-indirect">${{ $money($sectionTotals['indirect'] ?? 0) }}</td>
+                        <td class="text-right td-leadership">${{ $money($sectionTotals['leadership'] ?? 0) }}</td>
+                        <td class="text-right td-cash">${{ $money($sectionTotals['cash_pos'] ?? 0) }}</td>
+                        <td class="text-right" style="color:#0E2F76;">${{ $money($sectionTotals['total'] ?? 0) }}</td>
+                    </tr>
+                </tbody>
+            </table>
+        @endforeach
 
-        <!-- 2. RÉCAPITULATIF PAR TYPE DE BONUS -->
-        <div class="section-header">2. Récapitulatif par Type de Bonus</div>
+        <!-- Récapitulatif global par type de bonus -->
+        <div class="section-header">{{ $citySections->count() + 1 }}. Récapitulatif global par Type de Bonus</div>
 
         <table class="global-table">
             <thead>
