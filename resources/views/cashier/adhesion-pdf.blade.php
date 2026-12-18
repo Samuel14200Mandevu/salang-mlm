@@ -196,7 +196,9 @@
     <table class="form-grid">
         <tr>
             <td class="field-label" style="width:16%;">Nom complet :</td>
-            <td class="field-line" colspan="5"><strong>{{ $member->name ?? '' }}</strong></td>
+            <td class="field-line" colspan="3"><strong>{{ $member->name ?? '' }}</strong></td>
+            <td class="field-label" style="width:12%; text-align:right; padding-right:4px;">Code membre :</td>
+            <td class="field-line" style="width:22%;"><strong>{{ $member->sponsor_id ?? $metadata['sponsor_id'] ?? '' }}</strong></td>
         </tr>
         <tr>
             <td class="field-label">Né(e) le :</td>
@@ -297,7 +299,7 @@
             <td class="field-line" colspan="3"><strong>{{ $sponsor->name ?? $sponsor->full_name ?? '' }}</strong></td>
         </tr>
         <tr>
-            <td class="field-label">Code distributeur :</td>
+            <td class="field-label">Code parrain :</td>
             <td class="field-line" style="width:34%;"><strong>{{ $sponsor->sponsor_id ?? $sponsor->code ?? '' }}</strong></td>
             <td class="field-label" style="width:12%; text-align:right; padding-right:4px;">Téléphone :</td>
             <td class="field-line" style="width:38%;"><strong>{{ $sponsor->phone ?? '' }}</strong></td>
