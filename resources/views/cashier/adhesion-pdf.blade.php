@@ -189,16 +189,26 @@
             ?? now();
         $adhesionDateLabel = \Carbon\Carbon::parse($adhesionDate)->format('d/m/Y');
     @endphp
-    <div class="adhesion-date">Date d'adhésion : <span>{{ $adhesionDateLabel }}</span></div>
+    @php
+        $memberCode = trim((string) ($member->sponsor_id ?? $metadata['sponsor_id'] ?? $member->referral_code ?? ''));
+    @endphp
+    <table class="form-meta" style="width:100%; margin:0 0 8px 0; font-size:12px; font-weight:bold; border-collapse:collapse;">
+        <tr>
+            <td style="text-align:left; width:50%; color:#0A254E;">Date d'adhésion : <span style="color:#111;">{{ $adhesionDateLabel }}</span></td>
+            <td style="text-align:right; width:50%; color:#0A254E;">Code membre : <span style="color:#111;">{{ $memberCode !== '' ? $memberCode : '—' }}</span></td>
+        </tr>
+    </table>
 
     <!-- SECTION 1 : INFORMATIONS PERSONNELLES -->
     <div class="section-header">1. Informations Personnelles</div>
     <table class="form-grid">
         <tr>
+            <td class="field-label" style="width:16%;">Code membre :</td>
+            <td class="field-line" colspan="5"><strong>{{ $memberCode !== '' ? $memberCode : '' }}</strong></td>
+        </tr>
+        <tr>
             <td class="field-label" style="width:16%;">Nom complet :</td>
-            <td class="field-line" colspan="3"><strong>{{ $member->name ?? '' }}</strong></td>
-            <td class="field-label" style="width:12%; text-align:right; padding-right:4px;">Code membre :</td>
-            <td class="field-line" style="width:22%;"><strong>{{ $member->sponsor_id ?? $metadata['sponsor_id'] ?? '' }}</strong></td>
+            <td class="field-line" colspan="5"><strong>{{ $member->name ?? '' }}</strong></td>
         </tr>
         <tr>
             <td class="field-label">Né(e) le :</td>
