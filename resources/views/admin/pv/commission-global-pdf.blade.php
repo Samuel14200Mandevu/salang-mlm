@@ -106,14 +106,19 @@
         /* TITRES VILLE (même style que RAPPORT GLOBAL) */
         .city-section-title {
             text-align: center;
-            font-size: 15px;
+            font-size: 22px;
             font-weight: bold;
             color: #0A254E;
             text-transform: uppercase;
             letter-spacing: 0.3px;
-            margin: 8px 0 4px 0;
+            margin: 8px 0 0 0;
+            padding: 0;
             clear: both;
-            line-height: 1.2;
+            line-height: 1;
+        }
+        .city-table {
+            margin-top: 0 !important;
+            margin-bottom: 3px;
         }
 
         /* TABLEAU DES TOTAUX */
@@ -370,11 +375,8 @@
 
             <div class="city-section-title">{{ $section['label'] }}</div>
 
-            <table class="global-table">
+            <table class="global-table city-table">
                 <thead>
-                    <tr class="page-top-gap">
-                        <td colspan="11">&nbsp;</td>
-                    </tr>
                     <tr>
                         <th style="width:4%;">N°</th>
                         <th style="width:8%;">Code Membre</th>
