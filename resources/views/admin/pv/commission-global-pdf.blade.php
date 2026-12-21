@@ -111,14 +111,9 @@
             color: #0A254E;
             text-transform: uppercase;
             letter-spacing: 0.3px;
-            margin: 8px 0 0 0;
+            margin: 8px 0 4px 0;
             clear: both;
             line-height: 1.2;
-        }
-        .city-section-title-rule {
-            width: 36%;
-            margin: 2px auto 4px auto;
-            border-bottom: 1.5px solid #C5A04D;
         }
 
         /* TABLEAU DES TOTAUX */
@@ -374,7 +369,6 @@
             @endphp
 
             <div class="city-section-title">{{ $section['label'] }}</div>
-            <div class="city-section-title-rule"></div>
 
             <table class="global-table">
                 <thead>
