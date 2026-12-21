@@ -90,7 +90,7 @@
             width: 50%;
         }
 
-        /* SECTIONS NUMÉROTÉES */
+        /* SECTIONS (récap, etc.) */
         .section-header {
             font-size: 11.5px;
             font-weight: bold;
@@ -101,6 +101,24 @@
             text-transform: uppercase;
             clear: both;
             line-height: 1.2;
+        }
+
+        /* TITRES VILLE (même style que RAPPORT GLOBAL) */
+        .city-section-title {
+            text-align: center;
+            font-size: 15px;
+            font-weight: bold;
+            color: #0A254E;
+            text-transform: uppercase;
+            letter-spacing: 0.3px;
+            margin: 8px 0 0 0;
+            clear: both;
+            line-height: 1.2;
+        }
+        .city-section-title-rule {
+            width: 36%;
+            margin: 2px auto 4px auto;
+            border-bottom: 1.5px solid #C5A04D;
         }
 
         /* TABLEAU DES TOTAUX */
@@ -349,14 +367,14 @@
         </table>
 
         {{-- Détail divisé par ville du bénéficiaire --}}
-        @foreach($citySections as $sectionIndex => $section)
+        @foreach($citySections as $section)
             @php
                 $sectionBeneficiaires = collect($section['beneficiaires'] ?? []);
                 $sectionTotals = $section['totals'] ?? ['direct' => 0, 'indirect' => 0, 'leadership' => 0, 'cash_pos' => 0, 'total' => 0];
-                $sectionNum = $sectionIndex + 1;
             @endphp
 
-            <div class="section-header">{{ $sectionNum }}. {{ $section['label'] }} — Détail par membre</div>
+            <div class="city-section-title">{{ $section['label'] }}</div>
+            <div class="city-section-title-rule"></div>
 
             <table class="global-table">
                 <thead>
