@@ -203,10 +203,6 @@
     <div class="section-header">1. Informations Personnelles</div>
     <table class="form-grid">
         <tr>
-            <td class="field-label" style="width:16%;">Code membre :</td>
-            <td class="field-line" colspan="5"><strong>{{ $memberCode !== '' ? $memberCode : '' }}</strong></td>
-        </tr>
-        <tr>
             <td class="field-label" style="width:16%;">Nom complet :</td>
             <td class="field-line" colspan="5"><strong>{{ $member->name ?? '' }}</strong></td>
         </tr>
