@@ -111,14 +111,46 @@
             color: #0A254E;
             text-transform: uppercase;
             letter-spacing: 0.3px;
-            margin: 8px 0 0 0;
+            margin: 8px 0 6px 0;
             padding: 0;
             clear: both;
-            line-height: 1;
+            line-height: 1.15;
         }
         .city-table {
-            margin-top: 0 !important;
-            margin-bottom: 3px;
+            margin-top: 2px;
+            margin-bottom: 10px;
+        }
+        .city-table thead tr.city-title-row td {
+            border: none !important;
+            background: #fff !important;
+            text-align: center;
+            font-size: 22px;
+            font-weight: bold;
+            color: #0A254E;
+            text-transform: uppercase;
+            letter-spacing: 0.3px;
+            padding: 0 !important;
+            height: 26px;
+            line-height: 26px;
+        }
+        .city-table thead tr.city-title-row .city-title-text {
+            display: block;
+            height: 26px;
+            line-height: 26px;
+        }
+        .city-table thead tr.city-title-gap td {
+            border: none !important;
+            background: #fff !important;
+            padding: 0 !important;
+            height: 8px;
+            font-size: 1px;
+            line-height: 0;
+        }
+        .city-table thead tr.city-title-gap td .city-title-gap-spacer {
+            display: block;
+            height: 8px;
+            line-height: 8px;
+            font-size: 1px;
         }
 
         /* TABLEAU DES TOTAUX */
@@ -156,7 +188,7 @@
         .global-table {
             width: 100%;
             border-collapse: collapse;
-            margin: 1px 0 3px 0;
+            margin: 4px 0 10px 0;
             font-size: 10.5px;
         }
 
@@ -173,6 +205,12 @@
             font-size: 1px;
             line-height: 0;
             color: transparent;
+        }
+        .global-table thead tr.page-top-gap td .page-top-gap-spacer {
+            display: block;
+            height: 12mm;
+            line-height: 12mm;
+            font-size: 1px;
         }
 
         /* Empêche la répétition du total sur chaque page imprimée */
@@ -373,10 +411,17 @@
                 $sectionTotals = $section['totals'] ?? ['direct' => 0, 'indirect' => 0, 'leadership' => 0, 'cash_pos' => 0, 'total' => 0];
             @endphp
 
-            <div class="city-section-title">{{ $section['label'] }}</div>
-
             <table class="global-table city-table">
                 <thead>
+                    <tr class="page-top-gap">
+                        <td colspan="11"><div class="page-top-gap-spacer">&nbsp;</div></td>
+                    </tr>
+                    <tr class="city-title-row">
+                        <td colspan="11"><div class="city-title-text">{{ $section['label'] }}</div></td>
+                    </tr>
+                    <tr class="city-title-gap">
+                        <td colspan="11"><div class="city-title-gap-spacer">&nbsp;</div></td>
+                    </tr>
                     <tr>
                         <th style="width:4%;">N°</th>
                         <th style="width:8%;">Code Membre</th>
