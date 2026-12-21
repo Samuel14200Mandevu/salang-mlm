@@ -101,6 +101,35 @@
             text-transform: uppercase;
             clear: both;
             line-height: 1.2;
+            page-break-after: avoid;
+        }
+        .recap-block {
+            page-break-inside: avoid;
+        }
+        .recap-table {
+            page-break-inside: avoid;
+        }
+        .recap-table thead tr.page-top-gap td {
+            height: 12mm;
+        }
+        .recap-table thead tr.page-top-gap td .page-top-gap-spacer {
+            display: block;
+            height: 12mm;
+            line-height: 12mm;
+            font-size: 1px;
+        }
+        .recap-table thead tr.recap-title-row td {
+            border: none !important;
+            background: #fff !important;
+            text-align: left;
+            font-size: 11.5px;
+            font-weight: bold;
+            color: #0A254E;
+            text-transform: uppercase;
+            padding: 0 0 2px 0 !important;
+            border-bottom: 1.5px solid #C5A04D !important;
+            height: 16px;
+            line-height: 16px;
         }
 
         /* TITRES VILLE (même style que RAPPORT GLOBAL) */
@@ -436,10 +465,15 @@
         @endforeach
 
         <!-- Récapitulatif global par type de bonus -->
-        <div class="section-header">{{ $citySections->count() + 1 }}. Récapitulatif global par Type de Bonus</div>
-
-        <table class="global-table">
+        <div class="recap-block">
+        <table class="global-table recap-table">
             <thead>
+                <tr class="page-top-gap">
+                    <td colspan="5"><div class="page-top-gap-spacer">&nbsp;</div></td>
+                </tr>
+                <tr class="recap-title-row">
+                    <td colspan="5">{{ $citySections->count() + 1 }}. Récapitulatif global par Type de Bonus</td>
+                </tr>
                 <tr>
                     <th style="width:25%;">Type de Bonus</th>
                     <th style="width:15%;">Nombre</th>
@@ -474,6 +508,7 @@
                 </tr>
             </tbody>
         </table>
+        </div>
 
         @include('partials.pdf.footer', ['pdfFooterLabel' => 'RAPPORT OFFICIEL – SALANG GROUP SARL'])
 
