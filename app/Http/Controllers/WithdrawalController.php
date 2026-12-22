@@ -52,7 +52,7 @@ class WithdrawalController extends Controller
         $withdrawals = $query->orderBy('created_at', 'desc')->paginate(20);
 
         $pendingWithdrawals = Withdrawal::where('user_id', $user->id)
-            ->where('status', 'pending')
+            ->whereIn('status', Withdrawal::reservedStatuses())
             ->sum('amount');
 
         $stats = [
@@ -69,8 +69,7 @@ class WithdrawalController extends Controller
                 ->count(),
         ];
 
-        // Guichet = méthode active aujourd'hui (pas d'API pour les autres encore)
-        $methods = ['guichet', 'crypto', 'mobile_money', 'bank'];
+        $methods = ['guichet', 'mobile_money'];
 
         return view('withdrawal.index', compact(
             'withdrawals',
@@ -87,9 +86,10 @@ class WithdrawalController extends Controller
         $wallet = $user->wallet;
 
         $payoutChannelKeys = OptGatewayChannels::payoutOperatorKeys();
+        $maxWithdrawal = (float) config('payment.limits.max_withdrawal', 5000);
 
         $rules = [
-            'amount' => 'required|numeric|min:2|max:10000',
+            'amount' => 'required|numeric|min:1|max:'.$maxWithdrawal,
             'method' => 'required|in:guichet,crypto,mobile_money,bank',
             'address' => 'required_if:method,crypto|nullable|string|max:255',
             'bank_details' => 'required_if:method,bank|nullable|string|max:255',
@@ -121,6 +121,14 @@ class WithdrawalController extends Controller
         $provider = null;
         $phoneNormalized = null;
         $channelLabel = null;
+
+        $minGuichet = (float) config('payment.limits.min_withdrawal', 2);
+        if ($request->method === 'guichet' && $amount < $minGuichet) {
+            return $this->redirectWithdrawalFailed(
+                'Montant minimum au guichet : $'.number_format($minGuichet, 2).'.',
+                true
+            );
+        }
 
         if ($request->method === 'mobile_money') {
             $provider = OptGatewayChannels::normalize((string) $request->input('provider'));
@@ -172,7 +180,7 @@ class WithdrawalController extends Controller
             );
         }
 
-        $threshold = config('commission.kyc.withdrawal_threshold', 5000);
+        $threshold = (float) config('commission.kyc.withdrawal_threshold', 5000);
         $totalWithdrawn = Withdrawal::where('user_id', $user->id)
             ->where('status', 'completed')
             ->sum('amount');
@@ -184,13 +192,30 @@ class WithdrawalController extends Controller
             );
         }
 
+        $dailyCap = (float) config('payment.limits.daily_withdrawal_limit', 5000);
         $todayWithdrawals = Withdrawal::where('user_id', $user->id)
             ->whereDate('created_at', today())
-            ->where('status', 'pending')
+            ->whereIn('status', array_merge(Withdrawal::reservedStatuses(), ['completed']))
             ->sum('amount');
 
-        if ($todayWithdrawals + $amount > 5000) {
-            return $this->redirectWithdrawalFailed('Plafond journalier de retraits atteint (5 000 USD).', true);
+        if ($todayWithdrawals + $amount > $dailyCap) {
+            return $this->redirectWithdrawalFailed(
+                'Plafond journalier de retraits atteint ('.number_format($dailyCap, 0).' USD).',
+                true
+            );
+        }
+
+        $monthlyCap = (float) config('payment.limits.monthly_withdrawal_limit', 50000);
+        $monthWithdrawals = Withdrawal::where('user_id', $user->id)
+            ->where('created_at', '>=', now()->startOfMonth())
+            ->whereIn('status', array_merge(Withdrawal::reservedStatuses(), ['completed']))
+            ->sum('amount');
+
+        if ($monthlyCap > 0 && $monthWithdrawals + $amount > $monthlyCap) {
+            return $this->redirectWithdrawalFailed(
+                'Plafond mensuel de retraits atteint ('.number_format($monthlyCap, 0).' USD).',
+                true
+            );
         }
 
         // Guichet et Mobile Money : 0 frais côté membre (envoi manuel / comptoir).
@@ -238,7 +263,7 @@ class WithdrawalController extends Controller
                 'status' => 'pending',
                 'notes' => $request->method === 'guichet'
                     ? 'Retrait guichet — en attente remise espèces'
-                    : 'Retrait Mobile Money OPTGateway ('.$channelLabel.') — en attente validation',
+                    : 'Retrait Mobile Money ('.$channelLabel.') — en attente validation puis transfert',
                 'metadata' => $metadata,
             ]);
 
@@ -283,7 +308,7 @@ class WithdrawalController extends Controller
 
             $msg = $request->method === 'guichet'
                 ? 'Présentez-vous au comptoir : le caissier a été notifié et vous remettra l’argent + le reçu.'
-                : 'Demande Mobile Money enregistrée ('.$channelLabel.' · '.$phoneNormalized.'). Le transfert sera effectué après validation.';
+                : 'Demande Mobile Money enregistrée ('.$channelLabel.' · '.$phoneNormalized.'). Après validation, les fonds seront envoyés puis le transfert confirmé.';
 
             return redirect()->route('withdrawal.index')->with('withdrawal_result', [
                 'status' => 'success',
@@ -331,10 +356,10 @@ class WithdrawalController extends Controller
                 return ['ok' => false, 'message' => 'Retrait introuvable.', 'status' => 404];
             }
 
-            if ($withdrawal->status === 'processing') {
+            if (in_array($withdrawal->status, ['processing', 'approved'], true)) {
                 return [
                     'ok' => false,
-                    'message' => 'Ce retrait est en cours de traitement et ne peut pas être retiré.',
+                    'message' => 'Ce retrait est déjà en validation ou en transfert et ne peut plus être annulé.',
                     'status' => 422,
                 ];
             }
@@ -342,8 +367,8 @@ class WithdrawalController extends Controller
             $meta = is_array($withdrawal->metadata) ? $withdrawal->metadata : [];
             $statusBefore = $withdrawal->status;
 
-            // Pending / 1ʳᵉ validation (pas encore payé) : recréditer. Autres : masquer.
-            if (in_array($withdrawal->status, ['pending', 'approved'], true)) {
+            // Pending (pas encore payé) : recréditer. Autres : masquer.
+            if ($withdrawal->status === 'pending') {
                 $wallet = Wallet::query()->whereKey($withdrawal->wallet_id)->lockForUpdate()->first();
                 if (! $wallet) {
                     return ['ok' => false, 'message' => 'Portefeuille introuvable.', 'status' => 404];
@@ -523,67 +548,9 @@ class WithdrawalController extends Controller
 
     public function apiStore(Request $request)
     {
-        $request->validate([
-            'amount' => 'required|numeric|min:10|max:10000',
-            'method' => 'required|in:crypto,mobile_money,bank',
-            'address' => 'required_if:method,crypto|string|max:255',
-            'phone' => 'required_if:method,mobile_money|string|max:20',
-            'bank_details' => 'required_if:method,bank|string|max:255',
-        ]);
-
-        $user = Auth::user();
-        $wallet = $user->wallet;
-
-        if (!$wallet || $wallet->balance < $request->amount) {
-            return response()->json([
-                'success' => false,
-                'message' => 'Insufficient balance.'
-            ], 400);
-        }
-
-        $amount = $request->amount;
-        $fee = $amount * 0.025;
-        $netAmount = $amount - $fee;
-
-        DB::beginTransaction();
-
-        try {
-            $withdrawal = Withdrawal::create([
-                'user_id' => $user->id,
-                'wallet_id' => $wallet->id,
-                'amount' => $amount,
-                'fee' => $fee,
-                'net_amount' => $netAmount,
-                'method' => $request->method,
-                'payment_address' => $request->address,
-                'phone_number' => $request->phone,
-                'bank_details' => $request->bank_details,
-                'status' => 'pending',
-                'notes' => 'API withdrawal request',
-            ]);
-
-            $wallet->balance -= $amount;
-            $wallet->pending_balance += $amount;
-            $wallet->save();
-
-            DB::commit();
-
-            return response()->json([
-                'success' => true,
-                'message' => 'Withdrawal request submitted',
-                'data' => $withdrawal,
-            ]);
-
-        } catch (\Exception $e) {
-            DB::rollBack();
-            Log::error('Error API withdrawal', [
-                'user_id' => $user->id,
-                'error' => $e->getMessage()
-            ]);
-            return response()->json([
-                'success' => false,
-                'message' => 'Error: ' . $e->getMessage()
-            ], 500);
-        }
+        return response()->json([
+            'success' => false,
+            'message' => 'Retrait via API non disponible. Utilisez le portefeuille membre.',
+        ], 501);
     }
 }

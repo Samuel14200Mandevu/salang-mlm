@@ -132,8 +132,8 @@ class SettingController extends Controller
                 'min_pv' => $config['leadership_conditions'][5]['personal_pv'] ?? 30,
                 'max_levels' => 9,
             ],
-            'withdrawal_fee' => $config['withdrawal_fee'] ?? 2.5,
-            'min_withdrawal' => $config['min_withdrawal'] ?? 10,
+            'withdrawal_fee' => $config['withdrawal_fee'] ?? 0,
+            'min_withdrawal' => $config['min_withdrawal'] ?? 1,
             'rank_thresholds' => $config['rank_thresholds'] ?? [
                 1 => 0, 2 => 100, 3 => 200, 4 => 1000, 5 => 3800,
                 6 => 16000, 7 => 73000, 8 => 280000, 9 => 400000

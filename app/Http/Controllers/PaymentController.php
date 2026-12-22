@@ -6,9 +6,11 @@ use App\Services\OptGatewayService;
 use App\Services\PaymentService;
 use App\Models\Order;
 use App\Models\Transaction;
+use App\Support\OptGatewayChannels;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Validation\Rule;
 
 class PaymentController extends Controller
 {
@@ -42,7 +44,7 @@ class PaymentController extends Controller
         $request->validate([
             'order_id' => 'required|exists:orders,id',
             'phone' => 'required|string|min:9|max:15',
-            'provider' => 'required|in:orange,airtel,mpesa',
+            'provider' => ['required', Rule::in(OptGatewayChannels::selectableKeys())],
         ]);
 
         try {
@@ -162,6 +164,11 @@ class PaymentController extends Controller
             $lookup = $transaction->transaction_id ?: $transaction->reference;
             $result = $this->optGatewayService->checkStatus((string) $lookup);
 
+            if (($result['paid'] ?? false) === true) {
+                $this->optGatewayService->settleIfGatewayPaid($transaction);
+                $transaction->refresh();
+            }
+
             return response()->json([
                 'success' => (bool) ($result['success'] ?? false),
                 'status' => $result['status'] ?? 'unknown',
@@ -211,11 +218,17 @@ class PaymentController extends Controller
         if ($request->method === 'mobile_money') {
             $request->validate([
                 'phone' => 'required|string|min:9|max:15',
-                'provider' => 'required|in:Airtel Money,Orange Money,M-Pesa,orange,airtel,mpesa',
+                'provider' => ['required', 'string', Rule::in(array_merge(
+                    OptGatewayChannels::selectableKeys(),
+                    ['Airtel Money', 'Orange Money', 'M-Pesa', 'mobile_money']
+                ))],
                 'order_id' => 'nullable|exists:orders,id',
             ]);
 
-            $provider = strtolower(str_replace(' Money', '', $request->provider));
+            $provider = OptGatewayChannels::normalize(strtolower(str_replace([' Money', ' money'], '', (string) $request->provider)));
+            if ($provider === 'm-pesa') {
+                $provider = 'mpesa';
+            }
             $amount = (float) $request->amount;
             $orderId = $request->order_id ? (int) $request->order_id : null;
 
@@ -281,8 +294,19 @@ class PaymentController extends Controller
                 $transaction = null;
             }
 
+            if ($transaction && $transaction->provider === 'optgateway') {
+                $this->optGatewayService->settleIfGatewayPaid($transaction);
+                $transaction->refresh();
+            }
+
             $paymentStatus = $transaction?->status ?? 'unknown';
             $autoRefreshPending = $paymentStatus === 'pending';
+
+            if ($paymentStatus === 'pending' && ! $request->session()->has('success')) {
+                $message = 'Paiement en cours de confirmation. Le solde sera crédité dès validation OPTGateway.';
+            } elseif ($paymentStatus === 'completed' && ! $request->session()->has('success')) {
+                $message = 'Votre paiement a été confirmé avec succès.';
+            }
         }
 
         return view('payment.success', [
@@ -297,6 +321,25 @@ class PaymentController extends Controller
     public function cancel(Request $request)
     {
         $isAuthenticated = Auth::check();
+        $reference = $request->query('reference');
+
+        if ($isAuthenticated && filled($reference)) {
+            $transaction = Transaction::query()->where('reference', $reference)->first();
+            $user = Auth::user();
+
+            if ($transaction
+                && ((int) $transaction->user_id === (int) $user->id || $user->hasRole('admin'))
+                && $transaction->provider === 'optgateway'
+            ) {
+                $this->optGatewayService->settleIfGatewayPaid($transaction);
+                $transaction->refresh();
+
+                if ($transaction->status === 'completed') {
+                    return redirect()->route('payment.success', ['reference' => $transaction->reference]);
+                }
+            }
+        }
+
         $message = $request->session()->get(
             'error',
             $isAuthenticated
@@ -323,6 +366,11 @@ class PaymentController extends Controller
 
         if ($forceAdmin && ! $user?->hasRole('admin')) {
             abort(403, 'Action réservée aux administrateurs.');
+        }
+
+        $owned = Transaction::query()->where('reference', $request->reference)->first();
+        if ($owned && (int) $owned->user_id !== (int) $user?->id && ! $user?->hasRole('admin')) {
+            abort(403, 'Transaction non autorisée.');
         }
 
         $result = $this->paymentService->confirmMobilePayment(

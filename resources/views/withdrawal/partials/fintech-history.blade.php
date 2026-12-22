@@ -7,7 +7,8 @@
     ];
     $statusLabels = [
         'pending' => 'En attente',
-        'approved' => 'Approuvé',
+        'approved' => '2ᵉ validation',
+        'processing' => 'Transfert en cours',
         'completed' => 'Terminé',
         'rejected' => 'Refusé',
         'cancelled' => 'Annulé',

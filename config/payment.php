@@ -64,7 +64,7 @@ return [
 
     'webhooks' => [
         'crypto' => '/webhook/crypto',
-        'mobile_money' => '/webhook/mobile-money',
+        'mobile_money' => '/webhook/optgateway',
         'bank_transfer' => '/webhook/bank-transfer',
     ],
 
@@ -76,10 +76,10 @@ return [
 
     'limits' => [
         'min_deposit' => env('MIN_DEPOSIT', 1),
-        'max_deposit' => env('MAX_DEPOSIT', 100000),
-        'min_withdrawal' => env('MIN_WITHDRAWAL', 10),
+        'max_deposit' => env('MAX_DEPOSIT', 5000),
+        'min_withdrawal' => env('MIN_WITHDRAWAL', 2),
         'max_withdrawal' => env('MAX_WITHDRAWAL', 5000),
-        'daily_withdrawal_limit' => env('DAILY_WITHDRAWAL_LIMIT', 10000),
+        'daily_withdrawal_limit' => env('DAILY_WITHDRAWAL_LIMIT', 5000),
         'monthly_withdrawal_limit' => env('MONTHLY_WITHDRAWAL_LIMIT', 50000),
         // Au-delà : 1re validation (status approved) puis 2e validateur différent pour payer.
         'dual_approval_threshold' => (float) env('WITHDRAWAL_DUAL_APPROVAL_THRESHOLD', 200),

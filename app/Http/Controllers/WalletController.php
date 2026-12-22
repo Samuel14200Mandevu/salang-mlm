@@ -296,12 +296,17 @@ class WalletController extends Controller
     public function storeDeposit(Request $request)
     {
         $channelKeys = OptGatewayChannels::selectableKeys();
+        $maxDeposit = (float) config('payment.limits.max_deposit', 5000);
         $rules = [
-            'amount' => 'required|numeric|min:1|max:10000',
+            'amount' => 'required|numeric|min:1|max:'.$maxDeposit,
             'payment_method' => 'required|in:crypto,mobile_money,bank,card',
         ];
 
-        if ($request->payment_method === 'mobile_money') {
+        $optGatewayDeposit = in_array($request->payment_method, ['mobile_money', 'card'], true);
+        if ($optGatewayDeposit) {
+            if ($request->payment_method === 'card') {
+                $request->merge(['provider' => 'card']);
+            }
             $rules['provider'] = ['required', Rule::in($channelKeys)];
             $provider = OptGatewayChannels::normalize((string) $request->input('provider', 'mpesa'));
             if (OptGatewayChannels::requiresPhone($provider)) {
@@ -317,8 +322,30 @@ class WalletController extends Controller
         $amount = (float) $request->amount;
         $paymentMethod = $request->payment_method;
 
-        if ($paymentMethod === 'mobile_money') {
+        if ($paymentMethod === 'bank') {
+            return back()
+                ->withInput()
+                ->with('error', 'Le virement bancaire n’est pas encore disponible. Utilisez Mobile Money / carte OPTGateway ou Binance Pay.');
+        }
+
+        if ($optGatewayDeposit) {
             $provider = OptGatewayChannels::normalize((string) $request->input('provider', 'mpesa'));
+            $currency = OptGatewayChannels::depositCurrency();
+            $min = OptGatewayChannels::minAmount($provider, $currency);
+            $max = min(
+                OptGatewayChannels::maxAmount($provider, $currency),
+                (float) config('payment.limits.max_deposit', 5000)
+            );
+            if ($amount < $min || $amount > $max) {
+                return back()
+                    ->withInput()
+                    ->with('error', sprintf(
+                        'Montant hors limites pour %s : min $%s, max $%s.',
+                        OptGatewayChannels::label($provider),
+                        number_format($min, 2),
+                        number_format($max, 2)
+                    ));
+            }
 
             $result = $this->paymentService->processMobileMoneyPayment(
                 $user->id,

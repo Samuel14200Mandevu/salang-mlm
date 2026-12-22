@@ -3,7 +3,7 @@
     @php
         $statusLabels = [
             'pending' => 'En attente',
-            'processing' => 'En traitement',
+            'processing' => $withdrawal->awaitsTransferConfirmation() ? 'Transfert à confirmer' : 'En traitement',
             'approved' => '2ᵉ validation',
             'completed' => 'Terminé',
             'failed' => 'Échoué',
@@ -45,7 +45,7 @@
         </td>
         <td class="hidden md:table-cell">
             <span class="badge badge-info text-[10px] sm:text-xs">
-                {{ ucfirst((string) ($withdrawal->method ?? 'N/A')) }}
+                {{ $withdrawal->method_label }}
             </span>
         </td>
         <td>

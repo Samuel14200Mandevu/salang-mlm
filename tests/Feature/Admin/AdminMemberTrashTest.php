@@ -304,9 +304,10 @@ class AdminMemberTrashTest extends TestCase
 
         $pendingTx->refresh();
         $this->wallet->refresh();
-        $this->assertSame('cancelled', $pendingTx->status);
-        $this->assertEquals(52.0, (float) $this->wallet->balance);
-        $this->assertEquals(0.0, (float) $this->wallet->pending_balance);
+        $this->assertSame('failed', $pendingTx->status);
+        $this->assertTrue((bool) data_get($pendingTx->metadata, 'hidden_by_member'));
+        $this->assertEquals(50.0, (float) $this->wallet->balance);
+        $this->assertEquals(2.0, (float) $this->wallet->pending_balance);
     }
 
     public function test_admin_can_purge_trash_item(): void

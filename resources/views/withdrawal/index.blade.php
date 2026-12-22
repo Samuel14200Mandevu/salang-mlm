@@ -12,7 +12,8 @@
     ];
     $statusLabels = [
         'pending' => 'En attente',
-        'approved' => 'Approuvé',
+        'approved' => '2ᵉ validation',
+        'processing' => 'Transfert en cours',
         'completed' => 'Terminé',
         'rejected' => 'Refusé',
         'cancelled' => 'Annulé',
@@ -46,7 +47,7 @@
             <div class="flex flex-wrap items-start justify-between gap-3">
                 <div>
                     <h1 class="text-xl sm:text-2xl md:text-3xl font-bold text-[var(--text-primary)]">Retrait</h1>
-                    <p class="text-sm sm:text-base text-[var(--text-secondary)] mt-0.5 sm:mt-1">Transférez vos gains vers crypto, mobile money ou banque</p>
+                    <p class="text-sm sm:text-base text-[var(--text-secondary)] mt-0.5 sm:mt-1">Guichet (espèces) ou Mobile Money</p>
                 </div>
                 <a href="{{ route('wallet.index') }}" class="btn btn-outline text-sm">← Portefeuille</a>
             </div>

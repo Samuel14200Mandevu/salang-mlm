@@ -1,6 +1,5 @@
 @php
     $pending = $pendingWithdrawals ?? ($stats['total_pending'] ?? 0);
-    $feePct = 2.5;
 @endphp
 <section class="member-fintech-hero member-withdraw-hero member-fintech-animate member-fintech-animate--hero">
     <div class="member-fintech-hero__mesh" aria-hidden="true"></div>
@@ -41,7 +40,7 @@
         </div>
         <div class="member-fintech-hero__pnl">
             <span class="member-fintech-hero__pnl-label">Frais</span>
-            <span class="member-fintech-hero__pnl-value">{{ $feePct }}%</span>
+            <span class="member-fintech-hero__pnl-value">0%</span>
         </div>
         <div class="member-fintech-hero__pnl">
             <span class="member-fintech-hero__pnl-label">Retiré</span>

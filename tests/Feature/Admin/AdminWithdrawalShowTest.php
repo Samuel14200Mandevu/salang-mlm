@@ -55,9 +55,17 @@ class AdminWithdrawalShowTest extends TestCase
         $response->assertSee('admin-wallet-hero', false);
         $response->assertSee('admin-wd-detail', false);
         $response->assertDontSee('is-mobile-banner', false);
-        $response->assertSee('aria-label="Approuver"', false);
+        $response->assertSee('aria-label="Autoriser le transfert"', false);
         $response->assertSee('aria-label="Rejeter"', false);
         $response->assertSee('243800000000', false);
+        $response->assertSee('Mobile Money', false);
+
+        $withdrawal->update(['payment_address' => 'mpesa']);
+        $this->actingAs($admin)
+            ->get(route('admin.withdrawals.show', $withdrawal->id))
+            ->assertOk()
+            ->assertSee('Opérateur', false)
+            ->assertSee('M-Pesa', false);
 
         $other = Withdrawal::create([
             'user_id' => $member->id,
@@ -142,7 +150,8 @@ class AdminWithdrawalShowTest extends TestCase
             'amount' => 50,
             'fee' => 1.25,
             'net_amount' => 48.75,
-            'method' => 'guichet',
+            'method' => 'mobile_money',
+            'payment_address' => 'mpesa',
             'status' => 'pending',
         ]);
 
@@ -153,5 +162,7 @@ class AdminWithdrawalShowTest extends TestCase
         $response->assertSee('data-href', false);
         $response->assertSee('admin-wallet-card', false);
         $response->assertSee('Liste Retrait', false);
+        $response->assertSee('Mobile Money', false);
+        $response->assertDontSee('Mobile_money', false);
     }
 }

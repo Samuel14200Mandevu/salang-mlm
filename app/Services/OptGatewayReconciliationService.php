@@ -112,10 +112,13 @@ class OptGatewayReconciliationService
 
         $pending = Transaction::query()
             ->where('type', 'deposit')
-            ->where('status', 'pending')
+            ->whereIn('status', ['pending', 'failed', 'cancelled'])
             ->where('provider', 'optgateway')
             ->where('created_at', '>=', $since)
-            ->where('created_at', '<=', $cutoff)
+            ->where(function ($q) use ($cutoff) {
+                $q->where('status', '!=', 'pending')
+                    ->orWhere('created_at', '<=', $cutoff);
+            })
             ->orderBy('id')
             ->get();
 
@@ -151,27 +154,45 @@ class OptGatewayReconciliationService
 
             $paid = (bool) ($check['paid'] ?? false);
             $gatewayStatus = strtolower((string) ($check['status'] ?? 'unknown'));
+            $localStatus = (string) $tx->status;
 
             if ($paid) {
+                $gatewayAmount = data_get($check, 'raw.amount');
+                $gatewayCurrency = data_get($check, 'raw.currency');
+                if ($gatewayAmount === null || $gatewayCurrency === null) {
+                    $report['skipped']++;
+                    $report['anomalies'][] = [
+                        'code' => 'gateway_amount_missing',
+                        'message' => 'Paiement OPT sans montant/devise '.$tx->reference,
+                        'meta' => ['transaction_id' => $tx->id],
+                    ];
+                    $report['actions'][] = [
+                        'reference' => (string) $tx->reference,
+                        'action' => 'skipped',
+                        'detail' => 'Montant ou devise gateway absents',
+                    ];
+
+                    continue;
+                }
+
                 if (! $apply) {
                     $report['actions'][] = [
                         'reference' => (string) $tx->reference,
                         'action' => 'would_settle',
-                        'detail' => 'Gateway paid — dry-run',
+                        'detail' => 'Gateway paid — dry-run (local '.$localStatus.')',
                     ];
                     $report['settled']++;
 
                     continue;
                 }
 
-                $currency = strtoupper((string) data_get($tx->metadata, 'currency', 'USD'));
                 $result = $this->optGateway->processWebhook([
                     'id' => 'recon_'.uniqid('', true),
                     'type' => 'payment.succeeded',
                     'data' => [
                         'reference' => $tx->reference,
-                        'amount' => number_format((float) $tx->amount, 2, '.', ''),
-                        'currency' => $currency,
+                        'amount' => $gatewayAmount,
+                        'currency' => $gatewayCurrency,
                         'status' => 'succeeded',
                         'id' => $tx->transaction_id,
                     ],
@@ -206,6 +227,17 @@ class OptGatewayReconciliationService
             }
 
             if (in_array($gatewayStatus, ['failed', 'expired', 'cancelled', 'canceled'], true)) {
+                if ($localStatus !== 'pending') {
+                    $report['skipped']++;
+                    $report['actions'][] = [
+                        'reference' => (string) $tx->reference,
+                        'action' => 'already_closed',
+                        'detail' => 'Local '.$localStatus.' / gateway '.$gatewayStatus,
+                    ];
+
+                    continue;
+                }
+
                 if (! $apply) {
                     $report['failed']++;
                     $report['actions'][] = [
@@ -285,7 +317,7 @@ class OptGatewayReconciliationService
         foreach ($wallets as $wallet) {
             $expectedPending = (float) Withdrawal::query()
                 ->where('user_id', $wallet->user_id)
-                ->whereIn('status', ['pending', 'processing'])
+                ->whereIn('status', Withdrawal::reservedStatuses())
                 ->sum('amount');
 
             $actual = round((float) $wallet->pending_balance, 2);
@@ -295,7 +327,7 @@ class OptGatewayReconciliationService
                 $report['anomalies'][] = [
                     'code' => 'pending_balance_mismatch',
                     'message' => sprintf(
-                        'pending_balance wallet #%d user #%d = %s, retraits pending = %s',
+                        'pending_balance wallet #%d user #%d = %s, retraits réservés = %s',
                         $wallet->id,
                         $wallet->user_id,
                         number_format($actual, 2, '.', ''),

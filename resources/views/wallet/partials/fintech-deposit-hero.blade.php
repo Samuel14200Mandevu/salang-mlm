@@ -41,7 +41,7 @@
         </div>
         <div class="member-fintech-hero__pnl">
             <span class="member-fintech-hero__pnl-label">Plafond</span>
-            <span class="member-fintech-hero__pnl-value">$10k</span>
+            <span class="member-fintech-hero__pnl-value">$5k</span>
         </div>
     </div>
 </section>

@@ -35,6 +35,10 @@ class OptGatewayService
         'checkout.session.cancelled',
     ];
 
+    public const REFUND_EVENTS = [
+        'payment.refunded',
+    ];
+
     /**
      * Crée une transaction pending locale puis une session checkout OPTGateway.
      *
@@ -143,7 +147,8 @@ class OptGatewayService
             'reference' => $reference,
             'description' => $description,
             'methods' => array_values($methods),
-            'return_url' => route('payment.success', absolute: true),
+            'return_url' => route('payment.success', ['reference' => $reference], absolute: true),
+            'cancel_url' => route('payment.cancel', ['reference' => $reference], absolute: true),
             'metadata' => array_merge($context['metadata'] ?? [], [
                 'order_id' => $orderId,
                 'local_transaction_id' => $transaction->id,
@@ -298,13 +303,38 @@ class OptGatewayService
             ?? $data['merchant_reference']
             ?? null;
 
-        $isSuccess = in_array($eventType, self::SUCCESS_EVENTS, true)
-            || in_array(strtolower((string) ($data['status'] ?? '')), ['succeeded', 'completed', 'paid'], true);
-        $isFailure = in_array($eventType, self::FAILURE_EVENTS, true)
-            || in_array(strtolower((string) ($data['status'] ?? '')), ['failed', 'expired', 'cancelled'], true);
+        // Reversements marchand OPTGateway (GET /v1/payouts) — jamais un dépôt membre.
+        if (str_starts_with($eventType, 'payout.')) {
+            Log::info('OptGatewayService: événement payout ignoré', [
+                'type' => $eventType,
+                'id' => $eventId !== '' ? $eventId : null,
+            ]);
+
+            return [
+                'success' => true,
+                'already_processed' => false,
+                'status' => 'ignored',
+                'message' => 'Événement payout marchand ignoré',
+                'http_status' => 200,
+            ];
+        }
+
+        $dataStatus = strtolower((string) ($data['status'] ?? ''));
+        $isRefund = in_array($eventType, self::REFUND_EVENTS, true)
+            || $dataStatus === 'refunded';
+        $eventIsSuccess = in_array($eventType, self::SUCCESS_EVENTS, true);
+        $eventIsFailure = in_array($eventType, self::FAILURE_EVENTS, true);
+        $isSuccess = ! $isRefund && (
+            $eventIsSuccess
+            || (! $eventIsFailure && in_array($dataStatus, ['succeeded', 'completed', 'paid'], true))
+        );
+        $isFailure = ! $isRefund && ! $isSuccess && (
+            $eventIsFailure
+            || in_array($dataStatus, ['failed', 'expired', 'cancelled'], true)
+        );
 
         // ping / événements non actionnables (test dashboard) : ack 200 même sans référence.
-        if (! $isSuccess && ! $isFailure) {
+        if (! $isSuccess && ! $isFailure && ! $isRefund) {
             Log::info('OptGatewayService: événement ignoré', [
                 'type' => $eventType,
                 'id' => $eventId !== '' ? $eventId : null,
@@ -334,7 +364,8 @@ class OptGatewayService
             $eventId,
             $eventType,
             $isSuccess,
-            $isFailure
+            $isFailure,
+            $isRefund
         ) {
             $transaction = Transaction::query()
                 ->where('reference', $reference)
@@ -348,6 +379,10 @@ class OptGatewayService
                     'http_status' => 404,
                     'notify' => null,
                 ];
+            }
+
+            if ($isRefund) {
+                return $this->applyRefundWebhook($transaction, $data, $eventId, $eventType);
             }
 
             if ($transaction->status === 'completed') {
@@ -424,7 +459,22 @@ class OptGatewayService
                 }
             }
 
-            if ($gatewayAmount !== null && abs((float) $gatewayAmount - $expectedAmount) > 0.01) {
+            if ($gatewayAmount === null || $gatewayCurrency === null) {
+                Log::error('OptGatewayService: montant ou devise absents du webhook succès', [
+                    'reference' => $reference,
+                    'amount' => $gatewayAmount,
+                    'currency' => $gatewayCurrency,
+                ]);
+
+                return [
+                    'success' => false,
+                    'message' => 'Montant ou devise manquants',
+                    'http_status' => 422,
+                    'notify' => null,
+                ];
+            }
+
+            if (abs((float) $gatewayAmount - $expectedAmount) > 0.01) {
                 Log::error('OptGatewayService: montant divergent', [
                     'reference' => $reference,
                     'expected' => $expectedAmount,
@@ -439,7 +489,7 @@ class OptGatewayService
                 ];
             }
 
-            if ($gatewayCurrency !== null && $gatewayCurrency !== $expectedCurrency) {
+            if ($gatewayCurrency !== $expectedCurrency) {
                 Log::error('OptGatewayService: devise divergente', [
                     'reference' => $reference,
                     'expected' => $expectedCurrency,
@@ -600,6 +650,64 @@ class OptGatewayService
         }
     }
 
+    /**
+     * Crédite le ledger si OPTGateway confirme le paiement (retour checkout / poll statut).
+     *
+     * @return array{success: bool, status?: string, already_processed?: bool, message?: string}
+     */
+    public function settleIfGatewayPaid(Transaction $transaction): array
+    {
+        if ($transaction->status === 'completed') {
+            return [
+                'success' => true,
+                'already_processed' => true,
+                'status' => 'completed',
+                'message' => 'Transaction déjà traitée',
+            ];
+        }
+
+        if (! in_array($transaction->status, ['pending', 'failed', 'cancelled'], true)) {
+            return [
+                'success' => false,
+                'status' => (string) $transaction->status,
+                'message' => 'Statut local non réconciliable',
+            ];
+        }
+
+        $lookup = (string) ($transaction->transaction_id ?: $transaction->reference);
+        $check = $this->checkStatus($lookup);
+
+        if (! ($check['success'] ?? false) || ! ($check['paid'] ?? false)) {
+            return [
+                'success' => false,
+                'status' => (string) ($check['status'] ?? $transaction->status),
+                'message' => (string) ($check['message'] ?? 'Paiement non confirmé'),
+            ];
+        }
+
+        $gatewayAmount = data_get($check, 'raw.amount');
+        $gatewayCurrency = data_get($check, 'raw.currency');
+        if ($gatewayAmount === null || $gatewayCurrency === null) {
+            return [
+                'success' => false,
+                'status' => 'pending',
+                'message' => 'Montant ou devise gateway absents',
+            ];
+        }
+
+        return $this->processWebhook([
+            'id' => 'return_'.uniqid('', true),
+            'type' => 'payment.succeeded',
+            'data' => [
+                'reference' => $transaction->reference,
+                'amount' => $gatewayAmount,
+                'currency' => $gatewayCurrency,
+                'status' => 'succeeded',
+                'id' => $transaction->transaction_id,
+            ],
+        ]);
+    }
+
     public function isConfigured(): bool
     {
         return $this->apiKey() !== '';
@@ -647,6 +755,116 @@ class OptGatewayService
         }
 
         return number_format($amount, 2, '.', '');
+    }
+
+    /**
+     * @param  array<string, mixed>  $data
+     * @return array{
+     *     success: bool,
+     *     already_processed?: bool,
+     *     status?: string,
+     *     message: string,
+     *     transaction_id?: int,
+     *     http_status: int,
+     *     notify?: string|null
+     * }
+     */
+    private function applyRefundWebhook(Transaction $transaction, array $data, string $eventId, string $eventType): array
+    {
+        $meta = is_array($transaction->metadata) ? $transaction->metadata : [];
+        $meta['optgateway_event'] = [
+            'id' => $eventId !== '' ? $eventId : null,
+            'type' => $eventType,
+            'keys' => array_keys($data),
+        ];
+
+        if ($transaction->status === 'refunded') {
+            return [
+                'success' => true,
+                'already_processed' => true,
+                'status' => 'refunded',
+                'message' => 'Remboursement déjà traité',
+                'transaction_id' => $transaction->id,
+                'http_status' => 200,
+                'notify' => null,
+            ];
+        }
+
+        $orderId = $meta['order_id'] ?? $transaction->order_id;
+        $isOrderPayment = filled($orderId);
+        $wasCompleted = $transaction->status === 'completed';
+
+        if ($wasCompleted && ! $isOrderPayment) {
+            $wallet = Wallet::query()
+                ->whereKey($transaction->wallet_id)
+                ->lockForUpdate()
+                ->first();
+
+            if (! $wallet) {
+                return [
+                    'success' => false,
+                    'message' => 'Portefeuille introuvable',
+                    'http_status' => 404,
+                    'notify' => null,
+                ];
+            }
+
+            $amount = (float) $transaction->amount;
+            $balanceBefore = (float) $wallet->balance;
+            $wallet->balance = $balanceBefore - $amount;
+            $wallet->total_deposited = max(0, (float) $wallet->total_deposited - $amount);
+            $wallet->save();
+
+            if ($wallet->balance < 0) {
+                Log::warning('OptGatewayService: remboursement dépôt avec solde négatif', [
+                    'transaction_id' => $transaction->id,
+                    'wallet_id' => $wallet->id,
+                    'balance' => $wallet->balance,
+                ]);
+            }
+
+            Transaction::create([
+                'user_id' => $transaction->user_id,
+                'wallet_id' => $wallet->id,
+                'type' => 'refund',
+                'amount' => -$amount,
+                'fee' => 0,
+                'net_amount' => -$amount,
+                'balance_before' => $balanceBefore,
+                'balance_after' => (float) $wallet->balance,
+                'status' => 'completed',
+                'reference' => 'RF-'.$transaction->reference,
+                'provider' => 'optgateway',
+                'description' => 'Remboursement OPTGateway '.$transaction->reference,
+                'metadata' => [
+                    'original_transaction_id' => $transaction->id,
+                    'original_reference' => $transaction->reference,
+                ],
+                'completed_at' => now(),
+            ]);
+        }
+
+        $transaction->status = 'refunded';
+        $transaction->metadata = $meta;
+        $transaction->save();
+
+        if ($isOrderPayment) {
+            $order = Order::query()->whereKey((int) $orderId)->lockForUpdate()->first();
+            if ($order) {
+                $order->payment_status = 'refunded';
+                $order->save();
+            }
+        }
+
+        return [
+            'success' => true,
+            'already_processed' => false,
+            'status' => 'refunded',
+            'message' => 'Remboursement enregistré',
+            'transaction_id' => $transaction->id,
+            'http_status' => 200,
+            'notify' => null,
+        ];
     }
 
     protected function markOrderPaid(int $orderId, Transaction $transaction): void

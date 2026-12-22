@@ -939,7 +939,7 @@ class ReportController extends Controller
                 'Utilisateur' => $withdrawal->user->name ?? 'N/A',
                 'Email' => $withdrawal->user->email ?? 'N/A',
                 'Montant Demandé' => number_format($withdrawal->amount, 2),
-                'Frais (2.5%)' => number_format($withdrawal->fee, 2),
+                'Frais' => number_format($withdrawal->fee, 2),
                 'Net' => number_format($withdrawal->net_amount, 2),
                 'Méthode' => $withdrawal->method,
                 'Statut' => $withdrawal->status,

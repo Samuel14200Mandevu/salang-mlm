@@ -468,9 +468,9 @@
                 <div class="form-group">
                     <label>Frais de retrait (%) <span class="required">*</span></label>
                     <input type="number" name="withdrawal_fee" step="0.01" min="0" max="100"
-                           value="{{ old('withdrawal_fee', $commissionSettings['withdrawal_fee'] ?? 2.5) }}"
+                           value="{{ old('withdrawal_fee', $commissionSettings['withdrawal_fee'] ?? 0) }}"
                            class="form-control @error('withdrawal_fee') form-control-error @enderror" required>
-                    <span class="help-text">Frais appliqués sur chaque retrait</span>
+                    <span class="help-text">Les retraits guichet et Mobile Money sont facturés 0&nbsp;%.</span>
                     @error('withdrawal_fee')
                         <p class="text-xs text-[var(--ui-stat-danger)] mt-1">{{ $message }}</p>
                     @enderror
@@ -479,9 +479,9 @@
                 <div class="form-group">
                     <label>Retrait minimum ($) <span class="required">*</span></label>
                     <input type="number" name="min_withdrawal" step="0.01" min="0"
-                           value="{{ old('min_withdrawal', $commissionSettings['min_withdrawal'] ?? 10) }}"
+                           value="{{ old('min_withdrawal', $commissionSettings['min_withdrawal'] ?? 1) }}"
                            class="form-control @error('min_withdrawal') form-control-error @enderror" required>
-                    <span class="help-text">Montant minimum autorisé pour un retrait</span>
+                    <span class="help-text">Minimum Mobile Money 1&nbsp;USD, guichet 2&nbsp;USD.</span>
                     @error('min_withdrawal')
                         <p class="text-xs text-[var(--ui-stat-danger)] mt-1">{{ $message }}</p>
                     @enderror
@@ -526,11 +526,11 @@
                     </div>
                     <div>
                         <span class="text-[var(--text-tertiary)]">Frais de retrait:</span>
-                        <span class="font-semibold text-[var(--text-primary)]">{{ $commissionSettings['withdrawal_fee'] ?? 2.5 }}%</span>
+                        <span class="font-semibold text-[var(--text-primary)]">{{ $commissionSettings['withdrawal_fee'] ?? 0 }}%</span>
                     </div>
                     <div>
                         <span class="text-[var(--text-tertiary)]">Retrait minimum:</span>
-                        <span class="font-semibold text-[var(--text-primary)]">${{ $commissionSettings['min_withdrawal'] ?? 10 }}</span>
+                        <span class="font-semibold text-[var(--text-primary)]">${{ $commissionSettings['min_withdrawal'] ?? 1 }}</span>
                     </div>
                 </div>
             </div>

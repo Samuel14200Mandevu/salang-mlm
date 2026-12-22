@@ -204,4 +204,55 @@ class OptGatewayReconciliationTest extends TestCase
 
         $this->assertSame('pending', Transaction::where('reference', 'OG-RECON-CMD')->value('status'));
     }
+
+    public function test_apply_revives_cancelled_deposit_when_gateway_paid(): void
+    {
+        [$user, $wallet] = $this->createMemberWithWallet(10);
+        $tx = $this->createStalePendingDeposit($user, $wallet, 'OG-RECON-CANCEL', 25);
+        $tx->update(['status' => 'cancelled']);
+
+        Http::fake([
+            'pay.optgateway.com/*' => Http::response([
+                'status' => 'succeeded',
+                'amount' => '25.00',
+                'currency' => 'USD',
+                'reference' => 'OG-RECON-CANCEL',
+            ], 200),
+        ]);
+
+        $report = app(OptGatewayReconciliationService::class)->run(
+            apply: true,
+            staleMinutes: 30,
+            lookbackHours: 72,
+        );
+
+        $this->assertSame(1, $report['settled']);
+        $this->assertSame('completed', Transaction::where('reference', 'OG-RECON-CANCEL')->value('status'));
+        $this->assertEqualsWithDelta(35.0, (float) $wallet->fresh()->balance, 0.01);
+    }
+
+    public function test_approved_withdrawal_counts_in_pending_balance(): void
+    {
+        [$user, $wallet] = $this->createMemberWithWallet(50);
+        $wallet->update(['pending_balance' => 20]);
+
+        Withdrawal::create([
+            'user_id' => $user->id,
+            'wallet_id' => $wallet->id,
+            'amount' => 20,
+            'fee' => 0,
+            'net_amount' => 20,
+            'method' => 'mobile_money',
+            'status' => 'approved',
+        ]);
+
+        $report = app(OptGatewayReconciliationService::class)->run(
+            apply: false,
+            staleMinutes: 30,
+            lookbackHours: 72,
+        );
+
+        $codes = collect($report['anomalies'])->pluck('code');
+        $this->assertFalse($codes->contains('pending_balance_mismatch'));
+    }
 }

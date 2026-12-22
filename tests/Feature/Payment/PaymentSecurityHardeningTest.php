@@ -475,7 +475,7 @@ class PaymentSecurityHardeningTest extends TestCase
         $pepele = $payment->processMobileMoneyPayment($owner->id, 3, 'pepele', '');
         $this->assertTrue($pepele['success'] ?? false);
 
-        $afrimoney = $payment->processMobileMoneyPayment($owner->id, 4, 'afrimoney', '243970000333');
+        $afrimoney = $payment->processMobileMoneyPayment($owner->id, 4, 'afrimoney', '243900000333');
         $this->assertTrue($afrimoney['success'] ?? false);
 
         Http::assertSent(function ($request) {
@@ -507,7 +507,7 @@ class PaymentSecurityHardeningTest extends TestCase
 
             return str_contains($request->url(), '/v1/checkout/sessions')
                 && ($payload['methods'] ?? null) === ['mobile_money']
-                && ($payload['customer']['phone'] ?? null) === '+243970000333';
+                && ($payload['customer']['phone'] ?? null) === '+243900000333';
         });
 
         $unknown = $payment->processMobileMoneyPayment($owner->id, 5, 'western_union', '243850000222');
@@ -657,5 +657,198 @@ class PaymentSecurityHardeningTest extends TestCase
         ], $body);
 
         $this->assertTrue(app(OptGatewayService::class)->verifyWebhookSignature($request));
+    }
+
+    public function test_optgateway_webhook_success_requires_amount_and_currency(): void
+    {
+        $owner = $this->createMember();
+        [, $wallet] = $this->createPendingDeposit($owner, 25, 'OG-NO-AMT');
+
+        $this->signedOptGatewayCall([
+            'id' => 'evt_no_amt',
+            'type' => 'checkout.session.completed',
+            'data' => [
+                'reference' => 'OG-NO-AMT',
+                'status' => 'succeeded',
+            ],
+        ])->assertStatus(422);
+
+        $this->assertSame('pending', Transaction::where('reference', 'OG-NO-AMT')->value('status'));
+        $this->assertEqualsWithDelta(10.0, (float) $wallet->fresh()->balance, 0.01);
+    }
+
+    public function test_optgateway_refund_reverses_completed_deposit(): void
+    {
+        $owner = $this->createMember();
+        [, $wallet, $tx] = $this->createPendingDeposit($owner, 25, 'OG-REFUND-1');
+
+        $this->signedOptGatewayCall([
+            'id' => 'evt_pay_refund_src',
+            'type' => 'checkout.session.completed',
+            'data' => [
+                'reference' => 'OG-REFUND-1',
+                'amount' => '25.00',
+                'currency' => 'USD',
+                'status' => 'succeeded',
+            ],
+        ])->assertOk();
+
+        $this->assertEqualsWithDelta(35.0, (float) $wallet->fresh()->balance, 0.01);
+
+        $this->signedOptGatewayCall([
+            'id' => 'evt_refund_1',
+            'type' => 'payment.refunded',
+            'data' => [
+                'reference' => 'OG-REFUND-1',
+                'amount' => '25.00',
+                'currency' => 'USD',
+                'status' => 'refunded',
+            ],
+        ])->assertOk()->assertJsonPath('status', 'refunded');
+
+        $this->assertSame('refunded', $tx->fresh()->status);
+        $this->assertEqualsWithDelta(10.0, (float) $wallet->fresh()->balance, 0.01);
+
+        $this->signedOptGatewayCall([
+            'id' => 'evt_refund_1b',
+            'type' => 'payment.refunded',
+            'data' => [
+                'reference' => 'OG-REFUND-1',
+                'status' => 'refunded',
+            ],
+        ])->assertOk()->assertJsonPath('already_processed', true);
+
+        $this->assertEqualsWithDelta(10.0, (float) $wallet->fresh()->balance, 0.01);
+    }
+
+    public function test_optgateway_payout_webhook_never_credits_deposit(): void
+    {
+        $owner = $this->createMember();
+        [, $wallet] = $this->createPendingDeposit($owner, 25, 'OG-PAYOUT-1');
+
+        $this->signedOptGatewayCall([
+            'id' => 'evt_payout_1',
+            'type' => 'payout.succeeded',
+            'data' => [
+                'reference' => 'OG-PAYOUT-1',
+                'amount' => '25.00',
+                'currency' => 'USD',
+                'status' => 'succeeded',
+            ],
+        ])->assertOk()->assertJsonPath('status', 'ignored');
+
+        $this->assertSame('pending', Transaction::where('reference', 'OG-PAYOUT-1')->value('status'));
+        $this->assertEqualsWithDelta(10.0, (float) $wallet->fresh()->balance, 0.01);
+    }
+
+    public function test_success_event_wins_over_conflicting_failure_status(): void
+    {
+        $owner = $this->createMember();
+        [, $wallet] = $this->createPendingDeposit($owner, 25, 'OG-CONFLICT-1');
+
+        $this->signedOptGatewayCall([
+            'id' => 'evt_conflict_1',
+            'type' => 'payment.succeeded',
+            'data' => [
+                'reference' => 'OG-CONFLICT-1',
+                'amount' => '25.00',
+                'currency' => 'USD',
+                'status' => 'failed',
+            ],
+        ])->assertOk()->assertJsonPath('status', 'completed');
+
+        $this->assertSame('completed', Transaction::where('reference', 'OG-CONFLICT-1')->value('status'));
+        $this->assertEqualsWithDelta(35.0, (float) $wallet->fresh()->balance, 0.01);
+    }
+
+    public function test_payment_return_settles_when_gateway_paid(): void
+    {
+        $owner = $this->createMember();
+        [, $wallet, $tx] = $this->createPendingDeposit($owner, 25, 'OG-RETURN-1');
+        $tx->update(['transaction_id' => 'cs_return_1']);
+
+        Http::fake([
+            'pay.optgateway.com/*' => Http::response([
+                'id' => 'cs_return_1',
+                'status' => 'succeeded',
+                'amount' => '25.00',
+                'currency' => 'USD',
+                'reference' => 'OG-RETURN-1',
+            ], 200),
+        ]);
+
+        $this->actingAs($owner)
+            ->get(route('payment.success', ['reference' => 'OG-RETURN-1']))
+            ->assertOk()
+            ->assertSee('Paiement confirmé', false);
+
+        $this->assertSame('completed', $tx->fresh()->status);
+        $this->assertEqualsWithDelta(35.0, (float) $wallet->fresh()->balance, 0.01);
+    }
+
+    public function test_payment_cancel_return_settles_when_gateway_paid(): void
+    {
+        $owner = $this->createMember();
+        [, $wallet, $tx] = $this->createPendingDeposit($owner, 25, 'OG-CANCEL-PAID');
+        $tx->update(['transaction_id' => 'cs_cancel_paid']);
+
+        Http::fake([
+            'pay.optgateway.com/*' => Http::response([
+                'id' => 'cs_cancel_paid',
+                'status' => 'succeeded',
+                'amount' => '25.00',
+                'currency' => 'USD',
+                'reference' => 'OG-CANCEL-PAID',
+            ], 200),
+        ]);
+
+        $this->actingAs($owner)
+            ->get(route('payment.cancel', ['reference' => 'OG-CANCEL-PAID']))
+            ->assertRedirect(route('payment.success', ['reference' => 'OG-CANCEL-PAID']));
+
+        $this->assertSame('completed', $tx->fresh()->status);
+        $this->assertEqualsWithDelta(35.0, (float) $wallet->fresh()->balance, 0.01);
+    }
+
+    public function test_initiate_payment_return_url_includes_reference(): void
+    {
+        $owner = $this->createMember();
+        Wallet::create([
+            'user_id' => $owner->id,
+            'balance' => 0,
+            'pending_balance' => 0,
+            'total_withdrawn' => 0,
+            'total_deposited' => 0,
+            'currency' => 'USD',
+            'is_active' => true,
+        ]);
+
+        Http::fake([
+            'pay.optgateway.com/v1/checkout/sessions' => Http::response([
+                'id' => 'cs_return_url',
+                'url' => 'https://pay.optgateway.com/pay/cs_return_url',
+                'status' => 'open',
+            ], 200),
+        ]);
+
+        $result = app(PaymentService::class)->processMobileMoneyPayment(
+            $owner->id,
+            15,
+            'mpesa',
+            '243810000111'
+        );
+
+        $this->assertTrue($result['success'] ?? false);
+        $reference = (string) ($result['reference'] ?? '');
+        $this->assertNotSame('', $reference);
+
+        Http::assertSent(function ($request) use ($reference) {
+            $returnUrl = (string) ($request['return_url'] ?? '');
+            $cancelUrl = (string) ($request['cancel_url'] ?? '');
+
+            return str_contains($request->url(), '/v1/checkout/sessions')
+                && str_contains($returnUrl, 'reference='.$reference)
+                && str_contains($cancelUrl, 'reference='.$reference);
+        });
     }
 }

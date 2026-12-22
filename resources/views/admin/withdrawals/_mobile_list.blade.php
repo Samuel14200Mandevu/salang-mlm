@@ -8,7 +8,7 @@
             $sponsorCode = $owner?->sponsor_id;
             $statusMap = [
                 'pending' => ['label' => 'En attente', 'class' => 'badge-warning'],
-                'processing' => ['label' => 'En traitement', 'class' => 'badge-info'],
+                'processing' => ['label' => $withdrawal->awaitsTransferConfirmation() ? 'Transfert à confirmer' : 'En traitement', 'class' => 'badge-info'],
                 'approved' => ['label' => '2ᵉ validation', 'class' => 'badge-info'],
                 'completed' => ['label' => 'Terminé', 'class' => 'badge-success'],
                 'failed' => ['label' => 'Échoué', 'class' => 'badge-danger'],
@@ -42,7 +42,7 @@
                 @if($sponsorCode)
                     <span class="admin-wallet-card__code">{{ $sponsorCode }}</span>
                 @endif
-                <span class="admin-wallet-card__chip">{{ ucfirst((string) ($withdrawal->method ?? 'N/A')) }}</span>
+                <span class="admin-wallet-card__chip">{{ $withdrawal->method_label }}</span>
                 <span class="admin-wallet-card__chip">{{ $withdrawal->created_at->format('d/m/Y') }}</span>
                 <span class="admin-wallet-card__status badge {{ $status['class'] }}">
                     {{ $status['label'] }}

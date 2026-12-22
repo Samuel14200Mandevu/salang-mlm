@@ -1,7 +1,7 @@
 @php
     $formId = $formId ?? 'depositForm';
     $isFintech = ($variant ?? 'classic') === 'fintech';
-    $maxAmount = 10000;
+    $maxAmount = (int) config('payment.limits.max_deposit', 5000);
     $optChannels = \App\Support\OptGatewayChannels::all();
     $phoneRequiredProviders = collect($optChannels)
         ->filter(fn ($ch) => ! empty($ch['requires_phone']))
@@ -47,13 +47,13 @@
                 </span>
                 <svg class="member-withdraw-method__chev" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7"/></svg>
             </button>
-            <button type="button" class="member-withdraw-method" data-method="bank" data-withdraw-method>
+            <button type="button" class="member-withdraw-method" data-method="bank" data-withdraw-method disabled title="Bientôt" aria-disabled="true">
                 <span class="member-withdraw-method__icon member-withdraw-method__icon--bank" aria-hidden="true">
                     <svg fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="1.75"><path stroke-linecap="round" stroke-linejoin="round" d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4"/></svg>
                 </span>
                 <span class="member-withdraw-method__body">
                     <span class="member-withdraw-method__label">Virement bancaire</span>
-                    <span class="member-withdraw-method__hint">IBAN · RIB · SWIFT</span>
+                    <span class="member-withdraw-method__hint">Bientôt · IBAN · RIB · SWIFT</span>
                 </span>
                 <svg class="member-withdraw-method__chev" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7"/></svg>
             </button>

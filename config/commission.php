@@ -327,8 +327,8 @@ return [
     |--------------------------------------------------------------------------
     */
 
-    'withdrawal_fee' => 2.5,
-    'min_withdrawal' => 10,
+    'withdrawal_fee' => 0,
+    'min_withdrawal' => 1,
     'max_withdrawal_per_day' => 5000,
     'max_commission_per_transaction' => 10000,
 
@@ -353,6 +353,10 @@ return [
     | ✅ NOUVEAU: Payment Validation Rules
     |--------------------------------------------------------------------------
     */
+
+    'kyc' => [
+        'withdrawal_threshold' => (float) env('KYC_WITHDRAWAL_THRESHOLD', 5000),
+    ],
 
     'payment_validation' => [
         'require_kyc' => env('COMMISSION_REQUIRE_KYC', true),

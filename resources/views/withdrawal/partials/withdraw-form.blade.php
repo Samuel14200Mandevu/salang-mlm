@@ -15,7 +15,8 @@
     data-withdraw-form
     data-balance="{{ $maxBalance }}"
     data-fee-rate="0"
-    data-min="2"
+    data-min="1"
+    data-max="{{ min($maxBalance, (float) config('payment.limits.max_withdrawal', 5000)) }}"
     data-require-dest="0"
     data-require-phone-for="mobile_money"
     data-require-phone-providers="{{ $phoneRequiredProviders }}"
@@ -44,11 +45,11 @@
                 </span>
                 <span class="member-withdraw-method__body">
                     <span class="member-withdraw-method__label">Opérateurs</span>
-                    <span class="member-withdraw-method__hint">Mobile money · Orange · Airtel · M-Pesa</span>
+                    <span class="member-withdraw-method__hint">Orange · Airtel · M-Pesa · Afrimoney · Illicocash</span>
                 </span>
                 <svg class="member-withdraw-method__chev" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7"/></svg>
             </button>
-            <button type="button" class="member-withdraw-method" data-method="crypto" data-fee-rate="0.025" data-withdraw-method disabled title="Bientôt — API non branchée" aria-disabled="true">
+            <button type="button" class="member-withdraw-method" data-method="crypto" data-fee-rate="0" data-withdraw-method disabled title="Bientôt — API non branchée" aria-disabled="true">
                 <span class="member-withdraw-method__icon" aria-hidden="true">₿</span>
                 <span class="member-withdraw-method__body">
                     <span class="member-withdraw-method__label">Crypto</span>
@@ -56,7 +57,7 @@
                 </span>
                 <svg class="member-withdraw-method__chev" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7"/></svg>
             </button>
-            <button type="button" class="member-withdraw-method" data-method="bank" data-fee-rate="0.025" data-withdraw-method disabled title="Bientôt — API non branchée" aria-disabled="true">
+            <button type="button" class="member-withdraw-method" data-method="bank" data-fee-rate="0" data-withdraw-method disabled title="Bientôt — API non branchée" aria-disabled="true">
                 <span class="member-withdraw-method__icon member-withdraw-method__icon--bank" aria-hidden="true">
                     <svg fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="1.75"><path stroke-linecap="round" stroke-linejoin="round" d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4"/></svg>
                 </span>
@@ -74,7 +75,7 @@
             <option value="bank">bank</option>
         </select>
         <p class="member-withdraw-field__hint mt-2" data-withdraw-method-hint>
-            Guichet : accord au comptoir. Opérateurs : transfert Mobile Money après validation admin.
+            Guichet : remise d’espèces au comptoir. Opérateurs : validation admin, envoi Mobile Money, puis confirmation de la référence.
         </p>
     </div>
 
@@ -91,8 +92,8 @@
                     name="amount"
                     id="{{ $formId }}_amount"
                     step="0.01"
-                    min="2"
-                    max="{{ $maxBalance }}"
+                    min="1"
+                    max="{{ min($maxBalance, (float) config('payment.limits.max_withdrawal', 5000)) }}"
                     class="member-withdraw-amount__input @error('amount') input-error @enderror"
                     placeholder="0.00"
                     inputmode="decimal"
@@ -107,7 +108,7 @@
             @enderror
             <p class="member-withdraw-amount__avail">
                 Disponible&nbsp;: <strong data-withdraw-balance-label>${{ number_format($maxBalance, 2) }}</strong>
-                · Min.&nbsp;2&nbsp;USD
+                · Min.&nbsp;1&nbsp;USD (guichet&nbsp;2&nbsp;USD) · Max.&nbsp;5&nbsp;000&nbsp;USD
             </p>
         </div>
 
@@ -173,7 +174,7 @@
                     'optChannels' => $optChannels,
                     'channelKeys' => $payoutChannelKeys,
                     'selected' => old('provider'),
-                    'minFloor' => 2,
+                    'minFloor' => 1,
                 ])
                 @error('provider')
                     <p class="member-withdraw-form__error">{{ $message }}</p>
@@ -238,7 +239,7 @@
             Confirmer le retrait
         </button>
         <p class="member-withdraw-form__legal">
-            Plafond journalier 5&nbsp;000&nbsp;USD (demandes en attente). KYC requis au-delà de 5&nbsp;000&nbsp;USD cumulés retirés.
+            Plafond journalier 5&nbsp;000&nbsp;USD et mensuel 50&nbsp;000&nbsp;USD (demandes du jour / du mois, y compris déjà payées). KYC requis au-delà de 5&nbsp;000&nbsp;USD cumulés retirés.
         </p>
     </div>
 </form>
