@@ -1,33 +1,37 @@
 <?php
+
 // app/Http/Controllers/CartController.php
 
 namespace App\Http\Controllers;
 
-use App\Models\Product;
-use App\Models\Package;
+use App\Http\Controllers\Concerns\DispatchesMlmRecalculation;
+use App\Models\CommissionPeriod;
 use App\Models\Order;
 use App\Models\OrderItem;
+use App\Models\Package;
+use App\Models\Product;
 use App\Models\Transaction;
 use App\Models\Wallet;
-use App\Models\CommissionPeriod;
-use App\Services\MLM\MonthlyCommissionService;
-use App\Services\MLM\CommissionDistributor;
 use App\Services\MLM\AdvancedRankCalculator;
+use App\Services\MLM\CommissionDistributor;
+use App\Services\MLM\MonthlyCommissionService;
+use App\Services\PvManagementService;
+use App\Support\MlmPeriod;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
-use Illuminate\Support\Facades\Session;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
-use Illuminate\Support\Facades\Cache;
-
-use App\Http\Controllers\Concerns\DispatchesMlmRecalculation;
-use App\Support\MlmPeriod;
+use Illuminate\Support\Facades\Session;
 
 class CartController extends Controller
 {
     use DispatchesMlmRecalculation;
+
     protected MonthlyCommissionService $commissionService;
+
     protected CommissionDistributor $commissionDistributor;
+
     protected AdvancedRankCalculator $rankCalculator;
 
     public function __construct(
@@ -91,9 +95,10 @@ class CartController extends Controller
             if ($request->ajax() || $request->wantsJson()) {
                 return response()->json([
                     'success' => false,
-                    'message' => 'Stock insuffisant'
+                    'message' => 'Stock insuffisant',
                 ], 400);
             }
+
             return back()->with('error', 'Stock insuffisant');
         }
 
@@ -126,7 +131,7 @@ class CartController extends Controller
             return response()->json([
                 'success' => true,
                 'count' => $count,
-                'message' => $product->name . ' ajoute au panier!'
+                'message' => $product->name.' ajoute au panier!',
             ]);
         }
 
@@ -136,12 +141,12 @@ class CartController extends Controller
     public function addPackage(Request $request)
     {
         $request->validate([
-            'package_id' => 'required|exists:packages,id'
+            'package_id' => 'required|exists:packages,id',
         ]);
 
         $package = Package::find($request->package_id);
 
-        if (!$package) {
+        if (! $package) {
             return back()->with('error', 'Package non trouve');
         }
 
@@ -153,14 +158,14 @@ class CartController extends Controller
             }
         }
 
-        $cart['package_' . $package->id] = [
+        $cart['package_'.$package->id] = [
             'id' => $package->id,
             'name' => $package->name,
             'price' => $package->price,
             'quantity' => 1,
             'pv_value' => $package->pv_value,
             'bv_value' => $package->bv_value,
-            'type' => 'package'
+            'type' => 'package',
         ];
 
         Session::put('cart', $cart);
@@ -176,6 +181,7 @@ class CartController extends Controller
         if (isset($cart[$id])) {
             unset($cart[$id]);
             Session::put('cart', $cart);
+
             return back()->with('success', 'Article supprime du panier');
         }
 
@@ -186,7 +192,7 @@ class CartController extends Controller
     {
         $request->validate([
             'id' => 'required',
-            'quantity' => 'required|integer|min:1'
+            'quantity' => 'required|integer|min:1',
         ]);
 
         $cart = Session::get('cart', []);
@@ -194,6 +200,7 @@ class CartController extends Controller
         if (isset($cart[$request->id])) {
             $cart[$request->id]['quantity'] = $request->quantity;
             Session::put('cart', $cart);
+
             return back()->with('success', 'Quantite mise a jour');
         }
 
@@ -203,6 +210,7 @@ class CartController extends Controller
     public function clear()
     {
         Session::forget('cart');
+
         return redirect()->route('cart.index')->with('success', 'Panier vide');
     }
 
@@ -224,12 +232,12 @@ class CartController extends Controller
 
         $wallet = Wallet::where('user_id', $user->id)->first();
 
-        if (!$wallet) {
+        if (! $wallet) {
             return back()->with('error', 'Portefeuille non trouve. Contactez le support.');
         }
 
         if ($wallet->balance < $total) {
-            return back()->with('error', 'Solde insuffisant. Vous avez $' . number_format($wallet->balance, 2) . ' et le total est de $' . number_format($total, 2) . '.');
+            return back()->with('error', 'Solde insuffisant. Vous avez $'.number_format($wallet->balance, 2).' et le total est de $'.number_format($total, 2).'.');
         }
 
         DB::beginTransaction();
@@ -241,7 +249,7 @@ class CartController extends Controller
 
             $order = Order::create([
                 'user_id' => $user->id,
-                'order_number' => 'ORD-' . strtoupper(uniqid()),
+                'order_number' => 'ORD-'.strtoupper(uniqid()),
                 'subtotal' => $subtotal,
                 'tax' => 0,
                 'shipping' => 0,
@@ -257,6 +265,7 @@ class CartController extends Controller
 
             $totalPV = 0;
             $totalBV = 0;
+            $immediatePv = 0;
             $itemsForCommission = [];
 
             foreach ($cart as $key => $item) {
@@ -269,7 +278,7 @@ class CartController extends Controller
                     'product_id' => $item['type'] == 'product' ? $item['id'] : null,
                     'package_id' => $item['type'] == 'package' ? $item['id'] : null,
                     'name' => $item['name'],
-                    'sku' => $item['type'] == 'product' ? 'PROD-' . $item['id'] : 'PKG-' . $item['id'],
+                    'sku' => $item['type'] == 'product' ? 'PROD-'.$item['id'] : 'PKG-'.$item['id'],
                     'quantity' => $item['quantity'],
                     'price' => $item['price'],
                     'total' => $itemTotal,
@@ -285,6 +294,9 @@ class CartController extends Controller
 
                 $totalPV += $pvValue * $item['quantity'];
                 $totalBV += $bvValue * $item['quantity'];
+                if (($item['type'] ?? '') !== 'package') {
+                    $immediatePv += $pvValue * $item['quantity'];
+                }
 
                 $itemData = null;
                 if ($item['type'] == 'package') {
@@ -314,9 +326,9 @@ class CartController extends Controller
                 }
             }
 
-            $user->pv_balance += $totalPV;
+            $user->pv_balance += $immediatePv;
             $user->bv_balance += $totalBV;
-            $user->monthly_pv += $totalPV;
+            $user->monthly_pv += $immediatePv;
             $user->monthly_bv += $totalBV;
             $user->save();
 
@@ -330,7 +342,7 @@ class CartController extends Controller
                 'balance_before' => $balanceBefore,
                 'balance_after' => $wallet->balance,
                 'status' => 'completed',
-                'description' => 'Commande #' . $order->order_number,
+                'description' => 'Commande #'.$order->order_number,
                 'metadata' => json_encode([
                     'order_id' => $order->id,
                     'order_number' => $order->order_number,
@@ -343,12 +355,28 @@ class CartController extends Controller
 
             $this->dispatchMlmRecalculation($user);
 
-Cache::forget("descendants_{$user->id}");
+            Cache::forget("descendants_{$user->id}");
             Cache::forget("descendants_count_{$user->id}");
             Cache::forget("user_rank_{$user->id}");
 
             if ($user->is_active) {
                 $this->calculateCommissionsForOrder($order, $user, $itemsForCommission);
+            } else {
+                foreach ($itemsForCommission as $itemData) {
+                    if (($itemData['type'] ?? '') !== 'package') {
+                        continue;
+                    }
+                    $package = $itemData['data'];
+                    $qty = (int) ($itemData['quantity'] ?? 1);
+                    $pv = (float) ($package->pv_value ?? 0) * max(1, $qty);
+                    if ($pv > 0) {
+                        app(PvManagementService::class)->addPvFromAdhesion(
+                            $user,
+                            $order,
+                            $pv
+                        );
+                    }
+                }
             }
 
             Session::forget('cart');
@@ -361,10 +389,10 @@ Cache::forget("descendants_{$user->id}");
 
             $message = "Commande passee avec succes !\n";
             $message .= "Grade actuel: {$rankName} (Niv. {$rankLevel})\n";
-            $message .= "PV Total: " . number_format($user->pv_balance, 1, ',', ' ') . "\n";
-            $message .= "Cumul PV: " . number_format(($user->pv_balance ?? 0) + ($user->team_pv ?? 0), 1, ',', ' ') . "\n";
-            $message .= "$" . number_format($total, 2) . " debite de votre portefeuille.\n";
-            $message .= "Les recalculs complets sont en cours en arriere-plan.";
+            $message .= 'PV Total: '.number_format($user->pv_balance, 1, ',', ' ')."\n";
+            $message .= 'Cumul PV: '.number_format(($user->pv_balance ?? 0) + ($user->team_pv ?? 0), 1, ',', ' ')."\n";
+            $message .= '$'.number_format($total, 2)." debite de votre portefeuille.\n";
+            $message .= 'Les recalculs complets sont en cours en arriere-plan.';
 
             Log::info('Commande finalisee avec jobs', [
                 'order_id' => $order->id,
@@ -381,11 +409,12 @@ Cache::forget("descendants_{$user->id}");
 
         } catch (\Exception $e) {
             DB::rollBack();
-            Log::error('Erreur lors du checkout: ' . $e->getMessage(), [
+            Log::error('Erreur lors du checkout: '.$e->getMessage(), [
                 'user_id' => $user->id,
                 'trace' => $e->getTraceAsString(),
             ]);
-            return back()->with('error', 'Erreur lors de la commande: ' . $e->getMessage());
+
+            return back()->with('error', 'Erreur lors de la commande: '.$e->getMessage());
         }
     }
 
@@ -417,7 +446,7 @@ Cache::forget("descendants_{$user->id}");
                         $period
                     );
 
-                    if (!empty($commissions)) {
+                    if (! empty($commissions)) {
                         $allCommissions = array_merge($allCommissions, $commissions);
                         $totalCommissions += collect($commissions)->sum('amount');
                         $totalCommissionCount += count($commissions);
@@ -440,6 +469,28 @@ Cache::forget("descendants_{$user->id}");
                 'error' => $e->getMessage(),
                 'trace' => $e->getTraceAsString(),
             ]);
+            foreach ($itemsForCommission as $itemData) {
+                if (($itemData['type'] ?? '') !== 'package') {
+                    continue;
+                }
+                $package = $itemData['data'];
+                $qty = (int) ($itemData['quantity'] ?? 1);
+                $pv = (float) ($package->pv_value ?? 0) * max(1, $qty);
+                if ($pv > 0) {
+                    try {
+                        app(PvManagementService::class)->addPvFromAdhesion(
+                            $user,
+                            $order,
+                            $pv
+                        );
+                    } catch (\Throwable $fallbackError) {
+                        Log::error('Fallback crédit PV package panier échoué: '.$fallbackError->getMessage(), [
+                            'user_id' => $user->id,
+                            'order_id' => $order->id,
+                        ]);
+                    }
+                }
+            }
         }
     }
 }

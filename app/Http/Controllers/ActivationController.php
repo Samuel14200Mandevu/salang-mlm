@@ -1,28 +1,30 @@
 <?php
+
 // app/Http/Controllers/ActivationController.php
 
 namespace App\Http\Controllers;
 
-use App\Models\User;
-use App\Models\Package;
-use App\Notifications\ActivationRequestReceivedNotification;
-use App\Notifications\MemberActivationRequestAdminNotification;
-use App\Services\MLM\CommissionDistributor;
-use App\Services\MLM\AdvancedRankCalculator;
+use App\Http\Controllers\Concerns\DispatchesMlmRecalculation;
 use App\Models\CommissionPeriod;
 use App\Models\Order;
 use App\Models\OrderItem;
+use App\Models\Package;
+use App\Models\User;
+use App\Notifications\ActivationRequestReceivedNotification;
+use App\Notifications\MemberActivationRequestAdminNotification;
+use App\Services\MLM\AdvancedRankCalculator;
+use App\Services\MLM\CommissionDistributor;
+use App\Services\PvManagementService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
-use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
-
-use App\Http\Controllers\Concerns\DispatchesMlmRecalculation;
+use Illuminate\Support\Facades\Log;
 
 class ActivationController extends Controller
 {
     use DispatchesMlmRecalculation;
+
     protected AdvancedRankCalculator $rankCalculator;
 
     public function __construct(AdvancedRankCalculator $rankCalculator)
@@ -33,8 +35,8 @@ class ActivationController extends Controller
     public function index()
     {
         $user = Auth::user();
-        
-        if (!$user) {
+
+        if (! $user) {
             return redirect()->route('login')->with('error', 'Veuillez vous connecter.');
         }
 
@@ -95,7 +97,7 @@ class ActivationController extends Controller
 
         $user = Auth::user();
 
-        if (!$user) {
+        if (! $user) {
             return redirect()->route('login')->with('error', 'Veuillez vous connecter.');
         }
 
@@ -124,20 +126,20 @@ class ActivationController extends Controller
             // =============================================
             $sponsorPV = 0;
             $sponsorName = null;
-            
+
             if ($package && $user->parrain_id) {
                 $sponsor = User::find($user->parrain_id);
                 if ($sponsor && $sponsor->is_active) {
                     $sponsorPV = $package->pv_value * 0.10;
                     $sponsorBV = $package->bv_value * 0.10;
-                    
+
                     $sponsor->pv_balance += $sponsorPV;
                     $sponsor->monthly_pv += $sponsorPV;
                     $sponsor->bv_balance += $sponsorBV;
                     $sponsor->monthly_bv += $sponsorBV;
                     $sponsor->saveQuietly();
                     $sponsorName = $sponsor->name;
-                    
+
                     Log::info('Parrain credite en PV lors de l activation par code', [
                         'parrain_id' => $sponsor->id,
                         'parrain_name' => $sponsor->name,
@@ -149,9 +151,8 @@ class ActivationController extends Controller
                 }
             }
 
-            // Créditer le nouveau membre
+            // PV package crédités plus bas dans available_pv via calculateCommissionsForPackage.
             if ($package) {
-                $user->addPV($package->pv_value, 'activation', $package->id);
                 $user->package_id = $package->id;
             }
 
@@ -167,7 +168,7 @@ class ActivationController extends Controller
             // Distribuer les commissions
             if ($package) {
                 $this->calculateCommissionsForPackage($user, $package);
-                
+
                 // =============================================
                 // AJOUT: Mettre à jour le grade du parrain
                 // =============================================
@@ -177,10 +178,10 @@ class ActivationController extends Controller
                         $this->rankCalculator->recalculateUserRank($sponsor, 'Activation filleul');
                     }
                 }
-                
-                            $this->dispatchMlmRecalculation($user);
 
-Cache::forget("descendants_{$user->id}");
+                $this->dispatchMlmRecalculation($user);
+
+                Cache::forget("descendants_{$user->id}");
                 Cache::forget("descendants_count_{$user->id}");
                 Cache::forget("user_rank_{$user->id}");
             }
@@ -208,7 +209,8 @@ Cache::forget("descendants_{$user->id}");
                 'user_id' => $user->id,
                 'error' => $e->getMessage(),
             ]);
-            return back()->with('error', 'Erreur: ' . $e->getMessage());
+
+            return back()->with('error', 'Erreur: '.$e->getMessage());
         }
     }
 
@@ -220,7 +222,7 @@ Cache::forget("descendants_{$user->id}");
 
         $user = Auth::user();
 
-        if (!$user) {
+        if (! $user) {
             return redirect()->route('login')->with('error', 'Veuillez vous connecter.');
         }
 
@@ -237,20 +239,20 @@ Cache::forget("descendants_{$user->id}");
             // =============================================
             $sponsorPV = 0;
             $sponsorName = null;
-            
+
             if ($user->parrain_id) {
                 $sponsor = User::find($user->parrain_id);
                 if ($sponsor && $sponsor->is_active) {
                     $sponsorPV = $package->pv_value * 0.10;
                     $sponsorBV = $package->bv_value * 0.10;
-                    
+
                     $sponsor->pv_balance += $sponsorPV;
                     $sponsor->monthly_pv += $sponsorPV;
                     $sponsor->bv_balance += $sponsorBV;
                     $sponsor->monthly_bv += $sponsorBV;
                     $sponsor->saveQuietly();
                     $sponsorName = $sponsor->name;
-                    
+
                     Log::info('Parrain credite en PV lors de l activation avec package public', [
                         'parrain_id' => $sponsor->id,
                         'parrain_name' => $sponsor->name,
@@ -268,9 +270,7 @@ Cache::forget("descendants_{$user->id}");
                 'activated_at' => now(),
                 'activation_method' => 'package',
                 'package_id' => $package->id,
-                'pv_balance' => ($user->pv_balance ?? 0) + $package->pv_value,
                 'bv_balance' => ($user->bv_balance ?? 0) + $package->bv_value,
-                'monthly_pv' => ($user->monthly_pv ?? 0) + $package->pv_value,
                 'monthly_bv' => ($user->monthly_bv ?? 0) + $package->bv_value,
                 'activation_code' => null,
                 'activation_code_expires_at' => null,
@@ -290,9 +290,9 @@ Cache::forget("descendants_{$user->id}");
                 }
             }
 
-                        $this->dispatchMlmRecalculation($user);
+            $this->dispatchMlmRecalculation($user);
 
-Cache::forget("descendants_{$user->id}");
+            Cache::forget("descendants_{$user->id}");
             Cache::forget("descendants_count_{$user->id}");
             Cache::forget("user_rank_{$user->id}");
 
@@ -311,13 +311,13 @@ Cache::forget("descendants_{$user->id}");
                 'rank_level' => $rankLevel,
             ]);
 
-            $message = "Votre compte a ete active avec succes !";
+            $message = 'Votre compte a ete active avec succes !';
             $message .= "\nPackage: {$packageName}";
             $message .= "\nGrade: {$rankName} (Niv. {$rankLevel})";
-            $message .= "\nPV Total: " . number_format($user->pv_balance, 1, ',', ' ');
-            
+            $message .= "\nPV Total: ".number_format($user->pv_balance, 1, ',', ' ');
+
             if ($sponsorPV > 0 && $sponsorName) {
-                $message .= "\n\nVotre parrain {$sponsorName} a recu " . number_format($sponsorPV, 1) . " PV (10%)";
+                $message .= "\n\nVotre parrain {$sponsorName} a recu ".number_format($sponsorPV, 1).' PV (10%)';
             }
 
             return redirect()->route('dashboard')->with('success', $message);
@@ -329,7 +329,8 @@ Cache::forget("descendants_{$user->id}");
                 'package_id' => $package->id,
                 'error' => $e->getMessage(),
             ]);
-            return back()->with('error', 'Erreur: ' . $e->getMessage());
+
+            return back()->with('error', 'Erreur: '.$e->getMessage());
         }
     }
 
@@ -337,7 +338,7 @@ Cache::forget("descendants_{$user->id}");
     {
         $user = User::where('activation_code', $code)->first();
 
-        if (!$user) {
+        if (! $user) {
             return redirect()->route('login')
                 ->with('error', 'Lien d’activation invalide. Connectez-vous ou demandez un nouveau code.');
         }
@@ -365,20 +366,20 @@ Cache::forget("descendants_{$user->id}");
             // =============================================
             $sponsorPV = 0;
             $sponsorName = null;
-            
+
             if ($package && $user->parrain_id) {
                 $sponsor = User::find($user->parrain_id);
                 if ($sponsor && $sponsor->is_active) {
                     $sponsorPV = $package->pv_value * 0.10;
                     $sponsorBV = $package->bv_value * 0.10;
-                    
+
                     $sponsor->pv_balance += $sponsorPV;
                     $sponsor->monthly_pv += $sponsorPV;
                     $sponsor->bv_balance += $sponsorBV;
                     $sponsor->monthly_bv += $sponsorBV;
                     $sponsor->saveQuietly();
                     $sponsorName = $sponsor->name;
-                    
+
                     Log::info('Parrain credite en PV lors de l activation par lien', [
                         'parrain_id' => $sponsor->id,
                         'parrain_name' => $sponsor->name,
@@ -401,9 +402,7 @@ Cache::forget("descendants_{$user->id}");
 
             if ($package) {
                 $updateData['package_id'] = $package->id;
-                $updateData['pv_balance'] = ($user->pv_balance ?? 0) + $package->pv_value;
                 $updateData['bv_balance'] = ($user->bv_balance ?? 0) + $package->bv_value;
-                $updateData['monthly_pv'] = ($user->monthly_pv ?? 0) + $package->pv_value;
                 $updateData['monthly_bv'] = ($user->monthly_bv ?? 0) + $package->bv_value;
             }
 
@@ -413,7 +412,7 @@ Cache::forget("descendants_{$user->id}");
 
             if ($package) {
                 $this->calculateCommissionsForPackage($user, $package);
-                
+
                 // =============================================
                 // AJOUT: Mettre à jour le grade du parrain
                 // =============================================
@@ -423,10 +422,10 @@ Cache::forget("descendants_{$user->id}");
                         $this->rankCalculator->recalculateUserRank($sponsor, 'Activation filleul');
                     }
                 }
-                
-                            $this->dispatchMlmRecalculation($user);
 
-Cache::forget("descendants_{$user->id}");
+                $this->dispatchMlmRecalculation($user);
+
+                Cache::forget("descendants_{$user->id}");
                 Cache::forget("descendants_count_{$user->id}");
                 Cache::forget("user_rank_{$user->id}");
             }
@@ -484,7 +483,7 @@ Cache::forget("descendants_{$user->id}");
 
             $order = Order::create([
                 'user_id' => $user->id,
-                'order_number' => 'PKG-' . strtoupper(uniqid()),
+                'order_number' => 'PKG-'.strtoupper(uniqid()),
                 'subtotal' => $package->price,
                 'tax' => 0,
                 'shipping' => 0,
@@ -504,7 +503,7 @@ Cache::forget("descendants_{$user->id}");
                 'order_id' => $order->id,
                 'package_id' => $package->id,
                 'name' => $package->name,
-                'sku' => 'PKG-' . $package->slug,
+                'sku' => 'PKG-'.$package->slug,
                 'quantity' => 1,
                 'price' => $package->price,
                 'total' => $package->price,
@@ -540,6 +539,19 @@ Cache::forget("descendants_{$user->id}");
                 'package_id' => $package->id,
                 'error' => $e->getMessage(),
             ]);
+            if ((float) $package->pv_value > 0) {
+                try {
+                    app(PvManagementService::class)->addPvFromAdhesion(
+                        $user,
+                        $order ?? null,
+                        (float) $package->pv_value
+                    );
+                } catch (\Throwable $fallbackError) {
+                    Log::error('Fallback crédit PV activation échoué: '.$fallbackError->getMessage(), [
+                        'user_id' => $user->id,
+                    ]);
+                }
+            }
         }
     }
 }

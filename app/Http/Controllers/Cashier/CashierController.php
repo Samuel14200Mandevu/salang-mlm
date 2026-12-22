@@ -2638,9 +2638,9 @@ public function destroyProfile(Request $request)
                 'rank' => $rankName,
                 'rank_id' => $rankId,
                 'rank_level' => $rankLevel,
-                'pv_balance' => $pvValue,
+                'pv_balance' => 0,
                 'bv_balance' => $bvValue,
-                'monthly_pv' => $pvValue,
+                'monthly_pv' => 0,
                 'monthly_bv' => $bvValue,
                 'team_pv' => 0,
                 'team_bv' => 0,
@@ -2831,7 +2831,7 @@ public function destroyProfile(Request $request)
                 // APPEL À CommissionDistributor
                 // ============================================================
                 $commissionDistributor = app(\App\Services\MLM\CommissionDistributor::class);
-                // PV déjà crédités sur le profil membre à la création — sponsor bonus uniquement
+                // PV package → available_pv jusqu'à la clôture ; sponsor bonus immédiat
                 $commissions = $commissionDistributor->distributeCommissions(
                     $member,
                     $package,
@@ -2856,6 +2856,19 @@ public function destroyProfile(Request $request)
                 Log::error('❌ Erreur CommissionDistributor: ' . $e->getMessage(), [
                     'trace' => $e->getTraceAsString(),
                 ]);
+                if ($pvValue > 0) {
+                    try {
+                        app(\App\Services\PvManagementService::class)->addPvFromAdhesion(
+                            $member,
+                            $order ?? null,
+                            (float) $pvValue
+                        );
+                    } catch (\Throwable $fallbackError) {
+                        Log::error('Fallback crédit PV adhésion échoué: '.$fallbackError->getMessage(), [
+                            'member_id' => $member->id,
+                        ]);
+                    }
+                }
             }
 
             DB::commit();

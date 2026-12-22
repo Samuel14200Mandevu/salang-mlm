@@ -1,24 +1,28 @@
 <?php
+
 // app/Http/Controllers/Admin/UserController.php
 
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
-use App\Models\User;
-use App\Models\Rank;
-use App\Models\Package;
+use App\Jobs\RecalculateAfterPVImport;
+use App\Models\CommissionPeriod;
 use App\Models\Genealogy;
-use App\Models\Commission;
-use App\Models\PVHistory;
-use App\Models\RankHistory;
+use App\Models\Order;
+use App\Models\OrderItem;
+use App\Models\Package;
+use App\Models\Rank;
+use App\Models\User;
 use App\Notifications\WelcomeNotification;
 use App\Services\MLM\AdvancedRankCalculator;
+use App\Services\MLM\CommissionDistributor;
 use App\Services\MLM\TeamPVCalculator;
-use App\Jobs\RecalculateAfterPVImport;
+use App\Services\PvManagementService;
 use App\Support\MlmPeriod;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
@@ -57,11 +61,11 @@ class UserController extends Controller
 
         if ($request->filled('search')) {
             $search = $request->search;
-            $query->where(function($q) use ($search) {
+            $query->where(function ($q) use ($search) {
                 $q->where('name', 'like', "%{$search}%")
-                  ->orWhere('email', 'like', "%{$search}%")
-                  ->orWhere('sponsor_id', 'like', "%{$search}%")
-                  ->orWhere('phone', 'like', "%{$search}%");
+                    ->orWhere('email', 'like', "%{$search}%")
+                    ->orWhere('sponsor_id', 'like', "%{$search}%")
+                    ->orWhere('phone', 'like', "%{$search}%");
             });
         }
 
@@ -251,7 +255,7 @@ class UserController extends Controller
         return [
             'user' => $user,
             'level' => $level,
-            'children' => $children->map(function($child) use ($level, $maxLevel) {
+            'children' => $children->map(function ($child) use ($level, $maxLevel) {
                 return $this->buildTree($child, $level + 1, $maxLevel);
             })->filter()->values()->toArray(),
         ];
@@ -362,7 +366,7 @@ class UserController extends Controller
                     : $this->generateSponsorCode();
 
                 $rankId = $request->rank_id;
-                if (!$rankId && $request->package_id) {
+                if (! $rankId && $request->package_id) {
                     $package = Package::find($request->package_id);
                     if ($package) {
                         $rank = Rank::where('min_pv', '<=', $package->pv_value)
@@ -388,9 +392,9 @@ class UserController extends Controller
                     'sponsor_id' => $sponsorCode,
                     'is_active' => (string) $request->input('is_active') === '1',
                     'kyc_status' => $request->kyc_status ?? 'not_submitted',
-                    'pv_balance' => $request->package_id ? Package::find($request->package_id)?->pv_value ?? 0 : 0,
+                    'pv_balance' => 0,
                     'bv_balance' => $request->package_id ? Package::find($request->package_id)?->bv_value ?? 0 : 0,
-                    'monthly_pv' => $request->package_id ? Package::find($request->package_id)?->pv_value ?? 0 : 0,
+                    'monthly_pv' => 0,
                     'monthly_bv' => $request->package_id ? Package::find($request->package_id)?->bv_value ?? 0 : 0,
                 ]);
 
@@ -421,11 +425,11 @@ class UserController extends Controller
                     $createdPackage = Package::find($request->package_id);
                     // Inclut Starter ($30) / Silver ($85) même si pv_value = 0
                     if ($createdPackage && $createdPackage->paysAdhesionSponsorBonus()) {
-                        // Membre actif + parrain → sponsor wallet + mail + notif (+ pv_history)
+                        // Membre actif + parrain → sponsor wallet + mail + notif ; PV package → available_pv
                         if ($user->is_active && $parrain) {
                             $this->payAdhesionSponsorCommission($user, $createdPackage, 'admin_create');
                         } elseif ((float) $createdPackage->pv_value > 0) {
-                            $this->recordPackageAdhesionPvHistory($user, $createdPackage, 'admin_create');
+                            $this->creditPackageAdhesionPv($user, $createdPackage, null, 'admin_create');
                         }
                     }
                 }
@@ -437,7 +441,7 @@ class UserController extends Controller
                 } catch (\Exception $e) {
                     Log::error('Error sending welcome notification', [
                         'user_id' => $user->id,
-                        'error' => $e->getMessage()
+                        'error' => $e->getMessage(),
                     ]);
                 }
 
@@ -450,9 +454,10 @@ class UserController extends Controller
             Log::error('Erreur création utilisateur', [
                 'error' => $e->getMessage(),
                 'trace' => $e->getTraceAsString(),
-                'data' => $request->all()
+                'data' => $request->all(),
             ]);
-            return back()->withInput()->with('error', 'Erreur: ' . $e->getMessage());
+
+            return back()->withInput()->with('error', 'Erreur: '.$e->getMessage());
         }
     }
 
@@ -483,7 +488,7 @@ class UserController extends Controller
 
         $rules = [
             'name' => 'required|string|max:255',
-            'email' => 'required|email|unique:users,email,' . $id,
+            'email' => 'required|email|unique:users,email,'.$id,
             'phone' => 'nullable|string|max:20',
             'country' => 'nullable|string|max:100',
             'city' => 'nullable|string|max:100',
@@ -494,7 +499,7 @@ class UserController extends Controller
         ];
 
         if (! in_array($request->role, ['cashier', 'it_manager'], true)) {
-            $rules['sponsor_id'] = 'nullable|string|max:20|unique:users,sponsor_id,' . $id . '|regex:/^[A-Za-z0-9_-]+$/';
+            $rules['sponsor_id'] = 'nullable|string|max:20|unique:users,sponsor_id,'.$id.'|regex:/^[A-Za-z0-9_-]+$/';
             $rules['package_id'] = 'nullable|exists:packages,id';
             $rules['parrain_code'] = 'nullable|string|exists:users,sponsor_id';
             $rules['rank_id'] = 'nullable|exists:ranks,id';
@@ -576,6 +581,7 @@ class UserController extends Controller
                         // Vérification anti-cycle : le nouveau parrain ne doit pas être un descendant
                         if ($this->isDescendant($user, $newParrain)) {
                             DB::rollBack();
+
                             return back()->withInput()->withErrors([
                                 'parrain_code' => 'Impossible : ce parrain est déjà dans le réseau descendant de cet utilisateur (risque de cycle).',
                             ]);
@@ -595,18 +601,18 @@ class UserController extends Controller
                         $genealogy = Genealogy::where('user_id', $user->id)->first();
                         if ($genealogy) {
                             $genealogy->sponsor_id = $newParrain->id;
-                            $genealogy->parent_id  = $newParrain->id;
-                            $genealogy->level      = ($newParrain->genealogy?->level ?? 0) + 1;
+                            $genealogy->parent_id = $newParrain->id;
+                            $genealogy->level = ($newParrain->genealogy?->level ?? 0) + 1;
                             $genealogy->save();
                         }
 
                         Log::info('Changement de parrain effectué (par code)', [
-                            'user_id'         => $user->id,
-                            'user_name'       => $user->name,
-                            'old_parrain_id'  => $oldParrainId,
-                            'new_parrain_id'  => $newParrainId,
-                            'new_parrain_code'=> $newParrain->sponsor_id,
-                            'admin_id'        => auth()->id(),
+                            'user_id' => $user->id,
+                            'user_name' => $user->name,
+                            'old_parrain_id' => $oldParrainId,
+                            'new_parrain_id' => $newParrainId,
+                            'new_parrain_code' => $newParrain->sponsor_id,
+                            'admin_id' => auth()->id(),
                         ]);
                     }
                 }
@@ -645,7 +651,7 @@ class UserController extends Controller
 
             // Date d’adhésion = created_at (hors timestamps Eloquent)
             if ($request->filled('created_at')) {
-                $newCreatedAt = \Illuminate\Support\Carbon::parse($request->input('created_at'));
+                $newCreatedAt = Carbon::parse($request->input('created_at'));
                 if (! $user->created_at || ! $user->created_at->equalTo($newCreatedAt)) {
                     $user->timestamps = false;
                     $user->created_at = $newCreatedAt;
@@ -688,7 +694,7 @@ class UserController extends Controller
             }
 
             return redirect()->route('admin.users.show', $user->id)
-                ->with('success', "Utilisateur {$user->name} mis à jour avec succès." . ($parrainChanged ? " Team PV et grades recalculés immédiatement." : ""));
+                ->with('success', "Utilisateur {$user->name} mis à jour avec succès.".($parrainChanged ? ' Team PV et grades recalculés immédiatement.' : ''));
 
         } catch (\Exception $e) {
             DB::rollBack();
@@ -697,7 +703,8 @@ class UserController extends Controller
                 'error' => $e->getMessage(),
                 'trace' => $e->getTraceAsString(),
             ]);
-            return back()->withInput()->with('error', ' Erreur: ' . $e->getMessage());
+
+            return back()->withInput()->with('error', ' Erreur: '.$e->getMessage());
         }
     }
 
@@ -717,7 +724,7 @@ class UserController extends Controller
 
         $sponsor = User::where('sponsor_id', $code)->first();
 
-        if (!$sponsor) {
+        if (! $sponsor) {
             return response()->json([
                 'valid' => false,
                 'message' => 'Aucun utilisateur trouvé avec ce code de parrain.',
@@ -733,9 +740,9 @@ class UserController extends Controller
         }
 
         return response()->json([
-            'valid'      => true,
-            'id'         => $sponsor->id,
-            'name'       => $sponsor->name,
+            'valid' => true,
+            'id' => $sponsor->id,
+            'name' => $sponsor->name,
             'sponsor_id' => $sponsor->sponsor_id,
         ]);
     }
@@ -761,7 +768,9 @@ class UserController extends Controller
 
         foreach (array_unique($usersToRecalc) as $userId) {
             $u = User::find($userId);
-            if (!$u) continue;
+            if (! $u) {
+                continue;
+            }
 
             try {
                 // 1. Recalculer team_pv
@@ -773,14 +782,16 @@ class UserController extends Controller
                 // 3. Recalculer le grade
                 $u->refresh();
                 $rankCalculator->clearCache();
-                $rankCalculator->recalculateUserRank($u, "Changement de parrain");
+                $rankCalculator->recalculateUserRank($u, 'Changement de parrain');
 
                 // 4. Recalculer les grades des ancêtres
                 foreach ($teamPVCalculator->getAncestorIds($u) as $ancestorId) {
                     $ancestor = User::find($ancestorId);
-                    if (!$ancestor) continue;
+                    if (! $ancestor) {
+                        continue;
+                    }
                     $rankCalculator->clearCache();
-                    $rankCalculator->recalculateUserRank($ancestor, "Ancêtre - Changement parrain");
+                    $rankCalculator->recalculateUserRank($ancestor, 'Ancêtre - Changement parrain');
                 }
 
             } catch (\Exception $e) {
@@ -828,8 +839,8 @@ class UserController extends Controller
                 $user->genealogy->delete();
             }
 
-            if ($user->avatar && Storage::disk('public')->exists('avatars/' . $user->avatar)) {
-                Storage::disk('public')->delete('avatars/' . $user->avatar);
+            if ($user->avatar && Storage::disk('public')->exists('avatars/'.$user->avatar)) {
+                Storage::disk('public')->delete('avatars/'.$user->avatar);
             }
 
             if ($user->parrain_id) {
@@ -899,12 +910,12 @@ class UserController extends Controller
                 ->with('error', 'Vous ne pouvez pas désactiver votre propre compte.');
         }
 
-        $user->is_active = !$user->is_active;
+        $user->is_active = ! $user->is_active;
         $user->save();
 
         $status = $user->is_active ? 'activé' : 'désactivé';
 
-        Log::info('User ' . $status, [
+        Log::info('User '.$status, [
             'user_id' => $user->id,
             'admin_id' => auth()->id(),
         ]);
@@ -940,9 +951,7 @@ class UserController extends Controller
         $package = Package::find($request->package_id);
 
         $user->package_id = $package->id;
-        $user->pv_balance += $package->pv_value;
         $user->bv_balance += $package->bv_value;
-        $user->monthly_pv = (float) ($user->monthly_pv ?? 0) + (float) $package->pv_value;
         $user->monthly_bv = (float) ($user->monthly_bv ?? 0) + (float) $package->bv_value;
         $user->save();
 
@@ -951,7 +960,7 @@ class UserController extends Controller
             if ($user->is_active && $user->parrain_id && $user->user_type === 'member') {
                 $this->payAdhesionSponsorCommission($user, $package, 'admin_assign_package');
             } elseif ((float) $package->pv_value > 0) {
-                $this->recordPackageAdhesionPvHistory($user, $package, 'admin_assign_package');
+                $this->creditPackageAdhesionPv($user, $package, null, 'admin_assign_package');
             }
         }
 
@@ -964,7 +973,7 @@ class UserController extends Controller
 
         $user->refresh();
         $rankCalculator->clearCache();
-        $rankCalculator->recalculateUserRank($user, "Assignation package");
+        $rankCalculator->recalculateUserRank($user, 'Assignation package');
 
         Log::info('Package assigned + recalcul synchrone', [
             'user_id' => $user->id,
@@ -987,7 +996,7 @@ class UserController extends Controller
 
         return response()->json([
             'success' => true,
-            'data' => $users
+            'data' => $users,
         ]);
     }
 
@@ -1015,17 +1024,17 @@ class UserController extends Controller
 
         $headers = [
             'Content-Type' => 'text/csv',
-            'Content-Disposition' => 'attachment; filename="users_' . date('Y-m-d') . '.csv"',
+            'Content-Disposition' => 'attachment; filename="users_'.date('Y-m-d').'.csv"',
         ];
 
-        $callback = function() use ($users) {
+        $callback = function () use ($users) {
             $file = fopen('php://output', 'w');
             fprintf($file, chr(0xEF).chr(0xBB).chr(0xBF));
 
             fputcsv($file, [
                 'ID', 'Name', 'Email', 'Phone', 'Referral Code', 'Sponsor',
                 'Rank', 'Level', 'Package', 'PV', 'BV', 'Monthly PV', 'Monthly BV',
-                'Team PV', 'Team BV', 'Status', 'KYC', 'Role', 'Registration Date'
+                'Team PV', 'Team BV', 'Status', 'KYC', 'Role', 'Registration Date',
             ]);
 
             foreach ($users as $user) {
@@ -1051,7 +1060,7 @@ class UserController extends Controller
                     $user->is_active ? 'Active' : 'Inactive',
                     $user->kyc_status ?? 'Not submitted',
                     $role,
-                    $user->created_at?->format('d/m/Y H:i') ?? ''
+                    $user->created_at?->format('d/m/Y H:i') ?? '',
                 ]);
             }
 
@@ -1081,11 +1090,12 @@ class UserController extends Controller
             try {
                 if (User::where('email', $data['email'])->exists()) {
                     $errors[] = "Email {$data['email']} already exists";
+
                     continue;
                 }
 
                 $parrain = null;
-                if (!empty($data['parrain_email'])) {
+                if (! empty($data['parrain_email'])) {
                     $parrain = User::where('email', $data['parrain_email'])->first();
                 }
 
@@ -1118,7 +1128,7 @@ class UserController extends Controller
                 $imported++;
 
             } catch (\Exception $e) {
-                $errors[] = "Error for {$data['email']}: " . $e->getMessage();
+                $errors[] = "Error for {$data['email']}: ".$e->getMessage();
             }
         }
 
@@ -1130,10 +1140,10 @@ class UserController extends Controller
         ]);
 
         $message = "{$imported} users imported successfully.";
-        if (!empty($errors)) {
-            $message .= " Errors: " . implode(', ', array_slice($errors, 0, 5));
+        if (! empty($errors)) {
+            $message .= ' Errors: '.implode(', ', array_slice($errors, 0, 5));
             if (count($errors) > 5) {
-                $message .= " and " . (count($errors) - 5) . " more errors.";
+                $message .= ' and '.(count($errors) - 5).' more errors.';
             }
         }
 
@@ -1185,20 +1195,20 @@ class UserController extends Controller
 
         $maxAttempts = 100;
         $attempts = 0;
-        $sponsorCode = $prefix . str_pad($newNumber, 4, '0', STR_PAD_LEFT);
+        $sponsorCode = $prefix.str_pad($newNumber, 4, '0', STR_PAD_LEFT);
 
         while (User::where('sponsor_id', $sponsorCode)->exists() && $attempts < $maxAttempts) {
             $newNumber++;
-            $sponsorCode = $prefix . str_pad($newNumber, 4, '0', STR_PAD_LEFT);
+            $sponsorCode = $prefix.str_pad($newNumber, 4, '0', STR_PAD_LEFT);
             $attempts++;
         }
 
         if ($attempts >= $maxAttempts) {
             $random = rand(1000, 9999);
-            $sponsorCode = $prefix . $random;
+            $sponsorCode = $prefix.$random;
             while (User::where('sponsor_id', $sponsorCode)->exists()) {
                 $random = rand(1000, 9999);
-                $sponsorCode = $prefix . $random;
+                $sponsorCode = $prefix.$random;
             }
         }
 
@@ -1206,25 +1216,24 @@ class UserController extends Controller
     }
 
     /**
-     * Enregistre le PV package en historique pour le calcul Direct / Indirect / Leadership.
+     * Crédite les PV package dans les PV disponibles jusqu'à la clôture.
      */
-    private function recordPackageAdhesionPvHistory(User $user, Package $package, string $source): void
+    private function creditPackageAdhesionPv(User $user, Package $package, $order, string $source): void
     {
+        if ((float) $package->pv_value <= 0) {
+            return;
+        }
+
         try {
-            $period = MlmPeriod::current();
-            $history = PVHistory::create([
-                'user_id' => $user->id,
-                'amount' => (float) $package->pv_value,
-                'date' => now()->toDateString(),
-                'period' => $period,
-                'type' => 'personal',
-                'notes' => "Adhésion package {$package->name} (source: {$source})",
-                'created_by' => auth()->id() ?? $user->id,
-            ]);
-            $history->status = 'posted';
-            $history->saveQuietly();
+            app(PvManagementService::class)->addPvFromAdhesion(
+                $user,
+                $order,
+                (float) $package->pv_value,
+                0,
+                "PV adhésion {$package->name} (source: {$source})"
+            );
         } catch (\Throwable $e) {
-            Log::error('Admin adhesion PVHistory failed', [
+            Log::error('Admin adhesion available PV credit failed', [
                 'user_id' => $user->id,
                 'package_id' => $package->id,
                 'source' => $source,
@@ -1234,14 +1243,14 @@ class UserController extends Controller
     }
 
     /**
-     * Crée l’order d’adhésion + sponsor bonus (wallet + mail + notif) + pv_history.
+     * Crée l’order d’adhésion + sponsor bonus (wallet + mail + notif). PV package → available_pv.
      */
     private function payAdhesionSponsorCommission(User $user, Package $package, string $source): void
     {
         try {
-            $period = \App\Models\CommissionPeriod::findOrCreateForValue(MlmPeriod::current());
+            $period = CommissionPeriod::findOrCreateForValue(MlmPeriod::current());
 
-            $order = \App\Models\Order::create([
+            $order = Order::create([
                 'user_id' => $user->id,
                 'order_number' => 'ADM-'.date('Ymd').'-'.strtoupper(Str::random(6)),
                 'subtotal' => $package->price ?? 0,
@@ -1263,7 +1272,7 @@ class UserController extends Controller
                 ],
             ]);
 
-            \App\Models\OrderItem::create([
+            OrderItem::create([
                 'order_id' => $order->id,
                 'package_id' => $package->id,
                 'name' => $package->name,
@@ -1275,8 +1284,8 @@ class UserController extends Controller
                 'bv_value' => $package->bv_value ?? 0,
             ]);
 
-            // PV déjà sur le profil — commissionsOnly = sponsor + pv_history
-            app(\App\Services\MLM\CommissionDistributor::class)->distributeCommissions(
+            // commissionsOnly : PV package → available_pv, sponsor bonus immédiat
+            app(CommissionDistributor::class)->distributeCommissions(
                 $user->fresh(['parrain']),
                 $package,
                 $order->id,
@@ -1290,8 +1299,7 @@ class UserController extends Controller
                 'source' => $source,
                 'error' => $e->getMessage(),
             ]);
-            // Fallback : au moins le PV pour D/I/L
-            $this->recordPackageAdhesionPvHistory($user, $package, $source.'_fallback');
+            $this->creditPackageAdhesionPv($user, $package, $order ?? null, $source.'_fallback');
         }
     }
 }

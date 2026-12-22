@@ -1,23 +1,26 @@
 <?php
+
 // app/Http/Controllers/CommissionTriggerController.php
 
 namespace App\Http\Controllers;
 
-use App\Models\User;
-use App\Models\Package;
 use App\Models\Commission;
 use App\Models\CommissionPeriod;
-use App\Services\MLM\MonthlyCommissionService;
+use App\Models\Package;
+use App\Models\User;
+use App\Models\UserMonthlyRank;
 use App\Services\MLM\AdvancedRankCalculator;
+use App\Services\MLM\MonthlyCommissionService;
+use App\Services\PvManagementService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
-use Carbon\Carbon;
 
 class CommissionTriggerController extends Controller
 {
     protected MonthlyCommissionService $monthlyCommissionService;
+
     protected AdvancedRankCalculator $rankCalculator;
 
     public function __construct(
@@ -39,10 +42,10 @@ class CommissionTriggerController extends Controller
             'order_id' => 'nullable|exists:orders,id',
         ]);
 
-        if (!Auth::user()->isAdmin() && Auth::id() != $request->user_id) {
+        if (! Auth::user()->isAdmin() && Auth::id() != $request->user_id) {
             return response()->json([
                 'success' => false,
-                'message' => 'Unauthorized'
+                'message' => 'Unauthorized',
             ], 403);
         }
 
@@ -52,17 +55,23 @@ class CommissionTriggerController extends Controller
             $user = User::find($request->user_id);
             $package = Package::find($request->package_id);
 
-            if (!$user || !$package) {
+            if (! $user || ! $package) {
                 return response()->json([
                     'success' => false,
-                    'message' => 'User or package not found'
+                    'message' => 'User or package not found',
                 ], 404);
             }
 
-            // Add PV/BV from package
-            $user->pv_balance += $package->pv_value;
+            // PV package → available_pv jusqu'à la clôture ; BV immédiat
             $user->bv_balance += $package->bv_value;
             $user->save();
+            if ((float) $package->pv_value > 0) {
+                app(PvManagementService::class)->addPvFromAdhesion(
+                    $user,
+                    null,
+                    (float) $package->pv_value
+                );
+            }
 
             // Log the action
             Log::info('Package commission triggered', [
@@ -91,19 +100,19 @@ class CommissionTriggerController extends Controller
                         'name' => $package->name,
                         'pv_value' => $package->pv_value,
                         'bv_value' => $package->bv_value,
-                    ]
-                ]
+                    ],
+                ],
             ]);
 
         } catch (\Exception $e) {
             DB::rollBack();
-            Log::error('Error triggering package commission: ' . $e->getMessage(), [
-                'trace' => $e->getTraceAsString()
+            Log::error('Error triggering package commission: '.$e->getMessage(), [
+                'trace' => $e->getTraceAsString(),
             ]);
 
             return response()->json([
                 'success' => false,
-                'message' => 'Error: ' . $e->getMessage()
+                'message' => 'Error: '.$e->getMessage(),
             ], 500);
         }
     }
@@ -113,10 +122,10 @@ class CommissionTriggerController extends Controller
      */
     public function recalculateAll(Request $request)
     {
-        if (!Auth::user()->isAdmin()) {
+        if (! Auth::user()->isAdmin()) {
             return response()->json([
                 'success' => false,
-                'message' => 'Unauthorized'
+                'message' => 'Unauthorized',
             ], 403);
         }
 
@@ -134,10 +143,10 @@ class CommissionTriggerController extends Controller
 
             $commissionPeriod = CommissionPeriod::where('period', $period)->first();
 
-            if (!$commissionPeriod) {
+            if (! $commissionPeriod) {
                 return response()->json([
                     'success' => false,
-                    'message' => "Period {$period} not found. Please create the period first."
+                    'message' => "Period {$period} not found. Please create the period first.",
                 ], 404);
             }
 
@@ -175,23 +184,23 @@ class CommissionTriggerController extends Controller
                         'period' => $period,
                         'deleted_commissions' => $deleted,
                         'stats' => $stats,
-                    ]
+                    ],
                 ]);
             }
 
             return response()->json([
                 'success' => false,
-                'message' => 'Error during recalculation'
+                'message' => 'Error during recalculation',
             ], 500);
 
         } catch (\Exception $e) {
-            Log::error('Error recalculating all: ' . $e->getMessage(), [
-                'trace' => $e->getTraceAsString()
+            Log::error('Error recalculating all: '.$e->getMessage(), [
+                'trace' => $e->getTraceAsString(),
             ]);
 
             return response()->json([
                 'success' => false,
-                'message' => 'Error: ' . $e->getMessage()
+                'message' => 'Error: '.$e->getMessage(),
             ], 500);
         }
     }
@@ -202,27 +211,27 @@ class CommissionTriggerController extends Controller
     private function recalculateUser($userId, $period)
     {
         $user = User::find($userId);
-        if (!$user) {
+        if (! $user) {
             return response()->json([
                 'success' => false,
-                'message' => 'User not found'
+                'message' => 'User not found',
             ], 404);
         }
 
         try {
             $commissionPeriod = CommissionPeriod::where('period', $period)->first();
-            if (!$commissionPeriod) {
+            if (! $commissionPeriod) {
                 return response()->json([
                     'success' => false,
-                    'message' => "Period {$period} not found"
+                    'message' => "Period {$period} not found",
                 ], 404);
             }
 
             // Delete existing commissions for this user and period
             $deleted = Commission::where('commission_period_id', $commissionPeriod->id)
-                ->where(function($query) use ($user) {
+                ->where(function ($query) use ($user) {
                     $query->where('user_id', $user->id)
-                          ->orWhere('from_user_id', $user->id);
+                        ->orWhere('from_user_id', $user->id);
                 })
                 ->delete();
 
@@ -262,17 +271,17 @@ class CommissionTriggerController extends Controller
                     'period' => $period,
                     'deleted_commissions' => $deleted,
                     'commissions_created' => $created,
-                ]
+                ],
             ]);
 
         } catch (\Exception $e) {
-            Log::error('Error recalculating user: ' . $e->getMessage(), [
-                'trace' => $e->getTraceAsString()
+            Log::error('Error recalculating user: '.$e->getMessage(), [
+                'trace' => $e->getTraceAsString(),
             ]);
 
             return response()->json([
                 'success' => false,
-                'message' => 'Error: ' . $e->getMessage()
+                'message' => 'Error: '.$e->getMessage(),
             ], 500);
         }
     }
@@ -288,10 +297,10 @@ class CommissionTriggerController extends Controller
             'order_id' => 'nullable|exists:orders,id',
         ]);
 
-        if (!Auth::user()->isAdmin() && Auth::id() != $request->user_id) {
+        if (! Auth::user()->isAdmin() && Auth::id() != $request->user_id) {
             return response()->json([
                 'success' => false,
-                'message' => 'Unauthorized'
+                'message' => 'Unauthorized',
             ], 403);
         }
 
@@ -315,18 +324,18 @@ class CommissionTriggerController extends Controller
                     'user' => $user->name,
                     'amount' => $request->amount,
                     'commission' => $commission,
-                    'rate' => $retailRate . '%',
-                ]
+                    'rate' => $retailRate.'%',
+                ],
             ]);
 
         } catch (\Exception $e) {
-            Log::error('Error triggering retail commission: ' . $e->getMessage(), [
-                'trace' => $e->getTraceAsString()
+            Log::error('Error triggering retail commission: '.$e->getMessage(), [
+                'trace' => $e->getTraceAsString(),
             ]);
 
             return response()->json([
                 'success' => false,
-                'message' => 'Error: ' . $e->getMessage()
+                'message' => 'Error: '.$e->getMessage(),
             ], 500);
         }
     }
@@ -336,10 +345,10 @@ class CommissionTriggerController extends Controller
      */
     public function forceMonthlyProcessing(Request $request)
     {
-        if (!Auth::user()->isAdmin()) {
+        if (! Auth::user()->isAdmin()) {
             return response()->json([
                 'success' => false,
-                'message' => 'Unauthorized'
+                'message' => 'Unauthorized',
             ], 403);
         }
 
@@ -354,7 +363,7 @@ class CommissionTriggerController extends Controller
         $isDryRun = $request->input('dry_run', false);
 
         try {
-            $periodString = $year . '-' . str_pad($month, 2, '0', STR_PAD_LEFT);
+            $periodString = $year.'-'.str_pad($month, 2, '0', STR_PAD_LEFT);
 
             if ($isDryRun) {
                 return response()->json([
@@ -369,8 +378,8 @@ class CommissionTriggerController extends Controller
                             'calculate_ranks' => 'simulated',
                             'calculate_commissions' => 'simulated',
                             'generate_payments' => 'simulated',
-                        ]
-                    ]
+                        ],
+                    ],
                 ]);
             }
 
@@ -379,7 +388,7 @@ class CommissionTriggerController extends Controller
             if ($existing) {
                 return response()->json([
                     'success' => false,
-                    'message' => "Period {$periodString} already exists. Please use a different period or clean it first."
+                    'message' => "Period {$periodString} already exists. Please use a different period or clean it first.",
                 ], 400);
             }
 
@@ -388,7 +397,7 @@ class CommissionTriggerController extends Controller
 
             $results = [
                 'period' => $period->period,
-                'steps' => []
+                'steps' => [],
             ];
 
             // Step 1: Calculate PV/BV
@@ -416,17 +425,17 @@ class CommissionTriggerController extends Controller
             return response()->json([
                 'success' => true,
                 'message' => "Monthly processing completed for {$periodString}",
-                'data' => $results
+                'data' => $results,
             ]);
 
         } catch (\Exception $e) {
-            Log::error('Error forcing monthly processing: ' . $e->getMessage(), [
-                'trace' => $e->getTraceAsString()
+            Log::error('Error forcing monthly processing: '.$e->getMessage(), [
+                'trace' => $e->getTraceAsString(),
             ]);
 
             return response()->json([
                 'success' => false,
-                'message' => 'Error: ' . $e->getMessage()
+                'message' => 'Error: '.$e->getMessage(),
             ], 500);
         }
     }
@@ -436,10 +445,10 @@ class CommissionTriggerController extends Controller
      */
     public function getMonthlyStatus(Request $request)
     {
-        if (!Auth::user()->isAdmin()) {
+        if (! Auth::user()->isAdmin()) {
             return response()->json([
                 'success' => false,
-                'message' => 'Unauthorized'
+                'message' => 'Unauthorized',
             ], 403);
         }
 
@@ -448,10 +457,10 @@ class CommissionTriggerController extends Controller
         try {
             $commissionPeriod = CommissionPeriod::where('period', $period)->first();
 
-            if (!$commissionPeriod) {
+            if (! $commissionPeriod) {
                 return response()->json([
                     'success' => false,
-                    'message' => "Period {$period} not found"
+                    'message' => "Period {$period} not found",
                 ], 404);
             }
 
@@ -476,17 +485,17 @@ class CommissionTriggerController extends Controller
 
             return response()->json([
                 'success' => true,
-                'data' => $stats
+                'data' => $stats,
             ]);
 
         } catch (\Exception $e) {
-            Log::error('Error getting monthly status: ' . $e->getMessage(), [
-                'trace' => $e->getTraceAsString()
+            Log::error('Error getting monthly status: '.$e->getMessage(), [
+                'trace' => $e->getTraceAsString(),
             ]);
 
             return response()->json([
                 'success' => false,
-                'message' => 'Error: ' . $e->getMessage()
+                'message' => 'Error: '.$e->getMessage(),
             ], 500);
         }
     }
@@ -496,10 +505,10 @@ class CommissionTriggerController extends Controller
      */
     public function cleanPeriod(Request $request)
     {
-        if (!Auth::user()->isAdmin()) {
+        if (! Auth::user()->isAdmin()) {
             return response()->json([
                 'success' => false,
-                'message' => 'Unauthorized'
+                'message' => 'Unauthorized',
             ], 403);
         }
 
@@ -508,10 +517,10 @@ class CommissionTriggerController extends Controller
             'confirm' => 'required|boolean',
         ]);
 
-        if (!$request->input('confirm')) {
+        if (! $request->input('confirm')) {
             return response()->json([
                 'success' => false,
-                'message' => 'You must confirm the deletion'
+                'message' => 'You must confirm the deletion',
             ], 400);
         }
 
@@ -519,17 +528,17 @@ class CommissionTriggerController extends Controller
             $period = $request->input('period');
             $commissionPeriod = CommissionPeriod::where('period', $period)->first();
 
-            if (!$commissionPeriod) {
+            if (! $commissionPeriod) {
                 return response()->json([
                     'success' => false,
-                    'message' => "Period {$period} not found"
+                    'message' => "Period {$period} not found",
                 ], 404);
             }
 
             if ($commissionPeriod->status === 'closed') {
                 return response()->json([
                     'success' => false,
-                    'message' => "Period {$period} is closed, cannot clean"
+                    'message' => "Period {$period} is closed, cannot clean",
                 ], 400);
             }
 
@@ -542,7 +551,7 @@ class CommissionTriggerController extends Controller
             $deletedPayments = $commissionPeriod->payments()->delete();
 
             // Delete monthly ranks
-            $deletedRanks = \App\Models\UserMonthlyRank::where('period', $period)->delete();
+            $deletedRanks = UserMonthlyRank::where('period', $period)->delete();
 
             // Reset period
             $commissionPeriod->status = 'pending';
@@ -550,7 +559,7 @@ class CommissionTriggerController extends Controller
             $commissionPeriod->total_paid = 0;
             $commissionPeriod->calculation_date = null;
             $commissionPeriod->payment_date = null;
-            $commissionPeriod->notes = 'Cleaned manually on ' . now();
+            $commissionPeriod->notes = 'Cleaned manually on '.now();
             $commissionPeriod->save();
 
             DB::commit();
@@ -571,18 +580,18 @@ class CommissionTriggerController extends Controller
                     'deleted_commissions' => $deletedCommissions,
                     'deleted_payments' => $deletedPayments,
                     'deleted_ranks' => $deletedRanks,
-                ]
+                ],
             ]);
 
         } catch (\Exception $e) {
             DB::rollBack();
-            Log::error('Error cleaning period: ' . $e->getMessage(), [
-                'trace' => $e->getTraceAsString()
+            Log::error('Error cleaning period: '.$e->getMessage(), [
+                'trace' => $e->getTraceAsString(),
             ]);
 
             return response()->json([
                 'success' => false,
-                'message' => 'Error: ' . $e->getMessage()
+                'message' => 'Error: '.$e->getMessage(),
             ], 500);
         }
     }
@@ -592,10 +601,10 @@ class CommissionTriggerController extends Controller
      */
     public function getPeriods(Request $request)
     {
-        if (!Auth::user()->isAdmin()) {
+        if (! Auth::user()->isAdmin()) {
             return response()->json([
                 'success' => false,
-                'message' => 'Unauthorized'
+                'message' => 'Unauthorized',
             ], 403);
         }
 
@@ -603,7 +612,7 @@ class CommissionTriggerController extends Controller
             $periods = CommissionPeriod::orderBy('period', 'desc')
                 ->limit($request->input('limit', 12))
                 ->get()
-                ->map(function($period) {
+                ->map(function ($period) {
                     return [
                         'period' => $period->period,
                         'status' => $period->status,
@@ -618,15 +627,15 @@ class CommissionTriggerController extends Controller
 
             return response()->json([
                 'success' => true,
-                'data' => $periods
+                'data' => $periods,
             ]);
 
         } catch (\Exception $e) {
-            Log::error('Error getting periods: ' . $e->getMessage());
+            Log::error('Error getting periods: '.$e->getMessage());
 
             return response()->json([
                 'success' => false,
-                'message' => 'Error: ' . $e->getMessage()
+                'message' => 'Error: '.$e->getMessage(),
             ], 500);
         }
     }
@@ -636,10 +645,10 @@ class CommissionTriggerController extends Controller
      */
     public function processPeriodStep(Request $request, $periodId)
     {
-        if (!Auth::user()->isAdmin()) {
+        if (! Auth::user()->isAdmin()) {
             return response()->json([
                 'success' => false,
-                'message' => 'Unauthorized'
+                'message' => 'Unauthorized',
             ], 403);
         }
 
@@ -653,7 +662,7 @@ class CommissionTriggerController extends Controller
             if ($period->status === 'closed') {
                 return response()->json([
                     'success' => false,
-                    'message' => 'This period is closed'
+                    'message' => 'This period is closed',
                 ], 400);
             }
 
@@ -683,23 +692,23 @@ class CommissionTriggerController extends Controller
                         'period' => $period->period,
                         'step' => $step,
                         'status' => $period->fresh()->status,
-                    ]
+                    ],
                 ]);
             }
 
             return response()->json([
                 'success' => false,
-                'message' => "Error processing step '{$step}'"
+                'message' => "Error processing step '{$step}'",
             ], 500);
 
         } catch (\Exception $e) {
-            Log::error('Error processing period step: ' . $e->getMessage(), [
-                'trace' => $e->getTraceAsString()
+            Log::error('Error processing period step: '.$e->getMessage(), [
+                'trace' => $e->getTraceAsString(),
             ]);
 
             return response()->json([
                 'success' => false,
-                'message' => 'Error: ' . $e->getMessage()
+                'message' => 'Error: '.$e->getMessage(),
             ], 500);
         }
     }

@@ -12,8 +12,10 @@ use App\Models\Wallet;
 use App\Models\Withdrawal;
 use App\Services\MLM\GlobalCommissionReportPdf;
 use App\Services\MLM\OfflinePeriodBonusService;
+use App\Support\MlmPeriod;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 
@@ -40,13 +42,14 @@ class OfflineBonusController extends Controller
     {
         $periodsWithPv = PVHistory::query()
             ->select('period')
-            ->where('period', '>=', \App\Support\MlmPeriod::displayFrom())
+            ->where('period', '>=', MlmPeriod::displayFrom())
+            ->where('amount', '>', 0)
             ->distinct()
             ->orderByDesc('period')
             ->pluck('period');
 
         $selectedPeriod = $request->input('period', $periodsWithPv->first());
-        if ($selectedPeriod && $selectedPeriod < \App\Support\MlmPeriod::displayFrom()) {
+        if ($selectedPeriod && $selectedPeriod < MlmPeriod::displayFrom()) {
             $selectedPeriod = $periodsWithPv->first();
         }
         $search = trim((string) $request->input('search', ''));
@@ -65,8 +68,10 @@ class OfflineBonusController extends Controller
 
             $pvRows = PVHistory::query()
                 ->where('period', $selectedPeriod)
+                ->where('amount', '>', 0)
                 ->selectRaw('user_id, SUM(amount) as pv_total')
                 ->groupBy('user_id')
+                ->havingRaw('SUM(amount) > 0')
                 ->orderByDesc('pv_total')
                 ->get();
 
@@ -84,8 +89,8 @@ class OfflineBonusController extends Controller
             })->values();
 
             $summary = [
-                'pv_rows' => PVHistory::where('period', $selectedPeriod)->count(),
-                'pv_total' => (float) PVHistory::where('period', $selectedPeriod)->sum('amount'),
+                'pv_rows' => PVHistory::where('period', $selectedPeriod)->where('amount', '>', 0)->count(),
+                'pv_total' => (float) PVHistory::where('period', $selectedPeriod)->where('amount', '>', 0)->sum('amount'),
                 'commission_count' => (clone $commissions)->count(),
                 'commission_total' => (float) (clone $commissions)->sum('amount'),
                 'pending_total' => (float) (clone $commissions)->whereIn('status', ['pending', 'approved'])->sum('amount'),
@@ -276,7 +281,7 @@ class OfflineBonusController extends Controller
             ->pluck('period');
 
         $selectedPeriod = $request->input('period', $periods->first());
-        if ($selectedPeriod && $selectedPeriod < \App\Support\MlmPeriod::displayFrom()) {
+        if ($selectedPeriod && $selectedPeriod < MlmPeriod::displayFrom()) {
             $selectedPeriod = $periods->first();
         }
         $status = $request->input('status', 'pending');
@@ -295,7 +300,7 @@ class OfflineBonusController extends Controller
                 ->get();
 
             $byMember = $rows->groupBy('user_id')->map(function ($group) {
-                /** @var \Illuminate\Support\Collection $group */
+                /** @var Collection $group */
                 $user = $group->first()->user;
                 $pending = $group->whereIn('status', ['pending', 'approved']);
                 $paid = $group->where('status', 'paid');

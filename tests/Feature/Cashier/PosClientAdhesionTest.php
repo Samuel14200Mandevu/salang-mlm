@@ -5,7 +5,9 @@ namespace Tests\Feature\Cashier;
 use App\Models\Package;
 use App\Models\Rank;
 use App\Models\User;
+use App\Models\UserPvBalance;
 use App\Models\Wallet;
+use App\Support\MlmPeriod;
 use Database\Seeders\PermissionSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Queue;
@@ -140,6 +142,52 @@ class PosClientAdhesionTest extends TestCase
         $this->assertSame($package->id, $upgraded->package_id);
         $this->assertTrue($upgraded->hasRole('member'));
         $this->assertSame(1, User::where('phone', '+243977766655')->count());
+        $this->assertSame(0.0, (float) $upgraded->monthly_pv);
+        $this->assertSame(0.0, (float) $upgraded->pv_balance);
+        $this->assertSame(
+            (float) $package->pv_value,
+            (float) UserPvBalance::where('user_id', $upgraded->id)->value('available_pv')
+        );
+        $this->assertDatabaseMissing('pv_history', [
+            'user_id' => $upgraded->id,
+            'period' => MlmPeriod::current(),
+        ]);
+
+        $this->actingAs($cashier)
+            ->get(route('cashier.offline-bonus.calculate', ['period' => MlmPeriod::current()]))
+            ->assertOk()
+            ->assertDontSee('Bob Nouveau Membre');
+    }
+
+    public function test_starter_adhesion_with_zero_pv_is_hidden_from_calculate_page(): void
+    {
+        $cashier = $this->createCashier();
+        $sponsor = $this->createSponsor('SPON004');
+        $package = Package::where('slug', 'starter')->firstOrFail();
+
+        $response = $this->actingAs($cashier)->from(route('cashier.members.create'))->post(route('cashier.members.store'), [
+            'name' => 'Starter Zero PV',
+            'phone' => '+243955544433',
+            'email' => 'starter.zero@test.com',
+            'sponsor_code' => 'SPON004',
+            'member_code' => '654322',
+            'package_id' => $package->id,
+        ]);
+
+        $member = User::where('sponsor_id', '654322')->first();
+        $this->assertNotNull($member);
+        $response->assertRedirect(route('cashier.members.show', $member->id));
+        $this->assertSame(0.0, (float) $member->monthly_pv);
+        $this->assertSame(0.0, (float) $member->pv_balance);
+        $this->assertDatabaseMissing('pv_history', [
+            'user_id' => $member->id,
+            'period' => MlmPeriod::current(),
+        ]);
+
+        $this->actingAs($cashier)
+            ->get(route('cashier.offline-bonus.calculate', ['period' => MlmPeriod::current()]))
+            ->assertOk()
+            ->assertDontSee('Starter Zero PV');
     }
 
     public function test_adhesion_form_prefills_pos_client(): void

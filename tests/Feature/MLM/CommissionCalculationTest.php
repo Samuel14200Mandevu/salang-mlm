@@ -2,11 +2,12 @@
 
 namespace Tests\Feature\MLM;
 
-use App\Models\User;
-use App\Models\Package;
-use App\Models\Order;
-use App\Models\PVHistory;
 use App\Models\CommissionPeriod;
+use App\Models\Order;
+use App\Models\Package;
+use App\Models\PVHistory;
+use App\Models\User;
+use App\Models\UserPvBalance;
 use App\Notifications\CommissionPaidNotification;
 use App\Services\MLM\CommissionDistributor;
 use App\Support\MlmPeriod;
@@ -35,7 +36,7 @@ class CommissionCalculationTest extends TestCase
         ]);
     }
 
-    public function test_package_purchase_records_pv_history_for_current_mlm_period(): void
+    public function test_package_purchase_credits_available_pv_until_period_close(): void
     {
         $period = $this->currentPeriod();
 
@@ -45,6 +46,7 @@ class CommissionCalculationTest extends TestCase
             'user_type' => 'member',
             'is_active' => true,
             'monthly_pv' => 0,
+            'pv_balance' => 0,
         ]);
 
         $package = Package::where('slug', 'bronze')->firstOrFail();
@@ -52,7 +54,7 @@ class CommissionCalculationTest extends TestCase
         $order = Order::withoutEvents(function () use ($buyer, $package) {
             return Order::create([
                 'user_id' => $buyer->id,
-                'order_number' => 'ORD-' . uniqid(),
+                'order_number' => 'ORD-'.uniqid(),
                 'subtotal' => $package->price,
                 'total' => $package->price,
                 'status' => 'completed',
@@ -65,11 +67,13 @@ class CommissionCalculationTest extends TestCase
         $distributor = app(CommissionDistributor::class);
         $distributor->distributeCommissions($buyer, $package, $order->id, $period);
 
-        $history = PVHistory::where('user_id', $buyer->id)->first();
-
-        $this->assertNotNull($history);
-        $this->assertSame(MlmPeriod::current(), $history->period);
-        $this->assertGreaterThan(0, (float) $buyer->fresh()->monthly_pv);
+        $this->assertNull(PVHistory::where('user_id', $buyer->id)->first());
+        $this->assertSame(0.0, (float) $buyer->fresh()->monthly_pv);
+        $this->assertSame(0.0, (float) $buyer->fresh()->pv_balance);
+        $this->assertSame(
+            (float) $package->pv_value,
+            (float) UserPvBalance::where('user_id', $buyer->id)->value('available_pv')
+        );
     }
 
     public function test_commissions_only_mode_does_not_increment_monthly_pv(): void
@@ -87,7 +91,7 @@ class CommissionCalculationTest extends TestCase
         $order = Order::withoutEvents(function () use ($buyer, $package) {
             return Order::create([
                 'user_id' => $buyer->id,
-                'order_number' => 'ORD-' . uniqid(),
+                'order_number' => 'ORD-'.uniqid(),
                 'subtotal' => $package->price,
                 'total' => $package->price,
                 'status' => 'completed',
@@ -101,11 +105,14 @@ class CommissionCalculationTest extends TestCase
         $distributor->distributeCommissions($buyer, $package, $order->id, $period, true);
 
         $this->assertSame(50.0, (float) $buyer->fresh()->monthly_pv);
-        $this->assertDatabaseHas('pv_history', [
+        $this->assertDatabaseMissing('pv_history', [
             'user_id' => $buyer->id,
             'order_id' => $order->id,
-            'amount' => (int) $package->pv_value,
         ]);
+        $this->assertSame(
+            (float) $package->pv_value,
+            (float) UserPvBalance::where('user_id', $buyer->id)->value('available_pv')
+        );
     }
 
     public function test_cashier_adhesion_pos_order_pays_sponsor_bonus_only(): void
@@ -125,8 +132,8 @@ class CommissionCalculationTest extends TestCase
             'parrain_id' => $sponsor->id,
             'user_type' => 'member',
             'is_active' => true,
-            'monthly_pv' => 100,
-            'pv_balance' => 100,
+            'monthly_pv' => 0,
+            'pv_balance' => 0,
         ]);
 
         $package = Package::where('slug', 'bronze')->firstOrFail();
@@ -152,8 +159,7 @@ class CommissionCalculationTest extends TestCase
         $distributor = app(CommissionDistributor::class);
         $distributor->distributeCommissions($buyer, $package, $order->id, $period, true);
 
-        // commissionsOnly : ne pas re-créditer le solde déjà posé à l'adhésion
-        $this->assertSame(100.0, (float) $buyer->fresh()->monthly_pv);
+        $this->assertSame(0.0, (float) $buyer->fresh()->monthly_pv);
         $this->assertDatabaseHas('commissions', [
             'user_id' => $sponsor->id,
             'from_user_id' => $buyer->id,
@@ -163,13 +169,14 @@ class CommissionCalculationTest extends TestCase
             'from_user_id' => $buyer->id,
             'type' => 'cash_pos',
         ]);
-        // PV package doit entrer en historique pour Direct / Indirect / Leadership
-        $this->assertDatabaseHas('pv_history', [
+        $this->assertDatabaseMissing('pv_history', [
             'user_id' => $buyer->id,
             'order_id' => $order->id,
-            'period' => $period->period,
-            'amount' => (int) $package->pv_value,
         ]);
+        $this->assertSame(
+            (float) $package->pv_value,
+            (float) UserPvBalance::where('user_id', $buyer->id)->value('available_pv')
+        );
 
         Notification::assertSentTo($sponsor, CommissionPaidNotification::class);
     }

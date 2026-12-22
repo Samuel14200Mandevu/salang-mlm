@@ -1,31 +1,35 @@
 <?php
+
 // app/Http/Controllers/UserPackageController.php
 
 namespace App\Http\Controllers;
 
-use App\Models\Package;
-use App\Models\User;
-use App\Models\Wallet;
-use App\Models\Transaction;
+use App\Http\Controllers\Concerns\DispatchesMlmRecalculation;
+use App\Models\CommissionPeriod;
 use App\Models\Order;
 use App\Models\OrderItem;
-use App\Models\CommissionPeriod;
-use App\Services\MLM\MonthlyCommissionService;
-use App\Services\MLM\CommissionDistributor;
+use App\Models\Package;
+use App\Models\Transaction;
+use App\Models\User;
+use App\Models\Wallet;
 use App\Services\MLM\AdvancedRankCalculator;
+use App\Services\MLM\CommissionDistributor;
+use App\Services\MLM\MonthlyCommissionService;
+use App\Services\PvManagementService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
-use Illuminate\Support\Facades\Cache;
-
-use App\Http\Controllers\Concerns\DispatchesMlmRecalculation;
 
 class UserPackageController extends Controller
 {
     use DispatchesMlmRecalculation;
+
     protected MonthlyCommissionService $commissionService;
+
     protected CommissionDistributor $commissionDistributor;
+
     protected AdvancedRankCalculator $rankCalculator;
 
     public function __construct(
@@ -58,7 +62,7 @@ class UserPackageController extends Controller
     public function buy(Request $request)
     {
         $request->validate([
-            'package_id' => 'required|exists:packages,id'
+            'package_id' => 'required|exists:packages,id',
         ]);
 
         $user = Auth::user();
@@ -83,12 +87,12 @@ class UserPackageController extends Controller
                     'total_withdrawn' => 0,
                     'total_deposited' => 0,
                     'currency' => 'USD',
-                    'is_active' => true
+                    'is_active' => true,
                 ]
             );
 
             if ($wallet->balance < $package->price) {
-                return back()->with('error', 'Insufficient balance. You have $' . number_format($wallet->balance, 2) . ' and the package costs $' . number_format($package->price, 2) . '.');
+                return back()->with('error', 'Insufficient balance. You have $'.number_format($wallet->balance, 2).' and the package costs $'.number_format($package->price, 2).'.');
             }
 
             $balanceBefore = $wallet->balance;
@@ -105,19 +109,17 @@ class UserPackageController extends Controller
                 'balance_before' => $balanceBefore,
                 'balance_after' => $wallet->balance,
                 'status' => 'completed',
-                'description' => 'Purchase of package ' . $package->name,
+                'description' => 'Purchase of package '.$package->name,
                 'metadata' => json_encode(['package_id' => $package->id]),
                 'completed_at' => now(),
             ]);
 
             $user->package_id = $package->id;
-            $user->pv_balance = ($user->pv_balance ?? 0) + $package->pv_value;
             $user->bv_balance = ($user->bv_balance ?? 0) + $package->bv_value;
-            $user->monthly_pv = ($user->monthly_pv ?? 0) + $package->pv_value;
             $user->monthly_bv = ($user->monthly_bv ?? 0) + $package->bv_value;
-            
+
             $wasInactive = false;
-            if (!$user->is_active) {
+            if (! $user->is_active) {
                 $wasInactive = true;
                 $user->is_active = true;
                 $user->activated_at = now();
@@ -125,16 +127,16 @@ class UserPackageController extends Controller
                 $user->activation_code = null;
                 $user->activation_code_expires_at = null;
             }
-            
+
             $user->save();
 
             $this->calculateCommissionsForPackage($user, $package);
 
             DB::commit();
 
-                        $this->dispatchMlmRecalculation($user);
+            $this->dispatchMlmRecalculation($user);
 
-Cache::forget("descendants_{$user->id}");
+            Cache::forget("descendants_{$user->id}");
             Cache::forget("descendants_count_{$user->id}");
             Cache::forget("user_rank_{$user->id}");
 
@@ -146,16 +148,16 @@ Cache::forget("descendants_{$user->id}");
 
             $message = "Package '{$package->name}' purchased successfully!\n";
             $message .= "Grade actuel: {$rankName} (Niv. {$rankLevel})\n";
-            $message .= "PV Total: " . number_format($user->pv_balance, 1, ',', ' ') . "\n";
-            $message .= "Cumul PV: " . number_format(($user->pv_balance ?? 0) + ($user->team_pv ?? 0), 1, ',', ' ') . "\n";
-            
+            $message .= 'PV Total: '.number_format($user->pv_balance, 1, ',', ' ')."\n";
+            $message .= 'Cumul PV: '.number_format(($user->pv_balance ?? 0) + ($user->team_pv ?? 0), 1, ',', ' ')."\n";
+
             if ($package->pv_value > 0) {
                 $message .= "You earned {$package->pv_value} PV and {$package->bv_value} BV.\n";
             }
             if ($wasInactive) {
                 $message .= "Your account has been activated!\n";
             }
-            $message .= "Les recalculs complets sont en cours en arriere-plan.";
+            $message .= 'Les recalculs complets sont en cours en arriere-plan.';
 
             Log::info('Package purchase completed with jobs', [
                 'user_id' => $user->id,
@@ -171,25 +173,26 @@ Cache::forget("descendants_{$user->id}");
 
         } catch (\Exception $e) {
             DB::rollBack();
-            Log::error('Error purchasing package: ' . $e->getMessage(), [
+            Log::error('Error purchasing package: '.$e->getMessage(), [
                 'user_id' => $user->id,
                 'package_id' => $package->id,
                 'trace' => $e->getTraceAsString(),
             ]);
-            return back()->with('error', 'Error purchasing package: ' . $e->getMessage());
+
+            return back()->with('error', 'Error purchasing package: '.$e->getMessage());
         }
     }
 
     public function upgrade(Request $request)
     {
         $request->validate([
-            'package_id' => 'required|exists:packages,id'
+            'package_id' => 'required|exists:packages,id',
         ]);
 
         $user = Auth::user();
         $newPackage = Package::findOrFail($request->package_id);
 
-        if (!$user->package_id) {
+        if (! $user->package_id) {
             return back()->with('error', 'You must first purchase a package.');
         }
 
@@ -209,7 +212,7 @@ Cache::forget("descendants_{$user->id}");
 
             $wallet = Wallet::where('user_id', $user->id)->first();
 
-            if (!$wallet) {
+            if (! $wallet) {
                 return back()->with('error', 'Wallet not found.');
             }
 
@@ -243,13 +246,11 @@ Cache::forget("descendants_{$user->id}");
             $bvDiff = $newPackage->bv_value - ($currentPackage ? $currentPackage->bv_value : 0);
 
             $user->package_id = $newPackage->id;
-            $user->pv_balance = ($user->pv_balance ?? 0) + $pvDiff;
             $user->bv_balance = ($user->bv_balance ?? 0) + $bvDiff;
-            $user->monthly_pv = ($user->monthly_pv ?? 0) + $pvDiff;
             $user->monthly_bv = ($user->monthly_bv ?? 0) + $bvDiff;
-            
+
             $wasInactive = false;
-            if (!$user->is_active) {
+            if (! $user->is_active) {
                 $wasInactive = true;
                 $user->is_active = true;
                 $user->activated_at = now();
@@ -257,16 +258,16 @@ Cache::forget("descendants_{$user->id}");
                 $user->activation_code = null;
                 $user->activation_code_expires_at = null;
             }
-            
+
             $user->save();
 
             $this->calculateCommissionsForPackage($user, $newPackage);
 
             DB::commit();
 
-                        $this->dispatchMlmRecalculation($user);
+            $this->dispatchMlmRecalculation($user);
 
-Cache::forget("descendants_{$user->id}");
+            Cache::forget("descendants_{$user->id}");
             Cache::forget("descendants_count_{$user->id}");
             Cache::forget("user_rank_{$user->id}");
 
@@ -278,14 +279,14 @@ Cache::forget("descendants_{$user->id}");
 
             $message = "Package upgraded to '{$newPackage->name}' successfully!\n";
             $message .= "Grade actuel: {$rankName} (Niv. {$rankLevel})\n";
-            $message .= "PV Total: " . number_format($user->pv_balance, 1, ',', ' ') . "\n";
-            $message .= "Cumul PV: " . number_format(($user->pv_balance ?? 0) + ($user->team_pv ?? 0), 1, ',', ' ') . "\n";
+            $message .= 'PV Total: '.number_format($user->pv_balance, 1, ',', ' ')."\n";
+            $message .= 'Cumul PV: '.number_format(($user->pv_balance ?? 0) + ($user->team_pv ?? 0), 1, ',', ' ')."\n";
             $message .= "PV earned: {$pvDiff}\n";
-            
+
             if ($wasInactive) {
                 $message .= "Your account has been activated!\n";
             }
-            $message .= "Les recalculs complets sont en cours en arriere-plan.";
+            $message .= 'Les recalculs complets sont en cours en arriere-plan.';
 
             Log::info('Package upgrade completed with jobs', [
                 'user_id' => $user->id,
@@ -301,12 +302,13 @@ Cache::forget("descendants_{$user->id}");
 
         } catch (\Exception $e) {
             DB::rollBack();
-            Log::error('Error upgrading package: ' . $e->getMessage(), [
+            Log::error('Error upgrading package: '.$e->getMessage(), [
                 'user_id' => $user->id,
                 'new_package_id' => $newPackage->id,
                 'trace' => $e->getTraceAsString(),
             ]);
-            return back()->with('error', 'Error upgrading package: ' . $e->getMessage());
+
+            return back()->with('error', 'Error upgrading package: '.$e->getMessage());
         }
     }
 
@@ -324,7 +326,7 @@ Cache::forget("descendants_{$user->id}");
 
             $order = Order::create([
                 'user_id' => $buyer->id,
-                'order_number' => 'PKG-' . strtoupper(uniqid()),
+                'order_number' => 'PKG-'.strtoupper(uniqid()),
                 'subtotal' => $package->price,
                 'tax' => 0,
                 'shipping' => 0,
@@ -340,7 +342,7 @@ Cache::forget("descendants_{$user->id}");
                 'order_id' => $order->id,
                 'package_id' => $package->id,
                 'name' => $package->name,
-                'sku' => 'PKG-' . $package->slug,
+                'sku' => 'PKG-'.$package->slug,
                 'quantity' => 1,
                 'price' => $package->price,
                 'total' => $package->price,
@@ -377,6 +379,19 @@ Cache::forget("descendants_{$user->id}");
                 'error' => $e->getMessage(),
                 'trace' => $e->getTraceAsString(),
             ]);
+            if ((float) $package->pv_value > 0) {
+                try {
+                    app(PvManagementService::class)->addPvFromAdhesion(
+                        $buyer,
+                        $order ?? null,
+                        (float) $package->pv_value
+                    );
+                } catch (\Throwable $fallbackError) {
+                    Log::error('Fallback crédit PV package échoué: '.$fallbackError->getMessage(), [
+                        'buyer_id' => $buyer->id,
+                    ]);
+                }
+            }
         }
     }
 

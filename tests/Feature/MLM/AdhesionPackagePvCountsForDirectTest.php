@@ -8,8 +8,10 @@ use App\Models\Order;
 use App\Models\Package;
 use App\Models\PVHistory;
 use App\Models\User;
+use App\Models\UserPvBalance;
 use App\Services\MLM\CommissionDistributor;
 use App\Services\MLM\PeriodCommissionCalculator;
+use App\Services\PvPeriodSettlementService;
 use App\Support\MlmPeriod;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Queue;
@@ -51,11 +53,11 @@ class AdhesionPackagePvCountsForDirectTest extends TestCase
             'user_type' => 'member',
             'is_active' => true,
             'rank_level' => 3,
-            'monthly_pv' => 200,
-            'pv_balance' => 200,
+            'monthly_pv' => 0,
+            'pv_balance' => 0,
             'team_pv' => 0,
         ]);
-        $buyer->forceFill(['monthly_pv' => 200, 'pv_balance' => 200, 'rank_level' => 3])->saveQuietly();
+        $buyer->forceFill(['monthly_pv' => 0, 'pv_balance' => 0, 'rank_level' => 3])->saveQuietly();
 
         $package = Package::where('slug', 'bronze')->firstOrFail();
 
@@ -90,9 +92,21 @@ class AdhesionPackagePvCountsForDirectTest extends TestCase
             'type' => 'sponsor',
         ]);
 
-        $this->assertTrue(
+        $this->assertFalse(
             PVHistory::where('user_id', $buyer->id)->where('order_id', $order->id)->exists()
         );
+        $this->assertSame(
+            200.0,
+            (float) UserPvBalance::where('user_id', $buyer->id)->value('available_pv')
+        );
+
+        app(PvPeriodSettlementService::class)->settleClosedPeriod($periodValue, false);
+
+        $this->assertTrue(
+            PVHistory::where('user_id', $buyer->id)->where('period', $periodValue)->exists()
+        );
+
+        $buyer->forceFill(['rank_level' => 3, 'monthly_pv' => 200])->saveQuietly();
 
         app(PeriodCommissionCalculator::class)->calculateForPeriod($period, $buyer->id);
 
@@ -101,7 +115,7 @@ class AdhesionPackagePvCountsForDirectTest extends TestCase
             ->where('commission_period_id', $period->id)
             ->first();
 
-        $this->assertNotNull($direct, 'Le PV Bronze d’adhésion doit ouvrir le Bonus Direct (L3).');
+        $this->assertNotNull($direct, 'Le PV Bronze d’adhésion doit ouvrir le Bonus Direct (L3) après clôture.');
         $this->assertEqualsWithDelta(200 * 0.22, (float) $direct->amount, 0.01);
     }
 }

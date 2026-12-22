@@ -56,8 +56,8 @@ class PvPeriodSettlementService
 
                 $hasMemberDownlines = $user->hasDirectMemberDownlines();
                 $note = $hasMemberDownlines
-                    ? 'Clôture période MLM — reliquat non distribué (ventes POS 8→7)'
-                    : 'Clôture période MLM — PV ventes clients (sans filleul membre)';
+                    ? 'Clôture période MLM — reliquat non distribué (achats et adhésions 8→7)'
+                    : 'Clôture période MLM — PV disponibles (adhésion / ventes, sans filleul membre)';
 
                 if ($dryRun) {
                     $stats['users_settled']++;

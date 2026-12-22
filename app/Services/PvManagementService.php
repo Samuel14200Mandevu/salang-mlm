@@ -4,13 +4,16 @@
 
 namespace App\Services;
 
-use App\Support\MlmPeriod;
-use App\Models\Order;
-use App\Models\User;
-use App\Models\PvAllocation;
-use App\Models\UserPvBalance;
-use App\Models\PvTransaction;
 use App\Jobs\RecalculateAfterPVImport;
+use App\Models\Commission;
+use App\Models\Order;
+use App\Models\OrderItem;
+use App\Models\PvAllocation;
+use App\Models\PVHistory;
+use App\Models\PvTransaction;
+use App\Models\User;
+use App\Models\UserPvBalance;
+use App\Support\MlmPeriod;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
@@ -34,6 +37,7 @@ class PvManagementService
 
             if ($totalPv <= 0) {
                 DB::rollBack();
+
                 return true;
             }
 
@@ -102,7 +106,7 @@ class PvManagementService
 
         } catch (\Exception $e) {
             DB::rollBack();
-            Log::error('Erreur ajout PV: ' . $e->getMessage(), [
+            Log::error('Erreur ajout PV: '.$e->getMessage(), [
                 'user_id' => $user->id,
                 'order_id' => $order->id,
             ]);
@@ -113,6 +117,204 @@ class PvManagementService
                 $e
             );
         }
+    }
+
+    /**
+     * Crédite les PV d'adhésion / package dans les PV disponibles.
+     * Comme les PV d'achat, ils attendent la distribution puis la clôture
+     * avant d'entrer dans pv_history (Calculer les bonus).
+     */
+    public function addPvFromAdhesion(
+        User $user,
+        ?Order $order,
+        float $pv,
+        float $bv = 0,
+        ?string $description = null
+    ): bool {
+        if ($pv <= 0 || $user->user_type === 'client') {
+            return true;
+        }
+
+        try {
+            DB::beginTransaction();
+
+            if ($order) {
+                $alreadyCredited = PvTransaction::query()
+                    ->where('order_id', $order->id)
+                    ->where('user_id', $user->id)
+                    ->where('type', 'credit')
+                    ->where('source', 'adhesion')
+                    ->lockForUpdate()
+                    ->exists();
+
+                if ($alreadyCredited) {
+                    DB::commit();
+
+                    return true;
+                }
+            }
+
+            $balance = UserPvBalance::firstOrCreate(
+                ['user_id' => $user->id],
+                [
+                    'total_pv' => 0,
+                    'allocated_pv' => 0,
+                    'pending_pv' => 0,
+                    'available_pv' => 0,
+                    'total_bv' => 0,
+                    'allocated_bv' => 0,
+                    'pending_bv' => 0,
+                    'available_bv' => 0,
+                ]
+            );
+
+            $balance = UserPvBalance::query()->whereKey($balance->id)->lockForUpdate()->firstOrFail();
+            $balance->total_pv += $pv;
+            $balance->available_pv += $pv;
+
+            if ($bv > 0) {
+                $balance->total_bv += $bv;
+                $balance->available_bv += $bv;
+            }
+
+            $balance->last_updated_at = now();
+            $balance->save();
+
+            $mlmPeriod = MlmPeriod::forDate($order?->paid_at ?? $order?->created_at ?? now());
+
+            PvTransaction::create([
+                'user_id' => $user->id,
+                'order_id' => $order?->id,
+                'type' => 'credit',
+                'source' => 'adhesion',
+                'pv_amount' => $pv,
+                'bv_amount' => $bv,
+                'description' => $description ?: (
+                    $order
+                        ? "PV adhésion crédités (portefeuille période {$mlmPeriod}) — commande #{$order->order_number}"
+                        : "PV adhésion crédités (portefeuille période {$mlmPeriod})"
+                ),
+                'metadata' => [
+                    'order_number' => $order?->order_number,
+                    'mlm_period' => $mlmPeriod,
+                    'status' => 'available_for_distribution',
+                ],
+            ]);
+
+            DB::commit();
+
+            Log::info('PV adhésion ajoutés à user_pv_balances (en attente de clôture)', [
+                'user_id' => $user->id,
+                'order_id' => $order?->id,
+                'pv_added' => $pv,
+                'available_pv' => $balance->available_pv,
+            ]);
+
+            return true;
+        } catch (\Exception $e) {
+            DB::rollBack();
+            Log::error('Erreur ajout PV adhésion: '.$e->getMessage(), [
+                'user_id' => $user->id,
+                'order_id' => $order?->id,
+            ]);
+
+            throw new \RuntimeException(
+                'Échec du crédit PV d\'adhésion : '.$e->getMessage(),
+                0,
+                $e
+            );
+        }
+    }
+
+    /**
+     * Replace les PV d'adhésion déjà postés sur la période ouverte
+     * dans les PV disponibles, tant que Direct / Indirect / Leadership
+     * n'ont pas encore été calculés.
+     *
+     * @return array{period: string, moved: int, skipped: bool, reason?: string}
+     */
+    public function reclassifyOpenPeriodAdhesionPv(?string $periodValue = null): array
+    {
+        $periodValue = $periodValue ?: MlmPeriod::current();
+
+        $alreadyCalculated = Commission::query()
+            ->where('period', $periodValue)
+            ->whereIn('type', ['direct', 'indirect', 'leadership'])
+            ->exists();
+
+        if ($alreadyCalculated) {
+            return [
+                'period' => $periodValue,
+                'moved' => 0,
+                'skipped' => true,
+                'reason' => 'period_already_calculated',
+            ];
+        }
+
+        $packageOrderIds = OrderItem::query()
+            ->whereNotNull('package_id')
+            ->pluck('order_id')
+            ->unique()
+            ->filter()
+            ->values();
+
+        $rows = PVHistory::query()
+            ->where('period', $periodValue)
+            ->where('amount', '>', 0)
+            ->where(function ($q) use ($packageOrderIds) {
+                $q->whereIn('order_id', $packageOrderIds)
+                    ->orWhere('notes', 'like', '%Adhésion package%')
+                    ->orWhere('notes', 'like', '%(source: membership)%');
+            })
+            ->where(function ($q) {
+                $q->whereNull('notes')
+                    ->orWhere('notes', 'not like', '%Clôture période%');
+            })
+            ->orderBy('id')
+            ->get();
+
+        $moved = 0;
+
+        foreach ($rows as $history) {
+            DB::transaction(function () use ($history, &$moved) {
+                $locked = PVHistory::query()->whereKey($history->id)->lockForUpdate()->first();
+                if (! $locked) {
+                    return;
+                }
+
+                $user = User::query()->whereKey($locked->user_id)->lockForUpdate()->first();
+                if (! $user) {
+                    $locked->delete();
+
+                    return;
+                }
+
+                $pv = (float) $locked->amount;
+                $order = $locked->order_id ? Order::query()->find($locked->order_id) : null;
+
+                $user->pv_balance = max(0, (float) $user->pv_balance - $pv);
+                $user->monthly_pv = max(0, (float) $user->monthly_pv - $pv);
+                $user->saveQuietly();
+
+                $locked->delete();
+
+                $this->addPvFromAdhesion(
+                    $user->fresh(),
+                    $order,
+                    $pv,
+                    0,
+                    'Reclassement PV adhésion période ouverte vers PV disponibles'
+                );
+
+                $moved++;
+            });
+        }
+
+        return [
+            'period' => $periodValue,
+            'moved' => $moved,
+            'skipped' => false,
+        ];
     }
 
     /**
@@ -228,7 +430,7 @@ class PvManagementService
 
             $distributorBalance = UserPvBalance::where('user_id', $distributor->id)->first();
 
-            if (!$distributorBalance) {
+            if (! $distributorBalance) {
                 throw new \Exception('Membre sans solde PV');
             }
 
@@ -245,9 +447,10 @@ class PvManagementService
             foreach ($distributions as $distribution) {
                 $recipient = User::find($distribution['user_id']);
 
-                if (!$recipient) {
+                if (! $recipient) {
                     $result['failed']++;
                     $result['errors'][] = "Destinataire introuvable: ID {$distribution['user_id']}";
+
                     continue;
                 }
 
@@ -257,13 +460,15 @@ class PvManagementService
                 if ($pvAmount <= 0) {
                     $result['failed']++;
                     $result['errors'][] = "PV invalide pour {$recipient->name}";
+
                     continue;
                 }
 
                 // Vérifier que le destinataire fait partie du réseau du distributeur
-                if (!$this->isInNetwork($distributor, $recipient)) {
+                if (! $this->isInNetwork($distributor, $recipient)) {
                     $result['failed']++;
                     $result['errors'][] = "{$recipient->name} ne fait pas partie de votre réseau";
+
                     continue;
                 }
 
@@ -349,15 +554,17 @@ class PvManagementService
             }
 
             DB::commit();
+
             return $result;
 
         } catch (\Exception $e) {
             DB::rollBack();
-            Log::error('Erreur distribution PV: ' . $e->getMessage(), [
+            Log::error('Erreur distribution PV: '.$e->getMessage(), [
                 'distributor_id' => $distributor->id,
             ]);
             $result['failed']++;
             $result['errors'][] = $e->getMessage();
+
             return $result;
         }
     }
@@ -395,7 +602,7 @@ class PvManagementService
             $filleul = User::find($allocation->user_id);
             $parrain = User::find($allocation->distributor_id);
 
-            if (!$filleul || !$parrain) {
+            if (! $filleul || ! $parrain) {
                 throw new \Exception('Destinataire ou distributeur introuvable');
             }
 
@@ -506,11 +713,12 @@ class PvManagementService
 
         } catch (\Exception $e) {
             DB::rollBack();
-            Log::error('Erreur approbation allocation: ' . $e->getMessage(), [
+            Log::error('Erreur approbation allocation: '.$e->getMessage(), [
                 'allocation_id' => $allocation->id,
                 'error' => $e->getMessage(),
                 'trace' => $e->getTraceAsString(),
             ]);
+
             return false;
         }
     }
@@ -637,7 +845,7 @@ class PvManagementService
      */
     private function clearUserCache(?User $user): void
     {
-        if (!$user) {
+        if (! $user) {
             return;
         }
 
