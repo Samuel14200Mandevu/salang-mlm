@@ -95,7 +95,7 @@ class Withdrawal extends Model
 
     public function canBeDismissedByMember(): bool
     {
-        return in_array($this->status, ['pending', 'failed', 'cancelled', 'rejected', 'completed', 'approved'], true)
+        return in_array($this->status, ['pending', 'failed', 'cancelled', 'rejected', 'completed'], true)
             && ! $this->isHiddenByMember();
     }
 
@@ -104,7 +104,7 @@ class Withdrawal extends Model
         $labels = [
             'pending' => 'En attente',
             'approved' => '2ᵉ validation',
-            'processing' => 'En cours',
+            'processing' => 'Transfert à confirmer',
             'completed' => 'Terminé',
             'rejected' => 'Refusé',
             'failed' => 'Échec',
@@ -135,6 +135,22 @@ class Withdrawal extends Model
     public function awaitsSecondApproval(): bool
     {
         return $this->status === 'approved' && $this->requiresDualApproval();
+    }
+
+    public function awaitsTransferConfirmation(): bool
+    {
+        return $this->status === 'processing'
+            && (bool) data_get($this->metadata, 'payout_authorized');
+    }
+
+    /**
+     * Statuts encore réservés sur pending_balance.
+     *
+     * @return list<string>
+     */
+    public static function reservedStatuses(): array
+    {
+        return ['pending', 'approved', 'processing'];
     }
 
     /**
@@ -188,8 +204,10 @@ class Withdrawal extends Model
             ],
             'processing' => [
                 'variant' => 'processing',
-                'title' => 'Paiement en cours',
-                'subtitle' => 'Votre retrait est en cours de traitement.',
+                'title' => 'Transfert en cours',
+                'subtitle' => $this->awaitsTransferConfirmation()
+                    ? 'Le transfert Mobile Money est autorisé. Vous serez notifié dès confirmation de l’envoi.'
+                    : 'Votre retrait est en cours de traitement.',
                 'icon' => 'clock',
             ],
             'pending' => [
@@ -197,7 +215,7 @@ class Withdrawal extends Model
                 'title' => 'Retrait en attente',
                 'subtitle' => match ($this->method) {
                     'guichet' => 'Présentez-vous au guichet pour retirer vos espèces.',
-                    'mobile_money' => 'Demande Mobile Money OPTGateway enregistrée. Le transfert sera effectué après validation.',
+                    'mobile_money' => 'Demande Mobile Money enregistrée. Après validation, l’équipe envoie les fonds puis confirme le transfert.',
                     default => 'Votre demande est enregistrée et en attente de validation.',
                 },
                 'icon' => 'clock',

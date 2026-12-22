@@ -224,106 +224,14 @@ class PaymentService
      */
     public function processWithdrawal($withdrawalId)
     {
-        DB::beginTransaction();
+        Log::warning('PaymentService::processWithdrawal bloqué (confirmation de transfert requise)', [
+            'withdrawal_id' => $withdrawalId,
+        ]);
 
-        try {
-            $withdrawal = Withdrawal::query()->whereKey($withdrawalId)->lockForUpdate()->first();
-
-            if (! $withdrawal) {
-                DB::rollBack();
-
-                return ['success' => false, 'message' => 'Retrait non trouvé'];
-            }
-
-            if ($withdrawal->status !== 'pending') {
-                DB::rollBack();
-
-                return ['success' => false, 'message' => 'Retrait déjà traité'];
-            }
-
-            $wallet = Wallet::query()->whereKey($withdrawal->wallet_id)->lockForUpdate()->first();
-
-            if (! $wallet) {
-                DB::rollBack();
-
-                return ['success' => false, 'message' => 'Portefeuille non trouvé'];
-            }
-
-            // Fonds déjà réservés en pending_balance à la création du retrait.
-            if ((float) $wallet->pending_balance < (float) $withdrawal->amount) {
-                DB::rollBack();
-
-                return ['success' => false, 'message' => 'Montant en attente insuffisant'];
-            }
-
-            $balanceBefore = $wallet->balance;
-
-            $wallet->pending_balance = max(0, (float) $wallet->pending_balance - (float) $withdrawal->amount);
-            $wallet->total_withdrawn += $withdrawal->amount;
-            $wallet->save();
-
-            $pendingTx = Transaction::query()
-                ->where('user_id', $withdrawal->user_id)
-                ->where('type', 'withdrawal')
-                ->where('status', 'pending')
-                ->where(function ($q) use ($withdrawal) {
-                    $q->where('metadata->withdrawal_id', $withdrawal->id)
-                        ->orWhere(function ($inner) use ($withdrawal) {
-                            $inner->where('amount', -1 * (float) $withdrawal->amount)
-                                ->whereBetween('created_at', [
-                                    $withdrawal->created_at->copy()->subMinutes(5),
-                                    $withdrawal->created_at->copy()->addMinutes(5),
-                                ]);
-                        });
-                })
-                ->latest('id')
-                ->first();
-
-            if ($pendingTx) {
-                $meta = is_array($pendingTx->metadata) ? $pendingTx->metadata : [];
-                $meta['withdrawal_id'] = $withdrawal->id;
-                $pendingTx->status = 'completed';
-                $pendingTx->reference = $pendingTx->reference ?: ('WTH-'.strtoupper(uniqid()));
-                $pendingTx->description = 'Retrait via '.$withdrawal->method;
-                $pendingTx->balance_before = $balanceBefore;
-                $pendingTx->balance_after = $wallet->balance;
-                $pendingTx->metadata = $meta;
-                $pendingTx->completed_at = now();
-                $pendingTx->save();
-            } else {
-                Transaction::create([
-                    'user_id' => $withdrawal->user_id,
-                    'wallet_id' => $wallet->id,
-                    'type' => 'withdrawal',
-                    'amount' => -$withdrawal->amount,
-                    'fee' => $withdrawal->fee,
-                    'net_amount' => -$withdrawal->net_amount,
-                    'balance_before' => $balanceBefore,
-                    'balance_after' => $wallet->balance,
-                    'status' => 'completed',
-                    'reference' => 'WTH-'.strtoupper(uniqid()),
-                    'description' => 'Retrait via '.$withdrawal->method,
-                    'metadata' => ['withdrawal_id' => $withdrawal->id],
-                    'completed_at' => now(),
-                ]);
-            }
-
-            $withdrawal->status = 'completed';
-            $withdrawal->completed_at = now();
-            $withdrawal->save();
-
-            DB::commit();
-
-            Log::info('Withdrawal processed: '.$withdrawalId);
-
-            return ['success' => true, 'message' => 'Retrait effectué avec succès'];
-
-        } catch (\Exception $e) {
-            DB::rollBack();
-            Log::error('Withdrawal processing error: '.$e->getMessage());
-
-            return ['success' => false, 'message' => 'Erreur lors du retrait: '.$e->getMessage()];
-        }
+        return [
+            'success' => false,
+            'message' => 'Paiement refusé : autorisez le retrait puis confirmez la référence du transfert.',
+        ];
     }
 
     /**
@@ -331,84 +239,14 @@ class PaymentService
      */
     public function createWithdrawal($userId, $amount, $method, $details)
     {
-        $wallet = Wallet::where('user_id', $userId)->first();
-        
-        if (!$wallet) {
-            return ['success' => false, 'message' => 'Portefeuille non trouvé'];
-        }
-        
-        if ($wallet->balance < $amount) {
-            return ['success' => false, 'message' => 'Solde insuffisant'];
-        }
-        
-        if ($amount < 10) {
-            return ['success' => false, 'message' => 'Le montant minimum de retrait est de $10'];
-        }
+        Log::warning('PaymentService::createWithdrawal bloqué (utiliser WithdrawalController)', [
+            'user_id' => $userId,
+        ]);
 
-        // Vérifier les limites quotidiennes
-        $todayWithdrawals = Withdrawal::where('user_id', $userId)
-            ->whereDate('created_at', today())
-            ->where('status', 'pending')
-            ->sum('amount');
-
-        if ($todayWithdrawals + $amount > 5000) {
-            return ['success' => false, 'message' => 'Limite quotidienne de retrait atteinte (5000 USD)'];
-        }
-
-        $fee = $amount * 0.025; // 2.5% de frais
-        $netAmount = $amount - $fee;
-
-        DB::beginTransaction();
-        
-        try {
-            // Débiter le wallet
-            $balanceBefore = $wallet->balance;
-            $wallet->balance -= $amount;
-            $wallet->pending_balance += $amount;
-            $wallet->save();
-
-            $withdrawal = Withdrawal::create([
-                'user_id' => $userId,
-                'wallet_id' => $wallet->id,
-                'amount' => $amount,
-                'fee' => $fee,
-                'net_amount' => $netAmount,
-                'method' => $method,
-                'payment_address' => $details['address'] ?? null,
-                'phone_number' => $details['phone'] ?? null,
-                'bank_details' => $details['bank'] ?? null,
-                'status' => 'pending',
-                'notes' => 'Demande de retrait',
-            ]);
-
-            Transaction::create([
-                'user_id' => $userId,
-                'wallet_id' => $wallet->id,
-                'type' => 'withdrawal',
-                'amount' => -$amount,
-                'fee' => $fee,
-                'net_amount' => -$netAmount,
-                'balance_before' => $balanceBefore,
-                'balance_after' => $wallet->balance,
-                'status' => 'pending',
-                'reference' => 'WTH-' . strtoupper(uniqid()),
-                'description' => 'Demande de retrait via ' . $method,
-                'metadata' => ['withdrawal_id' => $withdrawal->id],
-            ]);
-
-            DB::commit();
-
-            return [
-                'success' => true,
-                'message' => 'Demande de retrait créée avec succès',
-                'withdrawal' => $withdrawal
-            ];
-
-        } catch (\Exception $e) {
-            DB::rollBack();
-            Log::error('Withdrawal creation error: ' . $e->getMessage());
-            return ['success' => false, 'message' => 'Erreur lors de la création du retrait'];
-        }
+        return [
+            'success' => false,
+            'message' => 'Création de retrait via ce service désactivée. Utilisez le flux portefeuille.',
+        ];
     }
 
     /**
@@ -447,9 +285,17 @@ class PaymentService
 
             if ($gatewayPaid) {
                 $gatewayAmount = data_get($check, 'raw.transaction.amount') ?? data_get($check, 'raw.amount');
-                if ($gatewayAmount !== null
-                    && abs((float) $gatewayAmount - (float) $transaction->amount) > 0.01
-                ) {
+                $gatewayCurrency = data_get($check, 'raw.transaction.currency') ?? data_get($check, 'raw.currency');
+                $expectedCurrency = strtoupper((string) data_get($transaction->metadata, 'currency', 'USD'));
+
+                if ($gatewayAmount === null || $gatewayCurrency === null) {
+                    return [
+                        'success' => false,
+                        'message' => 'Crédit refusé : montant ou devise gateway absents.',
+                    ];
+                }
+
+                if (abs((float) $gatewayAmount - (float) $transaction->amount) > 0.01) {
                     Log::error('confirmMobilePayment: montant gateway divergent', [
                         'reference' => $reference,
                         'expected' => $transaction->amount,
@@ -459,6 +305,19 @@ class PaymentService
                     return [
                         'success' => false,
                         'message' => 'Montant gateway incohérent avec la transaction en attente.',
+                    ];
+                }
+
+                if (strtoupper((string) $gatewayCurrency) !== $expectedCurrency) {
+                    Log::error('confirmMobilePayment: devise gateway divergente', [
+                        'reference' => $reference,
+                        'expected' => $expectedCurrency,
+                        'gateway' => $gatewayCurrency,
+                    ]);
+
+                    return [
+                        'success' => false,
+                        'message' => 'Devise gateway incohérente avec la transaction en attente.',
                     ];
                 }
             }

@@ -20,7 +20,7 @@ class WithdrawalDualApprovalAdminNotification extends Notification implements Sh
 
     public function via(object $notifiable): array
     {
-        return ['mail', 'database'];
+        return ['database', 'mail'];
     }
 
     public function toMail(object $notifiable): MailMessage
@@ -33,7 +33,7 @@ class WithdrawalDualApprovalAdminNotification extends Notification implements Sh
             ->line('Un gros retrait attend une deuxième validation (validateur différent).')
             ->line('**Retrait :** #'.$this->withdrawal->id)
             ->line('**Montant :** $'.$amount)
-            ->line('**Méthode :** '.$this->withdrawal->method)
+            ->line('**Méthode :** '.$this->withdrawal->method_label)
             ->line('**1ʳᵉ validation :** '.$this->firstApprover->name)
             ->action('Ouvrir le retrait', url('/admin/withdrawals/'.$this->withdrawal->id))
             ->salutation('L\'équipe Salang MLM');

@@ -9,7 +9,7 @@
     $statusKey = (string) $withdrawal->status;
     $statusLabels = [
         'pending' => 'En attente',
-        'processing' => 'En traitement',
+        'processing' => $withdrawal->awaitsTransferConfirmation() ? 'Transfert à confirmer' : 'En traitement',
         'approved' => '2ᵉ validation',
         'completed' => 'Terminé',
         'failed' => 'Échoué',
@@ -74,7 +74,7 @@
             <p class="admin-wallet-hero__label">Montant demandé</p>
             @if($canAct)
                 <div class="admin-wallet-detail__tools">
-                    @if($statusKey === 'pending')
+                    @if($statusKey === 'pending' && $withdrawal->method === 'mobile_money')
                         <form action="{{ route('admin.withdrawals.process', $withdrawal->id) }}" method="POST" class="inline">
                             @csrf
                             <button type="submit" class="admin-wallet-detail__tool" title="Mettre en traitement" aria-label="Mettre en traitement">
@@ -84,18 +84,21 @@
                             </button>
                         </form>
                     @endif
+                    @if($withdrawal->method === 'mobile_money' && ! $withdrawal->awaitsTransferConfirmation())
                     <form action="{{ route('admin.withdrawals.approve', $withdrawal->id) }}" method="POST" class="inline">
                         @csrf
                         <button type="submit"
                                 class="admin-wallet-detail__tool is-success"
-                                title="{{ $withdrawal->awaitsSecondApproval() ? 'Confirmer le paiement' : ($withdrawal->requiresDualApproval() ? '1ʳᵉ validation' : 'Approuver') }}"
-                                aria-label="{{ $withdrawal->awaitsSecondApproval() ? 'Confirmer le paiement' : ($withdrawal->requiresDualApproval() ? '1ʳᵉ validation' : 'Approuver') }}"
-                                onclick="return confirm('{{ $withdrawal->awaitsSecondApproval() ? 'Confirmer le paiement (2ᵉ validation) ?' : ($withdrawal->requiresDualApproval() ? 'Enregistrer la 1ʳᵉ validation ?' : 'Approuver ce retrait ?') }}')">
+                                title="{{ $withdrawal->awaitsSecondApproval() ? 'Autoriser le transfert' : ($withdrawal->requiresDualApproval() ? '1ʳᵉ validation' : 'Autoriser le transfert') }}"
+                                aria-label="{{ $withdrawal->awaitsSecondApproval() ? 'Autoriser le transfert' : ($withdrawal->requiresDualApproval() ? '1ʳᵉ validation' : 'Autoriser le transfert') }}"
+                                onclick="return confirm('{{ $withdrawal->awaitsSecondApproval() ? 'Autoriser le transfert (2ᵉ validation) ? Les fonds restent réservés jusqu’à confirmation d’envoi.' : ($withdrawal->requiresDualApproval() ? 'Enregistrer la 1ʳᵉ validation ?' : 'Autoriser le transfert Mobile Money ? Les fonds restent réservés jusqu’à confirmation d’envoi.') }}')">
                             <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2" aria-hidden="true">
                                 <path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/>
                             </svg>
                         </button>
                     </form>
+                    @endif
+                    @if(! $withdrawal->awaitsTransferConfirmation())
                     <button type="button"
                             class="admin-wallet-detail__tool is-danger"
                             title="Rejeter"
@@ -105,6 +108,7 @@
                             <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/>
                         </svg>
                     </button>
+                    @endif
                     @if($owner)
                         <a href="{{ route('admin.users.show', $owner->id) }}" class="admin-wallet-detail__tool" title="Profil" aria-label="Profil">
                             <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2" aria-hidden="true">
@@ -140,6 +144,12 @@
         </div>
     </section>
 
+    @if($withdrawal->method === 'guichet' && $canAct)
+        <div class="admin-wd-notice animate-fadeInUp">
+            Retrait guichet : la remise d’espèces se fait au comptoir caissier. Ne marquez pas ce retrait comme payé ici.
+        </div>
+    @endif
+
     @if($canAct && ($withdrawal->awaitsSecondApproval() || $withdrawal->requiresDualApproval()))
         <div class="admin-wd-notice animate-fadeInUp">
             @if($withdrawal->awaitsSecondApproval())
@@ -147,13 +157,37 @@
                 @if($withdrawal->firstApproverId())
                     (admin #{{ $withdrawal->firstApproverId() }})
                 @endif
-                — un <strong>autre</strong> admin doit confirmer le paiement
+                — un <strong>autre</strong> admin doit autoriser le transfert
                 (≥ ${{ number_format(\App\Models\Withdrawal::dualApprovalThreshold(), 0) }}).
             @else
                 Montant ≥ seuil double validation (${{ number_format(\App\Models\Withdrawal::dualApprovalThreshold(), 0) }}) :
-                la 1ʳᵉ action enregistre une validation, le paiement attend un 2ᵉ admin.
+                la 1ʳᵉ action enregistre une validation, le transfert attend un 2ᵉ admin.
             @endif
         </div>
+    @endif
+
+    @if($withdrawal->awaitsTransferConfirmation())
+        <div class="admin-wd-notice animate-fadeInUp">
+            Transfert autorisé. Envoyez
+            <strong>${{ number_format((float) $withdrawal->net_amount, 2) }}</strong>
+            vers {{ $withdrawal->phone_number ?: 'le numéro indiqué' }}
+            ({{ \App\Support\OptGatewayChannels::label((string) ($withdrawal->payment_address ?? 'mobile_money')) }}),
+            puis confirmez avec la référence d’envoi. OPTGateway n’envoie pas les fonds au membre automatiquement.
+        </div>
+        <form action="{{ route('admin.withdrawals.confirm', $withdrawal->id) }}" method="POST" class="admin-wallet-feed animate-fadeInUp p-4 space-y-3" onsubmit="const btn=this.querySelector('button[type=submit]'); if(btn){btn.disabled=true;}">
+            @csrf
+            <label class="admin-wallet-field">
+                <span>Référence du transfert Mobile Money *</span>
+                <input type="text" name="transfer_reference" value="{{ old('transfer_reference') }}" required minlength="3" maxlength="80" class="input" placeholder="Réf. opérateur / SMS / reçu">
+            </label>
+            <label class="admin-wallet-field">
+                <span>Note (optionnel)</span>
+                <input type="text" name="notes" value="{{ old('notes') }}" maxlength="500" class="input">
+            </label>
+            <button type="submit" class="btn btn-primary btn-sm" onclick="return confirm('Confirmer que les fonds ont bien été envoyés ?')">
+                Confirmer le transfert
+            </button>
+        </form>
     @endif
 
     <div class="admin-wallet-metrics animate-fadeInUp">
@@ -201,8 +235,12 @@
             </div>
             @if($withdrawal->payment_address)
                 <div class="admin-wd-details__row">
-                    <dt>Adresse</dt>
-                    <dd class="font-mono text-xs break-all">{{ $withdrawal->payment_address }}</dd>
+                    <dt>{{ $withdrawal->method === 'mobile_money' ? 'Opérateur' : 'Adresse' }}</dt>
+                    <dd class="{{ $withdrawal->method === 'mobile_money' ? '' : 'font-mono text-xs break-all' }}">
+                        {{ $withdrawal->method === 'mobile_money'
+                            ? \App\Support\OptGatewayChannels::label((string) $withdrawal->payment_address)
+                            : $withdrawal->payment_address }}
+                    </dd>
                 </div>
             @endif
             @if($withdrawal->phone_number)
@@ -242,7 +280,7 @@
                 @foreach($userWithdrawals as $other)
                     @php
                         $otherPayload = $other->memberDetailPayload();
-                        $otherMethod = ucfirst((string) ($other->method ?? 'N/A'));
+                        $otherMethod = $other->method_label;
                         $otherStatus = $statusLabels[$other->status] ?? ucfirst((string) $other->status);
                         $otherPayload['title'] = 'Retrait '.$otherMethod;
                         $otherPayload['subtitle'] = $otherStatus.' · '.$other->created_at->format('d/m/Y H:i');

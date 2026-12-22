@@ -40,7 +40,7 @@ class MemberAssistantService
 
         return [
             'title' => 'Assistant Salang',
-            'body' => 'Bonjour ! Je réponds aux questions sur l’application : portefeuille, dépôts, retraits (2,5 %), PV, grades, commissions, réseau et KYC. '
+            'body' => 'Bonjour ! Je réponds aux questions sur l’application : portefeuille, dépôts, retraits, PV, grades, commissions, réseau et KYC. '
                 . 'Solde : ' . $context['balance'] . ' USD · PV : ' . $context['personal_pv'] . ' · Grade : ' . $context['rank_name'] . ' · KYC : ' . $context['kyc_label'] . '.',
             'links' => [],
             'related' => [],

@@ -90,6 +90,17 @@ class WithdrawalLedgerSafetyTest extends TestCase
 
         $this->actingAs($this->admin)
             ->post(route('admin.withdrawals.approve', $withdrawal->id))
+            ->assertRedirect(route('admin.withdrawals.show', $withdrawal->id));
+
+        $this->assertSame('processing', $withdrawal->fresh()->status);
+        $this->assertSame('pending', $pending->fresh()->status);
+        $this->wallet->refresh();
+        $this->assertEqualsWithDelta(30.0, (float) $this->wallet->pending_balance, 0.01);
+
+        $this->actingAs($this->admin)
+            ->post(route('admin.withdrawals.confirm', $withdrawal->id), [
+                'transfer_reference' => 'MM-LEDGER-30',
+            ])
             ->assertRedirect(route('admin.withdrawals'));
 
         $this->assertSame('completed', $withdrawal->fresh()->status);

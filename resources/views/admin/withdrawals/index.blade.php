@@ -386,7 +386,10 @@
         'completed' => 'Terminé',
         'failed' => 'Échoué',
     ];
-    $filterButtonLabel = $statusLabels[$statusFilter] ?? (filled($methodFilter) ? ucfirst($methodFilter) : 'Filtrer');
+    $withdrawalMethodLabel = static function (?string $method): string {
+        return (new \App\Models\Withdrawal(['method' => $method]))->method_label;
+    };
+    $filterButtonLabel = $statusLabels[$statusFilter] ?? (filled($methodFilter) ? $withdrawalMethodLabel($methodFilter) : 'Filtrer');
     $filterQueryBase = array_filter([
         'search' => request('search'),
         'status' => $statusFilter,
@@ -404,7 +407,7 @@
         $subtitleBits[] = $statusLabels[$statusFilter];
     }
     if ($methodFilter) {
-        $subtitleBits[] = ucfirst($methodFilter);
+        $subtitleBits[] = $withdrawalMethodLabel($methodFilter);
     }
     if (request('search')) {
         $subtitleBits[] = '« '.request('search').' »';
@@ -472,7 +475,7 @@
                             </a>
                             @foreach($methods as $method)
                                 <a href="{{ $filterUrl(['method' => $method]) }}" class="{{ $methodFilter === $method ? 'is-active' : '' }}">
-                                    <span>{{ ucfirst($method) }}</span>
+                                    <span>{{ $withdrawalMethodLabel($method) }}</span>
                                 </a>
                             @endforeach
                         @endif
@@ -577,7 +580,7 @@
                         </a>
                         @foreach($methods as $method)
                             <a href="{{ $filterUrl(['method' => $method]) }}" class="{{ $methodFilter === $method ? 'is-active' : '' }}">
-                                <span>{{ ucfirst($method) }}</span>
+                                <span>{{ $withdrawalMethodLabel($method) }}</span>
                             </a>
                         @endforeach
                     @endif

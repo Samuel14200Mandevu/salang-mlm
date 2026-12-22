@@ -922,10 +922,11 @@ Route::prefix('pv')->name('pv.')->group(function () {
         Route::prefix('withdrawals')->name('withdrawals.')->group(function () {
             Route::get('/', [AdminWithdrawalController::class, 'index'])->name('index');
             Route::get('/{id}', [AdminWithdrawalController::class, 'show'])->name('show');
+            Route::post('/batch-approve', [AdminWithdrawalController::class, 'batchApprove'])->name('batch-approve');
             Route::post('/{id}/process', [AdminWithdrawalController::class, 'process'])->name('process');
             Route::post('/{id}/approve', [AdminWithdrawalController::class, 'approve'])->name('approve');
+            Route::post('/{id}/confirm', [AdminWithdrawalController::class, 'confirm'])->name('confirm');
             Route::post('/{id}/reject', [AdminWithdrawalController::class, 'reject'])->name('reject');
-            Route::post('/batch-approve', [AdminWithdrawalController::class, 'batchApprove'])->name('batch-approve');
             Route::get('/export', [AdminWithdrawalController::class, 'export'])->name('export');
             Route::get('/stats', [AdminWithdrawalController::class, 'stats'])->name('stats');
         });

@@ -171,4 +171,108 @@ class MemberOptGatewayWithdrawalTest extends TestCase
             ->assertOk()
             ->assertDontSee('Annulé', false);
     }
+
+    public function test_member_cannot_withdraw_mpesa_with_orange_prefix(): void
+    {
+        $response = $this->actingAs($this->member)->post(route('withdrawal.store'), [
+            'amount' => 25,
+            'method' => 'mobile_money',
+            'provider' => 'mpesa',
+            'phone' => '243890000111',
+        ]);
+
+        $response->assertRedirect(route('withdrawal.index'));
+        $this->assertSame(0, Withdrawal::count());
+        $this->wallet->refresh();
+        $this->assertEquals(100.0, (float) $this->wallet->balance);
+    }
+
+    public function test_member_cannot_cancel_processing_withdrawal(): void
+    {
+        $withdrawal = Withdrawal::create([
+            'user_id' => $this->member->id,
+            'wallet_id' => $this->wallet->id,
+            'amount' => 30,
+            'fee' => 0,
+            'net_amount' => 30,
+            'method' => 'mobile_money',
+            'status' => 'processing',
+            'metadata' => ['payout_authorized' => true],
+        ]);
+
+        $this->wallet->update(['balance' => 70, 'pending_balance' => 30]);
+
+        $this->actingAs($this->member)
+            ->post(route('withdrawal.cancel', $withdrawal->id))
+            ->assertRedirect();
+
+        $this->assertSame('processing', $withdrawal->fresh()->status);
+        $this->wallet->refresh();
+        $this->assertEquals(70.0, (float) $this->wallet->balance);
+        $this->assertEquals(30.0, (float) $this->wallet->pending_balance);
+    }
+
+    public function test_daily_cap_includes_completed_withdrawals(): void
+    {
+        Withdrawal::create([
+            'user_id' => $this->member->id,
+            'wallet_id' => $this->wallet->id,
+            'amount' => 4990,
+            'fee' => 0,
+            'net_amount' => 4990,
+            'method' => 'mobile_money',
+            'status' => 'completed',
+        ]);
+
+        $this->wallet->update(['balance' => 100]);
+
+        $response = $this->actingAs($this->member)->post(route('withdrawal.store'), [
+            'amount' => 20,
+            'method' => 'mobile_money',
+            'provider' => 'mpesa',
+            'phone' => '243810000111',
+        ]);
+
+        $response->assertRedirect(route('withdrawal.index'));
+        $this->assertSame(1, Withdrawal::count());
+        $this->wallet->refresh();
+        $this->assertEquals(100.0, (float) $this->wallet->balance);
+    }
+
+    public function test_monthly_cap_includes_completed_withdrawals(): void
+    {
+        config(['payment.limits.monthly_withdrawal_limit' => 50]);
+
+        Withdrawal::create([
+            'user_id' => $this->member->id,
+            'wallet_id' => $this->wallet->id,
+            'amount' => 40,
+            'fee' => 0,
+            'net_amount' => 40,
+            'method' => 'mobile_money',
+            'status' => 'completed',
+        ]);
+
+        $response = $this->actingAs($this->member)->post(route('withdrawal.store'), [
+            'amount' => 20,
+            'method' => 'mobile_money',
+            'provider' => 'mpesa',
+            'phone' => '243810000111',
+        ]);
+
+        $response->assertRedirect(route('withdrawal.index'));
+        $this->assertSame(1, Withdrawal::count());
+        $this->wallet->refresh();
+        $this->assertEquals(100.0, (float) $this->wallet->balance);
+    }
+
+    public function test_withdrawal_page_shows_zero_fees(): void
+    {
+        $this->actingAs($this->member)
+            ->get(route('withdrawal.index'))
+            ->assertOk()
+            ->assertSee('0%', false)
+            ->assertDontSee('2.5%', false)
+            ->assertDontSee('2,5 %', false);
+    }
 }

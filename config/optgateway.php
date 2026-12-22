@@ -49,7 +49,7 @@ return [
             'group' => 'mobile_money',
             'api_methods' => ['mobile_money'],
             'requires_phone' => true,
-            'validate_operator_prefix' => false,
+            'validate_operator_prefix' => true,
             'currencies' => ['USD', 'CDF'],
             'min' => ['USD' => 1.0, 'CDF' => 1000],
             'max' => ['USD' => 5000.0, 'CDF' => 1_000_000],

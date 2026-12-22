@@ -87,9 +87,9 @@
 
             <h2>5. Retraits</h2>
             <ul>
-                <li>Le montant minimum de retrait est de 10$</li>
-                <li>Des frais de 2.5% sont appliques sur chaque retrait</li>
-                <li>Les retraits sont soumis a validation par l'admin</li>
+                <li>Le montant minimum de retrait est de 1 $ (guichet : 2 $)</li>
+                <li>Aucun frais n'est applique sur les retraits guichet ou Mobile Money</li>
+                <li>Les retraits Mobile Money sont soumis a validation, envoi, puis confirmation de la reference</li>
                 <li>Les retraits superieurs a 5000$ necessitent une verification KYC</li>
             </ul>
 

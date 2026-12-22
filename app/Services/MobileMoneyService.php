@@ -112,11 +112,17 @@ class MobileMoneyService
 
         switch ($provider) {
             case 'orange':
-                return in_array($prefix, ['80', '81', '82', '83', '84', '85', '86', '87', '88', '89', '90', '91', '92', '93', '94', '95', '96', '97', '98', '99']);
+                // Orange RDC : 080, 084, 085, 089
+                return in_array($prefix, ['80', '84', '85', '89'], true);
             case 'airtel':
-                return in_array($prefix, ['70', '71', '72', '73', '74', '75', '76', '77', '78', '79']);
+                // Airtel RDC : 097, 098, 099
+                return in_array($prefix, ['97', '98', '99'], true);
             case 'mpesa':
-                return in_array($prefix, ['80', '81', '82', '83', '84', '85', '86', '87', '88', '89', '99']);
+                // Vodacom M-Pesa : 081, 082, 083
+                return in_array($prefix, ['81', '82', '83'], true);
+            case 'afrimoney':
+                // Africell : 090
+                return in_array($prefix, ['90'], true);
             default:
                 return false;
         }

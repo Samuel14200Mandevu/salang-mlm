@@ -26,7 +26,7 @@ class WithdrawalApprovedNotification extends Notification implements ShouldQueue
 
     public function via($notifiable)
     {
-        return ['mail', 'database'];
+        return ['database', 'mail'];
     }
 
     public function toMail($notifiable)
@@ -40,16 +40,16 @@ class WithdrawalApprovedNotification extends Notification implements ShouldQueue
         $methodLabel = $methodLabels[$this->method] ?? ucfirst($this->method);
 
         return (new MailMessage)
-            ->subject('✅ Retrait approuvé - Salang MLM')
+            ->subject('Retrait envoyé - Salang MLM')
             ->greeting('Bonjour ' . $notifiable->name . ' !')
-            ->line('Votre demande de retrait a été **approuvée** avec succès.')
+            ->line('Votre retrait Mobile Money a été **envoyé** et confirmé.')
             ->line('')
             ->line("**Montant demandé:** \${$this->amount}")
-            ->line("**Frais (2.5%):** \$" . number_format($this->amount - $this->netAmount, 2))
+            ->line('**Frais:** $' . number_format($this->amount - $this->netAmount, 2))
             ->line("**Montant net:** \${$this->netAmount}")
             ->line("**Méthode:** {$methodLabel}")
             ->line('')
-            ->line('Le transfert sera effectué dans les plus brefs délais.')
+            ->line('Les fonds ont été transférés. Conservez la référence communiquée par l’opérateur.')
             ->action('Suivre mes retraits', url('/withdrawal'))
             ->line('')
             ->line('Merci de faire partie de la communauté Salang !')
@@ -64,7 +64,7 @@ class WithdrawalApprovedNotification extends Notification implements ShouldQueue
             'net_amount' => $this->netAmount,
             'method' => $this->method,
             'withdrawal_id' => $this->withdrawalId,
-            'message' => "Votre retrait de \${$this->netAmount} a été approuvé",
+            'message' => "Votre retrait de \${$this->netAmount} a été envoyé",
         ];
     }
 }

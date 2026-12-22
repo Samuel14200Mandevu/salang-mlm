@@ -10,8 +10,12 @@ function initWithdrawForm(form) {
     form.dataset.withdrawInit = '1';
 
     const balance = parseFloat(form.dataset.balance || '0') || 0;
-    let feeRate = parseFloat(form.dataset.feeRate || '0.025') || 0.025;
-    const minAmount = parseFloat(form.dataset.min || '10') || 10;
+    const parseFeeRate = (value, fallback = 0) => {
+        const n = parseFloat(value);
+        return Number.isFinite(n) ? n : fallback;
+    };
+    let feeRate = parseFeeRate(form.dataset.feeRate, 0);
+    const minAmount = parseFloat(form.dataset.min || '1') || 1;
     const requireDest = form.dataset.requireDest !== '0';
     const requirePhoneFor = (form.dataset.requirePhoneFor || '').trim();
     const phoneProviders = (form.dataset.requirePhoneProviders || '')
@@ -72,12 +76,12 @@ function initWithdrawForm(form) {
 
     function syncFeeRateFromMethod(button) {
         if (button && button.dataset.feeRate !== undefined) {
-            feeRate = parseFloat(button.dataset.feeRate) || 0;
+            feeRate = parseFeeRate(button.dataset.feeRate, 0);
         } else {
-            feeRate = parseFloat(form.dataset.feeRate || '0.025') || 0.025;
+            feeRate = parseFeeRate(form.dataset.feeRate, 0);
         }
         if (feeLabelEl) {
-            feeLabelEl.textContent = feeRate > 0 ? 'Frais (2,5 %)' : 'Frais';
+            feeLabelEl.textContent = feeRate > 0 ? ('Frais (' + (feeRate * 100).toLocaleString('fr-FR') + ' %)') : 'Frais';
         }
     }
 

@@ -15,18 +15,7 @@ Artisan::command('inspire', function () {
 
 // commissions:process et ranks:update → classes dans app/Console/Commands (évite doublons)
 
-Artisan::command('withdrawals:process', function () {
-    $this->info('Processing pending withdrawals...');
-    try {
-        $job = new \App\Jobs\ProcessWithdrawals();
-        $job->handle();
-        $this->info('Withdrawals processed successfully!');
-    } catch (\Exception $e) {
-        $this->error('Error: ' . $e->getMessage());
-        return 1;
-    }
-    return 0;
-})->purpose('Process pending withdrawals');
+// withdrawals:process → App\Console\Commands\ProcessPendingWithdrawals (aucun paiement auto)
 
 Artisan::command('commissions:remind', function () {
     $this->info('Sending commission reminders...');

@@ -36,7 +36,9 @@
         'processing' => [
             'variant' => 'processing',
             'title' => 'Paiement en cours',
-            'subtitle' => 'Votre retrait est en cours de traitement.',
+            'subtitle' => $withdrawal->awaitsTransferConfirmation()
+                ? 'Le transfert Mobile Money est autorisé. Vous serez notifié dès confirmation de l’envoi.'
+                : 'Votre retrait est en cours de traitement.',
             'button' => 'Terminé',
             'icon' => 'clock',
         ],
@@ -45,7 +47,7 @@
             'title' => 'Retrait en attente',
             'subtitle' => match ($withdrawal->method) {
                 'guichet' => 'Présentez-vous au guichet pour retirer vos espèces.',
-                'mobile_money' => 'Demande Mobile Money OPTGateway enregistrée. Le transfert sera effectué après validation.',
+                'mobile_money' => 'Demande Mobile Money enregistrée. Après validation, les fonds seront envoyés puis le transfert confirmé.',
                 default => 'Votre demande est enregistrée et en attente de validation.',
             },
             'button' => 'Terminé',

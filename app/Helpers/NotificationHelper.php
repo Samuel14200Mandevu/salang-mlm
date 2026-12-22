@@ -178,7 +178,7 @@ class NotificationHelper
             'large_deposit_admin' => 'Dépôt important',
             'payment_webhook_failure_admin' => 'Échecs webhook paiement',
             'contact_message_received' => 'Message contact',
-            'withdrawal_approved' => 'Retrait approuvé',
+            'withdrawal_approved' => 'Retrait envoyé',
             'withdrawal_rejected' => 'Retrait rejeté',
             'guichet_withdrawal_completed' => 'Paiement réussi',
             'guichet_withdrawal_cancelled' => 'Paiement échoué',
@@ -291,7 +291,7 @@ class NotificationHelper
                 
             case 'withdrawal_approved':
                 $amount = self::formatAmount($data['amount'] ?? 0);
-                return "Votre demande de retrait de {$amount} a été approuvée.";
+                return "Votre retrait de {$amount} a été envoyé.";
                 
             case 'withdrawal_rejected':
                 $amount = self::formatAmount($data['amount'] ?? 0);
