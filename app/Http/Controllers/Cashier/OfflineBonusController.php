@@ -41,6 +41,7 @@ class OfflineBonusController extends Controller
         $periodsWithPv = PVHistory::query()
             ->select('period')
             ->where('period', '>=', \App\Support\MlmPeriod::displayFrom())
+            ->where('amount', '>', 0)
             ->distinct()
             ->orderByDesc('period')
             ->pluck('period');
@@ -65,8 +66,10 @@ class OfflineBonusController extends Controller
 
             $pvRows = PVHistory::query()
                 ->where('period', $selectedPeriod)
+                ->where('amount', '>', 0)
                 ->selectRaw('user_id, SUM(amount) as pv_total')
                 ->groupBy('user_id')
+                ->havingRaw('SUM(amount) > 0')
                 ->orderByDesc('pv_total')
                 ->get();
 
@@ -84,8 +87,8 @@ class OfflineBonusController extends Controller
             })->values();
 
             $summary = [
-                'pv_rows' => PVHistory::where('period', $selectedPeriod)->count(),
-                'pv_total' => (float) PVHistory::where('period', $selectedPeriod)->sum('amount'),
+                'pv_rows' => PVHistory::where('period', $selectedPeriod)->where('amount', '>', 0)->count(),
+                'pv_total' => (float) PVHistory::where('period', $selectedPeriod)->where('amount', '>', 0)->sum('amount'),
                 'commission_count' => (clone $commissions)->count(),
                 'commission_total' => (float) (clone $commissions)->sum('amount'),
                 'pending_total' => (float) (clone $commissions)->whereIn('status', ['pending', 'approved'])->sum('amount'),
