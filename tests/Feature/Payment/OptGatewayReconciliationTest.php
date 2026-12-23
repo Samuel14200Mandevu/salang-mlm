@@ -29,6 +29,7 @@ class OptGatewayReconciliationTest extends TestCase
             'services.optgateway.api_key' => 'sk_test_dummy',
             'services.optgateway.webhook_secret' => 'whsec_test',
             'services.optgateway.base_url' => 'https://pay.optgateway.com',
+            'services.optgateway.environment' => 'sandbox',
         ]);
     }
 

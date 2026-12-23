@@ -1,4 +1,5 @@
 <?php
+
 // config/services.php
 
 return [
@@ -30,7 +31,8 @@ return [
     |--------------------------------------------------------------------------
     | OPTGateway (passerelle principale) — Mobile Money RDC + illicocash + cartes
     | Doc : https://docs.optgateway.com
-    | Clé : OPTGATEWAY_KEY (sk_test_… / sk_live_…) — alias OPTGATEWAY_API_KEY
+    | Clé : OPTGATEWAY_KEY (sk_test_… local / sk_live_… production) — alias OPTGATEWAY_API_KEY
+    | Local : OPTGATEWAY_ENV=sandbox. Production : OPTGATEWAY_ENV=live.
     |--------------------------------------------------------------------------
     */
     'optgateway' => [

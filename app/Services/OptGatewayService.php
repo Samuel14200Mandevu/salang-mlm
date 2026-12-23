@@ -67,7 +67,7 @@ class OptGatewayService
         if (! $this->isConfigured()) {
             return [
                 'success' => false,
-                'error' => 'OPTGateway non configuré (OPTGATEWAY_KEY / OPTGATEWAY_API_KEY).',
+                'error' => $this->configurationErrorMessage(),
             ];
         }
 
@@ -303,6 +303,25 @@ class OptGatewayService
             ?? $data['merchant_reference']
             ?? null;
 
+        $foreignMode = $this->foreignWebhookMode($payload, $data);
+        if ($foreignMode !== null) {
+            Log::warning('OptGatewayService: webhook hors environnement ignoré', [
+                'type' => $eventType,
+                'id' => $eventId !== '' ? $eventId : null,
+                'reference' => $reference,
+                'event_mode' => $foreignMode,
+                'runtime_mode' => $this->expectsLiveMode() ? 'live' : 'sandbox',
+            ]);
+
+            return [
+                'success' => true,
+                'already_processed' => false,
+                'status' => 'ignored',
+                'message' => 'Événement d’un autre environnement ignoré',
+                'http_status' => 200,
+            ];
+        }
+
         // Reversements marchand OPTGateway (GET /v1/payouts) — jamais un dépôt membre.
         if (str_starts_with($eventType, 'payout.')) {
             Log::info('OptGatewayService: événement payout ignoré', [
@@ -363,7 +382,6 @@ class OptGatewayService
             $data,
             $eventId,
             $eventType,
-            $isSuccess,
             $isFailure,
             $isRefund
         ) {
@@ -710,7 +728,128 @@ class OptGatewayService
 
     public function isConfigured(): bool
     {
-        return $this->apiKey() !== '';
+        return $this->apiKey() !== '' && $this->credentialsMatchRuntime();
+    }
+
+    /**
+     * Production = paiements live uniquement. Local / tests = sandbox uniquement.
+     */
+    public function expectsLiveMode(): bool
+    {
+        return $this->appEnvironmentIsProduction();
+    }
+
+    public function credentialsMatchRuntime(): bool
+    {
+        $key = $this->apiKey();
+        if ($key === '') {
+            return false;
+        }
+
+        $env = strtolower((string) config('services.optgateway.environment', 'sandbox'));
+
+        if ($this->expectsLiveMode()) {
+            return str_starts_with($key, 'sk_live_') && $env === 'live';
+        }
+
+        return str_starts_with($key, 'sk_test_') && $env !== 'live';
+    }
+
+    protected function configurationErrorMessage(): string
+    {
+        if ($this->apiKey() === '') {
+            return 'OPTGateway non configuré (OPTGATEWAY_KEY / OPTGATEWAY_API_KEY).';
+        }
+
+        return $this->expectsLiveMode()
+            ? 'OPTGateway production exige OPTGATEWAY_ENV=live et une clé sk_live_.'
+            : 'OPTGateway local exige OPTGATEWAY_ENV=sandbox et une clé sk_test_.';
+    }
+
+    protected function appEnvironmentIsProduction(): bool
+    {
+        return app()->environment('production');
+    }
+
+    /**
+     * Détecte un événement de l’autre mode (test vs live). Null = mode inconnu, traitement normal.
+     *
+     * @param  array<string, mixed>  $payload
+     * @param  array<string, mixed>  $data
+     */
+    protected function foreignWebhookMode(array $payload, array $data): ?string
+    {
+        $mode = $this->detectWebhookMode($payload, $data);
+        if ($mode === null) {
+            return null;
+        }
+
+        $expectsLive = $this->expectsLiveMode();
+        if ($expectsLive && $mode === 'sandbox') {
+            return 'sandbox';
+        }
+        if (! $expectsLive && $mode === 'live') {
+            return 'live';
+        }
+
+        return null;
+    }
+
+    /**
+     * @param  array<string, mixed>  $payload
+     * @param  array<string, mixed>  $data
+     */
+    protected function detectWebhookMode(array $payload, array $data): ?string
+    {
+        foreach ([$payload['livemode'] ?? null, $data['livemode'] ?? null] as $livemode) {
+            if ($livemode === false || $livemode === 0 || $livemode === 'false' || $livemode === '0') {
+                return 'sandbox';
+            }
+            if ($livemode === true || $livemode === 1 || $livemode === 'true' || $livemode === '1') {
+                return 'live';
+            }
+        }
+
+        // payment.* envoie l'objet payment (id pay_… + mode test|live), sans cs_test_.
+        foreach ([$payload['mode'] ?? null, $data['mode'] ?? null] as $mode) {
+            $normalized = strtolower(trim((string) $mode));
+            if (in_array($normalized, ['test', 'sandbox'], true)) {
+                return 'sandbox';
+            }
+            if ($normalized === 'live') {
+                return 'live';
+            }
+        }
+
+        $haystack = strtolower($this->flattenWebhookStrings($payload).' '.$this->flattenWebhookStrings($data));
+
+        if (str_contains($haystack, 'cs_test_')
+            || str_contains($haystack, 'sk_test_')
+            || preg_match('/(?:^|[^a-z])test(?:[^a-z]|$)/', (string) ($data['environment'] ?? $payload['environment'] ?? ''))
+        ) {
+            return 'sandbox';
+        }
+
+        if (str_contains($haystack, 'cs_live_') || str_contains($haystack, 'sk_live_')) {
+            return 'live';
+        }
+
+        return null;
+    }
+
+    /**
+     * @param  array<string, mixed>  $value
+     */
+    protected function flattenWebhookStrings(array $value): string
+    {
+        $parts = [];
+        array_walk_recursive($value, function ($item) use (&$parts): void {
+            if (is_string($item) || is_numeric($item)) {
+                $parts[] = (string) $item;
+            }
+        });
+
+        return implode(' ', $parts);
     }
 
     public function normalizePhone(string $phone): string

@@ -84,7 +84,8 @@ Préfixe : `POST /webhook/{provider}` — CSRF désactivé.
 | payment | `/webhook/payment` | `PAYMENT_WEBHOOK_SECRET` | Legacy |
 
 OPTGateway : HMAC-SHA256 de `timestamp.body` (fenêtre 5 min), doc https://docs.optgateway.com.  
-Idempotence : `lockForUpdate` + statut terminal + cache `webhook:optgateway:{hash(event_id)}` (7 jours).
+Idempotence : `lockForUpdate` + statut terminal + cache `webhook:optgateway:{hash(event_id)}` (7 jours).  
+Séparation test / prod : local = `sk_test_` + `OPTGATEWAY_ENV=sandbox` ; production = `sk_live_` + `OPTGATEWAY_ENV=live`. Un webhook sandbox (`mode=test`, `cs_test_`, `livemode=false`) reçu en production est acquitté en HTTP 200 sans crédit.
 
 Les clés `FLEXPAY_*` ne sont plus requises pour initier un paiement.
 

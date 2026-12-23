@@ -38,6 +38,7 @@ class PaymentSecurityHardeningTest extends TestCase
             'services.optgateway.api_key' => 'sk_test_dummy',
             'services.optgateway.webhook_secret' => self::WEBHOOK_SECRET,
             'services.optgateway.base_url' => 'https://pay.optgateway.com',
+            'services.optgateway.environment' => 'sandbox',
             'services.webhooks.payment.secret' => self::LEGACY_SECRET,
         ]);
     }
