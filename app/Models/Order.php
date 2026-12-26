@@ -173,6 +173,145 @@ class Order extends Model
         return $this->user?->parrain;
     }
 
+    public function isMembershipOrder(): bool
+    {
+        return ($this->source ?? '') === 'membership'
+            || (bool) data_get($this->metadata, 'is_membership');
+    }
+
+    public function scopeMembershipOrders($query)
+    {
+        return $query->where(function ($q) {
+            $q->where('source', 'membership')
+                ->orWhere('metadata->is_membership', true);
+        });
+    }
+
+    public function scopeProductSales($query)
+    {
+        return $query->where('source', 'pos')
+            ->where(function ($q) {
+                $q->whereNull('metadata->is_membership')
+                    ->orWhere('metadata->is_membership', false)
+                    ->orWhere('metadata->is_membership', 0);
+            });
+    }
+
+    public function scopeNonMembershipOrders($query)
+    {
+        return $query->where(function ($q) {
+            $q->where(function ($source) {
+                $source->whereNull('source')
+                    ->orWhere('source', '!=', 'membership');
+            })->where(function ($meta) {
+                $meta->whereNull('metadata->is_membership')
+                    ->orWhere('metadata->is_membership', false)
+                    ->orWhere('metadata->is_membership', 0);
+            });
+        });
+    }
+
+    public static function cashierPartyLabel(?User $user): string
+    {
+        if (! $user) {
+            return '—';
+        }
+
+        $name = trim((string) $user->name);
+        $code = trim((string) ($user->sponsor_id ?? ''));
+
+        if ($code !== '' && $name !== '') {
+            return $code.' : '.$name;
+        }
+
+        return $name !== '' ? $name : '—';
+    }
+
+    /**
+     * Patient / acheteur d’une vente produit : patient pharmacie, consultation, puis client POS.
+     */
+    public function cashierPatientName(): string
+    {
+        $this->loadMissing(['user']);
+
+        if (\Illuminate\Support\Facades\Schema::hasTable('pharmacy_sales')) {
+            $this->loadMissing(['pharmacySale.patient']);
+            $patientName = trim((string) ($this->pharmacySale?->patient?->name ?? ''));
+            if ($patientName !== '') {
+                return $patientName;
+            }
+
+            $customerName = trim((string) ($this->pharmacySale?->customer_name ?? ''));
+            if ($customerName !== '' && ! in_array(mb_strtolower($customerName), ['client comptoir', 'n/a'], true)) {
+                return $customerName;
+            }
+        }
+
+        if ($this->consultation_id && \Illuminate\Support\Facades\Schema::hasTable('consultations')) {
+            $this->loadMissing(['consultation']);
+            $consultationName = trim((string) ($this->consultation?->nom_complet ?? ''));
+            if ($consultationName !== '') {
+                return $consultationName;
+            }
+        }
+
+        $userName = trim((string) ($this->user?->name ?? ''));
+
+        return $userName !== '' ? $userName : '—';
+    }
+
+    /**
+     * Membre MLM d’une vente produit : metadata.sponsor_id, sinon le client s’il est membre.
+     */
+    public function cashierSaleMember($sponsorsById = null): ?User
+    {
+        $metaSponsorId = data_get($this->metadata, 'sponsor_id');
+        if ($metaSponsorId) {
+            if ($sponsorsById instanceof \Illuminate\Support\Collection && $sponsorsById->has($metaSponsorId)) {
+                return $sponsorsById->get($metaSponsorId);
+            }
+
+            $fromMeta = User::query()->find($metaSponsorId);
+            if ($fromMeta) {
+                return $fromMeta;
+            }
+        }
+
+        $this->loadMissing('user.parrain');
+
+        if ($this->user && $this->user->user_type === 'member') {
+            return $this->user;
+        }
+
+        return $this->user?->parrain;
+    }
+
+    public function cashierAdhesionMember(): ?User
+    {
+        $this->loadMissing('user');
+
+        return $this->user;
+    }
+
+    public function cashierAdhesionParrain($sponsorsById = null): ?User
+    {
+        $metaSponsorId = data_get($this->metadata, 'sponsor_id');
+        if ($metaSponsorId) {
+            if ($sponsorsById instanceof \Illuminate\Support\Collection && $sponsorsById->has($metaSponsorId)) {
+                return $sponsorsById->get($metaSponsorId);
+            }
+
+            $fromMeta = User::query()->find($metaSponsorId);
+            if ($fromMeta) {
+                return $fromMeta;
+            }
+        }
+
+        $this->loadMissing('user.parrain');
+
+        return $this->user?->parrain;
+    }
+
     // ============================================================
     // ACCESSEURS
     // ============================================================

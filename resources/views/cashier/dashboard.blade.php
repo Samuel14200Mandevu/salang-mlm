@@ -111,6 +111,16 @@ admin-mobile-no-auto-greeting
             gap: 1.25rem;
         }
     }
+    .cashier-dashboard-recent-grid {
+        display: grid;
+        grid-template-columns: 1fr;
+        gap: 1rem;
+    }
+    @media (min-width: 768px) {
+        .cashier-dashboard-recent-grid {
+            gap: 1.25rem;
+        }
+    }
     .cashier-dashboard-recent {
         display: flex;
         flex-direction: column;
@@ -448,104 +458,155 @@ admin-mobile-stack
         </div>
     </div>
 
-    {{-- COMMANDES RÉCENTES (div comme Historique ventes POS) --}}
-    <div class="card p-3 sm:p-4 animate-fadeInUp delay-5 cashier-dashboard-recent">
-        <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 mb-3 shrink-0">
-            <h3 class="font-semibold text-[var(--text-primary)] text-sm sm:text-base">Commandes récentes</h3>
-            <a href="{{ route('cashier.orders') }}" class="text-sm text-[var(--primary)] hover:underline">
-                Voir tout
-            </a>
+    {{-- COMMANDES RÉCENTES : ventes produits + adhésions --}}
+    @php
+        $dashboardStatusMap = [
+            'completed' => ['label' => 'Terminée', 'class' => 'badge-success'],
+            'pending' => ['label' => 'En attente', 'class' => 'badge-warning'],
+            'cancelled' => ['label' => 'Annulée', 'class' => 'badge-danger'],
+            'processing' => ['label' => 'En cours', 'class' => 'badge-info'],
+        ];
+    @endphp
+    <div class="cashier-dashboard-recent-grid animate-fadeInUp delay-5">
+        <div class="card p-3 sm:p-4 cashier-dashboard-recent">
+            <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 mb-3 shrink-0">
+                <h3 class="font-semibold text-[var(--text-primary)] text-sm sm:text-base">Ventes produits</h3>
+                <a href="{{ route('cashier.orders', ['source' => 'pos']) }}" class="text-sm text-[var(--primary)] hover:underline">
+                    Voir tout
+                </a>
+            </div>
+
+            <div class="table-wrap">
+                <table class="table table-striped">
+                    <thead>
+                        <tr>
+                            <th>Date</th>
+                            <th>N° commande</th>
+                            <th>Patient</th>
+                            <th>Membre</th>
+                            <th>Type</th>
+                            <th>Montant</th>
+                            <th>Statut</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @forelse($recentProductOrders ?? [] as $order)
+                            @php
+                                $member = $order->cashierSaleMember($sponsorsById ?? null);
+                                $detailUrl = route('cashier.orders.show', $order->id);
+                                $status = $dashboardStatusMap[$order->status] ?? ['label' => $order->status, 'class' => 'badge-info'];
+                            @endphp
+                            <tr class="cursor-pointer hover:bg-[var(--bg-secondary)]"
+                                role="link"
+                                tabindex="0"
+                                data-href="{{ $detailUrl }}"
+                                onclick="window.location.href=this.dataset.href"
+                                onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();window.location.href=this.dataset.href}">
+                                <td class="text-[var(--text-tertiary)] text-xs whitespace-nowrap" data-label="Date">
+                                    {{ $order->created_at->format('d/m/Y H:i') }}
+                                </td>
+                                <td class="font-mono text-[var(--primary)] text-xs sm:text-sm" data-label="N° commande">#{{ $order->order_number }}</td>
+                                <td class="text-sm font-semibold text-[var(--text-primary)]" data-label="Patient">{{ $order->cashierPatientName() }}</td>
+                                <td class="text-sm font-semibold text-[var(--text-primary)]" data-label="Membre">
+                                    {{ \App\Models\Order::cashierPartyLabel($member) }}
+                                </td>
+                                <td data-label="Type">
+                                    @if($order->source === 'pos')
+                                        <span class="badge badge-info">POS</span>
+                                    @elseif($order->source === 'mlm')
+                                        <span class="badge badge-success">MLM</span>
+                                    @else
+                                        <span class="badge badge-warning">{{ $order->source ?? 'N/A' }}</span>
+                                    @endif
+                                </td>
+                                <td class="font-semibold text-sm text-[var(--text-primary)]" data-label="Montant">${{ number_format($order->total, 2) }}</td>
+                                <td data-label="Statut">
+                                    <span class="badge {{ $status['class'] }}">{{ $status['label'] }}</span>
+                                </td>
+                            </tr>
+                        @empty
+                            <tr>
+                                <td colspan="7" class="text-center py-8 text-[var(--text-secondary)]" data-label="">
+                                    <div class="w-full text-center">
+                                        <p class="text-base font-medium text-[var(--text-primary)]">Aucune vente produit récente</p>
+                                        <p class="text-sm text-[var(--text-tertiary)] mt-1">Les ventes de la caisse apparaîtront ici</p>
+                                        <a href="{{ route('cashier.pos') }}" class="btn btn-primary btn-sm mt-3">Faire une vente</a>
+                                    </div>
+                                </td>
+                            </tr>
+                        @endforelse
+                    </tbody>
+                </table>
+            </div>
         </div>
 
-        <div class="table-wrap">
-            <table class="table table-striped">
-                <thead>
-                    <tr>
-                        <th>N° commande</th>
-                        <th>Client</th>
-                        <th>Membre</th>
-                        <th>Type</th>
-                        <th>Total</th>
-                        <th>Statut</th>
-                        <th class="hidden sm:table-cell">Date</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    @forelse($recentOrders ?? [] as $order)
-                        @php
-                            $isMembership = ($order->source ?? '') === 'membership' || isset($order->metadata['is_membership']);
-                            $client = $order->user;
-                            $member = null;
-                            $metaSponsorId = data_get($order->metadata, 'sponsor_id');
-                            if ($metaSponsorId && isset($sponsorsById) && $sponsorsById->has($metaSponsorId)) {
-                                $member = $sponsorsById->get($metaSponsorId);
-                            } elseif ($client?->parrain) {
-                                $member = $client->parrain;
-                            } elseif ($client && $client->user_type === 'member') {
-                                $member = $client;
-                            }
-                            $detailUrl = route('cashier.orders.show', $order->id);
-                            $statusMap = [
-                                'completed' => ['label' => 'Terminée', 'class' => 'badge-success'],
-                                'pending' => ['label' => 'En attente', 'class' => 'badge-warning'],
-                                'cancelled' => ['label' => 'Annulée', 'class' => 'badge-danger'],
-                                'processing' => ['label' => 'En cours', 'class' => 'badge-info'],
-                            ];
-                            $status = $statusMap[$order->status] ?? ['label' => $order->status, 'class' => 'badge-info'];
-                        @endphp
-                        <tr class="cursor-pointer hover:bg-[var(--bg-secondary)]"
-                            role="link"
-                            tabindex="0"
-                            data-href="{{ $detailUrl }}"
-                            onclick="window.location.href=this.dataset.href"
-                            onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();window.location.href=this.dataset.href}">
-                            <td class="font-mono text-[var(--primary)] text-xs sm:text-sm">#{{ $order->order_number }}</td>
-                            <td class="text-sm font-semibold text-[var(--text-primary)]">{{ $client?->name ?? 'N/A' }}</td>
-                            <td class="text-sm font-semibold text-[var(--text-primary)]">
-                                @if($member)
-                                    @if(!empty($member->sponsor_id)){{ $member->sponsor_id }} : @endif{{ $member->name }}
-                                @else
-                                    <span class="text-[var(--text-tertiary)]">—</span>
-                                @endif
-                            </td>
-                            <td>
-                                @if($isMembership)
-                                    <span class="badge-membership">Adhésion</span>
-                                @elseif($order->source === 'pos')
-                                    <span class="badge badge-info">POS</span>
-                                @elseif($order->source === 'mlm')
-                                    <span class="badge badge-success">MLM</span>
-                                @else
-                                    <span class="badge badge-warning">{{ $order->source ?? 'N/A' }}</span>
-                                @endif
-                            </td>
-                            <td class="font-semibold text-sm text-[var(--text-primary)]">${{ number_format($order->total, 2) }}</td>
-                            <td>
-                                <span class="badge {{ $status['class'] }}">{{ $status['label'] }}</span>
-                            </td>
-                            <td class="hidden sm:table-cell text-[var(--text-tertiary)] text-xs">
-                                {{ $order->created_at->format('d/m/Y H:i') }}
-                            </td>
-                        </tr>
-                    @empty
+        <div class="card p-3 sm:p-4 cashier-dashboard-recent">
+            <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 mb-3 shrink-0">
+                <h3 class="font-semibold text-[var(--text-primary)] text-sm sm:text-base">Adhésions</h3>
+                <a href="{{ route('cashier.orders', ['source' => 'membership']) }}" class="text-sm text-[var(--primary)] hover:underline">
+                    Voir tout
+                </a>
+            </div>
+
+            <div class="table-wrap">
+                <table class="table table-striped">
+                    <thead>
                         <tr>
-                            <td colspan="7" class="text-center py-8 text-[var(--text-secondary)]">
-                                <svg class="w-12 h-12 mx-auto text-[var(--text-tertiary)] mb-3" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="1.5">
-                                    <path stroke-linecap="round" stroke-linejoin="round" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2"/>
-                                </svg>
-                                <p class="text-base font-medium text-[var(--text-primary)]">Aucune commande récente</p>
-                                <p class="text-sm text-[var(--text-tertiary)] mt-1">Les commandes de la caisse apparaîtront ici</p>
-                                <a href="{{ route('cashier.pos') }}" class="btn btn-primary btn-sm mt-3">
-                                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2">
-                                        <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4"/>
-                                    </svg>
-                                    Faire une vente
-                                </a>
-                            </td>
+                            <th>Date</th>
+                            <th>N° commande</th>
+                            <th>Membre</th>
+                            <th>Parrain</th>
+                            <th>Type</th>
+                            <th>Montant</th>
+                            <th>Statut</th>
                         </tr>
-                    @endforelse
-                </tbody>
-            </table>
+                    </thead>
+                    <tbody>
+                        @forelse($recentMembershipOrders ?? [] as $order)
+                            @php
+                                $member = $order->cashierAdhesionMember();
+                                $parrain = $order->cashierAdhesionParrain($sponsorsById ?? null);
+                                $detailUrl = route('cashier.orders.show', $order->id);
+                                $status = $dashboardStatusMap[$order->status] ?? ['label' => $order->status, 'class' => 'badge-info'];
+                            @endphp
+                            <tr class="cursor-pointer hover:bg-[var(--bg-secondary)]"
+                                role="link"
+                                tabindex="0"
+                                data-href="{{ $detailUrl }}"
+                                onclick="window.location.href=this.dataset.href"
+                                onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();window.location.href=this.dataset.href}">
+                                <td class="text-[var(--text-tertiary)] text-xs whitespace-nowrap" data-label="Date">
+                                    {{ $order->created_at->format('d/m/Y H:i') }}
+                                </td>
+                                <td class="font-mono text-[var(--primary)] text-xs sm:text-sm" data-label="N° commande">#{{ $order->order_number }}</td>
+                                <td class="text-sm font-semibold text-[var(--text-primary)]" data-label="Membre">
+                                    {{ \App\Models\Order::cashierPartyLabel($member) }}
+                                </td>
+                                <td class="text-sm font-semibold text-[var(--text-primary)]" data-label="Parrain">
+                                    {{ \App\Models\Order::cashierPartyLabel($parrain) }}
+                                </td>
+                                <td data-label="Type">
+                                    <span class="badge-membership">Adhésion</span>
+                                </td>
+                                <td class="font-semibold text-sm text-[var(--text-primary)]" data-label="Montant">${{ number_format($order->total, 2) }}</td>
+                                <td data-label="Statut">
+                                    <span class="badge {{ $status['class'] }}">{{ $status['label'] }}</span>
+                                </td>
+                            </tr>
+                        @empty
+                            <tr>
+                                <td colspan="7" class="text-center py-8 text-[var(--text-secondary)]" data-label="">
+                                    <div class="w-full text-center">
+                                        <p class="text-base font-medium text-[var(--text-primary)]">Aucune adhésion récente</p>
+                                        <p class="text-sm text-[var(--text-tertiary)] mt-1">Les inscriptions membres apparaîtront ici</p>
+                                        <a href="{{ route('cashier.members.create') }}" class="btn btn-primary btn-sm mt-3">Nouvelle adhésion</a>
+                                    </div>
+                                </td>
+                            </tr>
+                        @endforelse
+                    </tbody>
+                </table>
+            </div>
         </div>
     </div>
 

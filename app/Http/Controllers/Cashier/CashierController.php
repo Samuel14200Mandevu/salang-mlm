@@ -104,13 +104,28 @@ public function dashboard()
             ->count(),
     ];
 
-    $recentOrders = Order::with(['user.parrain'])
-        ->whereIn('source', ['pos', 'membership']) // AJOUTER 'membership'
+    $recentWith = ['user.parrain'];
+    if (Schema::hasTable('pharmacy_sales')) {
+        $recentWith[] = 'pharmacySale.patient';
+    }
+    if (Schema::hasTable('consultations')) {
+        $recentWith[] = 'consultation';
+    }
+
+    $recentProductOrders = Order::with($recentWith)
+        ->productSales()
         ->orderBy('created_at', 'desc')
         ->limit(10)
         ->get();
 
-    $sponsorIds = $recentOrders
+    $recentMembershipOrders = Order::with(['user.parrain'])
+        ->membershipOrders()
+        ->orderBy('created_at', 'desc')
+        ->limit(10)
+        ->get();
+
+    $sponsorIds = $recentProductOrders
+        ->concat($recentMembershipOrders)
         ->map(fn ($order) => data_get($order->metadata, 'sponsor_id'))
         ->filter()
         ->unique()
@@ -119,7 +134,12 @@ public function dashboard()
         ? collect()
         : User::query()->whereIn('id', $sponsorIds)->get()->keyBy('id');
 
-    return view('cashier.dashboard', compact('stats', 'recentOrders', 'sponsorsById'));
+    return view('cashier.dashboard', compact(
+        'stats',
+        'recentProductOrders',
+        'recentMembershipOrders',
+        'sponsorsById'
+    ));
 }
     /**
      * Point de vente - Liste des produits
@@ -1750,30 +1770,67 @@ public function destroyProfile(Request $request)
      */
     public function orders(Request $request)
     {
-        $query = Order::with(['user.parrain', 'cashier']);
-        
-        if ($request->filled('status')) {
-            $query->where('status', $request->status);
+        $with = ['user.parrain', 'cashier'];
+        if (Schema::hasTable('pharmacy_sales')) {
+            $with[] = 'pharmacySale.patient';
         }
-        
-        if ($request->filled('source')) {
-            $query->where('source', $request->source);
+        if (Schema::hasTable('consultations')) {
+            $with[] = 'consultation';
         }
-        
-        if ($request->filled('search')) {
-            $search = $request->search;
-            $query->where(function($q) use ($search) {
-                $q->where('order_number', 'LIKE', "%{$search}%")
-                  ->orWhereHas('user', function($sub) use ($search) {
-                      $sub->where('name', 'LIKE', "%{$search}%")
-                          ->orWhere('phone', 'LIKE', "%{$search}%");
-                  });
-            });
-        }
-        
-        $orders = $query->orderBy('created_at', 'desc')->paginate(20);
 
-        $sponsorIds = $orders->getCollection()
+        $applyFilters = function ($query) use ($request) {
+            if ($request->filled('status')) {
+                $query->where('status', $request->status);
+            }
+
+            if ($request->filled('search')) {
+                $search = $request->search;
+                $query->where(function ($q) use ($search) {
+                    $q->where('order_number', 'LIKE', "%{$search}%")
+                        ->orWhereHas('user', function ($sub) use ($search) {
+                            $sub->where('name', 'LIKE', "%{$search}%")
+                                ->orWhere('phone', 'LIKE', "%{$search}%");
+                        });
+                });
+            }
+
+            return $query;
+        };
+
+        $source = $request->input('source');
+        $showProducts = ! $request->filled('source') || $source !== 'membership';
+        $showMemberships = ! $request->filled('source') || $source === 'membership';
+
+        $productOrders = null;
+        $membershipOrders = null;
+
+        if ($showProducts) {
+            $productQuery = Order::with($with)->orderBy('created_at', 'desc');
+            if ($source === 'pos') {
+                $productQuery->productSales();
+            } elseif ($request->filled('source')) {
+                $productQuery->where('source', $source)->nonMembershipOrders();
+            } else {
+                $productQuery->nonMembershipOrders();
+            }
+            $applyFilters($productQuery);
+            $productOrders = $productQuery->paginate(20, ['*'], 'page')->withQueryString();
+        }
+
+        if ($showMemberships) {
+            $membershipQuery = Order::with(['user.parrain', 'cashier'])
+                ->membershipOrders()
+                ->orderBy('created_at', 'desc');
+            $applyFilters($membershipQuery);
+            $membershipPage = $request->filled('source') ? 'page' : 'membership_page';
+            $membershipOrders = $membershipQuery->paginate(20, ['*'], $membershipPage)->withQueryString();
+        }
+
+        $orders = $productOrders ?? $membershipOrders;
+
+        $sponsorIds = collect()
+            ->merge($productOrders?->getCollection() ?? [])
+            ->merge($membershipOrders?->getCollection() ?? [])
             ->map(fn ($order) => data_get($order->metadata, 'sponsor_id'))
             ->filter()
             ->unique()
@@ -1781,7 +1838,7 @@ public function destroyProfile(Request $request)
         $sponsorsById = $sponsorIds->isEmpty()
             ? collect()
             : User::query()->whereIn('id', $sponsorIds)->get()->keyBy('id');
-        
+
         $stats = [
             'total' => Order::count(),
             'pos_count' => Order::where('source', 'pos')->count(),
@@ -1791,8 +1848,16 @@ public function destroyProfile(Request $request)
             'completed' => Order::where('status', 'completed')->count(),
             'cancelled' => Order::where('status', 'cancelled')->count(),
         ];
-        
-        return view('cashier.orders', compact('orders', 'stats', 'sponsorsById'));
+
+        return view('cashier.orders', compact(
+            'orders',
+            'productOrders',
+            'membershipOrders',
+            'showProducts',
+            'showMemberships',
+            'stats',
+            'sponsorsById'
+        ));
     }
 
     /**
@@ -1800,7 +1865,7 @@ public function destroyProfile(Request $request)
      */
     public function showOrder(Request $request, $id)
     {
-        $order = Order::with([
+        $with = [
             'user.parrain',
             'cashier',
             'items.product',
@@ -1808,7 +1873,15 @@ public function destroyProfile(Request $request)
             'commissions' => function ($q) {
                 $q->whereIn('type', ['sponsor', 'cash_pos']);
             },
-        ])
+        ];
+        if (Schema::hasTable('pharmacy_sales')) {
+            $with[] = 'pharmacySale.patient';
+        }
+        if (Schema::hasTable('consultations')) {
+            $with[] = 'consultation';
+        }
+
+        $order = Order::with($with)
             ->where(function($query) use ($id) {
                 $query->where('id', $id)
                       ->orWhere('order_number', $id);
@@ -1819,13 +1892,23 @@ public function destroyProfile(Request $request)
         $sponsorCommission = (float) $order->commissions->where('type', 'sponsor')->sum('amount');
         $cashCommission = (float) $order->commissions->where('type', 'cash_pos')->sum('amount');
         $totalCommission = $sponsorCommission + $cashCommission;
+        $isMembership = $order->isMembershipOrder();
+        $patientName = $isMembership ? null : $order->cashierPatientName();
+        $saleMember = $isMembership ? null : $order->cashierSaleMember();
+        $adhesionMember = $isMembership ? $order->cashierAdhesionMember() : null;
+        $adhesionParrain = $isMembership ? $order->cashierAdhesionParrain() : null;
 
         return view('cashier.order-detail', compact(
             'order',
             'fromHistory',
             'sponsorCommission',
             'cashCommission',
-            'totalCommission'
+            'totalCommission',
+            'isMembership',
+            'patientName',
+            'saleMember',
+            'adhesionMember',
+            'adhesionParrain'
         ));
     }
 
