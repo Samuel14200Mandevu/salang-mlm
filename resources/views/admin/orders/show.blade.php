@@ -421,15 +421,23 @@
                 @else
                     Produits achetés
                 @endif
+                <span class="text-[var(--text-tertiary)] font-medium">({{ $order->items->count() }})</span>
             </h3>
 
             <div class="space-y-2 sm:space-y-3">
-                @foreach($order->items as $item)
+                @forelse($order->items as $item)
+                    @php
+                        $itemName = $item->name
+                            ?: ($item->product?->name ?? null)
+                            ?: ($item->package?->name ?? null)
+                            ?: ($item->package_id ? 'Adhésion #'.$item->package_id : 'Article');
+                        $isAdhesion = !empty($item->package_id);
+                    @endphp
                     <div class="item-card">
                         <div class="item-icon">
                             @if($item->product_id && $item->product && $item->product->image && $item->product->hasDisplayImage())
                                 <img src="{{ $item->product->image_url }}"
-                                     alt="{{ $item->name }}"
+                                     alt="{{ $itemName }}"
                                      class="w-full h-full object-cover rounded-md">
                             @else
                                 <svg fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="1.5">
@@ -438,22 +446,50 @@
                             @endif
                         </div>
                         <div class="item-info">
-                            <p class="item-name">{{ $item->name }}</p>
+                            <p class="item-name">
+                                {{ $itemName }}
+                                @if($isAdhesion)
+                                    <span class="badge badge-info">Adhésion</span>
+                                @endif
+                            </p>
                             <p class="item-meta">
-                                Qté: {{ $item->quantity }}
-                                @if($item->product_id)
-                                    • SKU: {{ $item->sku ?? 'N/A' }}
-                                @else
-                                    • Package
+                                Qté: {{ $item->quantity }} x ${{ number_format($item->price, 2) }}
+                                @if(($item->pv_value ?? 0) > 0)
+                                    <span class="ml-2">{{ $item->pv_value }} PV</span>
+                                @endif
+                                @if(($item->bv_value ?? 0) > 0)
+                                    <span class="ml-2">{{ $item->bv_value }} BV</span>
                                 @endif
                             </p>
                         </div>
                         <div class="item-total">
                             ${{ number_format($item->total, 2) }}
-                            <div class="unit-price">${{ number_format($item->price, 2) }} / unité</div>
                         </div>
                     </div>
-                @endforeach
+                @empty
+                    <p class="text-sm text-[var(--text-tertiary)] py-4 text-center">Aucun article sur cette commande</p>
+                @endforelse
+
+                @php
+                    $totalPV = $order->items->sum(function ($item) {
+                        return ($item->pv_value ?? 0) * $item->quantity;
+                    });
+                    $totalBV = $order->items->sum(function ($item) {
+                        return ($item->bv_value ?? 0) * $item->quantity;
+                    });
+                @endphp
+                @if($totalPV > 0 || $totalBV > 0)
+                    <div class="mt-1 p-3 rounded-lg border border-[var(--border-color)]">
+                        <div class="flex flex-wrap items-center justify-center gap-4 text-sm">
+                            @if($totalPV > 0)
+                                <span class="font-medium">Total PV: {{ $totalPV }} PV</span>
+                            @endif
+                            @if($totalBV > 0)
+                                <span class="font-medium">Total BV: {{ $totalBV }} BV</span>
+                            @endif
+                        </div>
+                    </div>
+                @endif
             </div>
         </div>
 
@@ -461,29 +497,45 @@
         <div class="order-detail-card">
             <h3 class="font-semibold text-[var(--text-primary)] text-sm sm:text-base mb-3">Résumé</h3>
 
+            @php
+                $sponsorCommission = (float) ($sponsorCommission ?? 0);
+                $cashCommission = (float) ($cashCommission ?? 0);
+                $totalCommission = (float) ($totalCommission ?? ($sponsorCommission + $cashCommission));
+                $saleTotal = (float) ($order->total ?? $order->subtotal ?? 0);
+                $companyShare = max(0, $saleTotal - $totalCommission);
+                $paymentMethodLabel = match ($order->payment_method) {
+                    'cash' => 'Espèces',
+                    'mobile_money' => 'Mobile Money',
+                    'card' => 'Carte bancaire',
+                    'bank_transfer' => 'Virement bancaire',
+                    default => ucfirst(str_replace('_', ' ', $order->payment_method ?? 'N/A')),
+                };
+            @endphp
             <div class="space-y-1.5 sm:space-y-2 text-xs sm:text-sm">
                 <div class="flex justify-between">
-                    <span class="text-[var(--text-secondary)]">Sous-total</span>
-                    <span class="font-medium">${{ number_format($order->subtotal, 2) }}</span>
+                    <span class="text-[var(--text-secondary)]">Vente</span>
+                    <span class="font-semibold">${{ number_format($saleTotal, 2) }}</span>
                 </div>
                 <div class="flex justify-between">
-                    <span class="text-[var(--text-secondary)]">TVA (18%)</span>
-                    <span class="font-medium">${{ number_format($order->tax, 2) }}</span>
+                    <span class="text-[var(--text-secondary)]">Commission membre</span>
+                    <span class="font-semibold">${{ number_format($totalCommission, 2) }}</span>
                 </div>
-                <div class="flex justify-between">
-                    <span class="text-[var(--text-secondary)]">Livraison</span>
-                    <span class="font-medium">${{ number_format($order->shipping, 2) }}</span>
-                </div>
-                @if($order->discount > 0)
-                <div class="flex justify-between">
-                    <span class="text-[var(--text-secondary)]">Réduction</span>
-                    <span class="font-medium text-[var(--ui-stat-danger)]">-${{ number_format($order->discount, 2) }}</span>
-                </div>
+                @if($sponsorCommission > 0 && $cashCommission > 0)
+                    <div class="flex justify-between text-xs pl-2">
+                        <span class="text-[var(--text-tertiary)]">dont sponsor</span>
+                        <span>${{ number_format($sponsorCommission, 2) }}</span>
+                    </div>
+                    <div class="flex justify-between text-xs pl-2">
+                        <span class="text-[var(--text-tertiary)]">dont POS</span>
+                        <span>${{ number_format($cashCommission, 2) }}</span>
+                    </div>
                 @endif
                 <div class="border-t border-[var(--border-color)] pt-2 mt-2">
-                    <div class="flex justify-between text-base sm:text-lg font-bold">
-                        <span>Total</span>
-                        <span class="text-[var(--primary-blue)]">${{ number_format($order->total, 2) }}</span>
+                    <div class="flex justify-between text-base sm:text-lg font-bold gap-2">
+                        <span class="text-sm font-medium text-[var(--text-secondary)]">
+                            Vente ${{ number_format($saleTotal, 2) }} − commission ${{ number_format($totalCommission, 2) }}
+                        </span>
+                        <span class="text-[var(--primary-blue)]">${{ number_format($companyShare, 2) }}</span>
                     </div>
                 </div>
             </div>
@@ -498,7 +550,7 @@
                 @if($order->payment_method)
                 <div class="flex justify-between text-xs sm:text-sm mt-1">
                     <span class="text-[var(--text-secondary)]">Méthode paiement</span>
-                    <span class="font-medium">{{ $order->payment_method }}</span>
+                    <span class="font-medium">{{ $paymentMethodLabel }}</span>
                 </div>
                 @endif
                 @if(!empty($isMembership))
@@ -526,6 +578,20 @@
                     <span class="font-medium">{{ $order->metadata['cashier_name'] }}</span>
                 </div>
                 @endif
+                <div class="flex justify-between text-xs sm:text-sm mt-1">
+                    <span class="text-[var(--text-secondary)]">Source</span>
+                    <span class="font-medium">
+                        @if(!empty($isMembership))
+                            Adhésion
+                        @elseif(($order->source ?? '') === 'pos')
+                            POS (Guichet)
+                        @elseif(in_array($order->source ?? '', ['web', 'online'], true))
+                            En ligne
+                        @else
+                            MLM
+                        @endif
+                    </span>
+                </div>
             </div>
 
             <!-- Actions Admin -->

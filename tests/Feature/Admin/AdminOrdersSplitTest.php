@@ -2,7 +2,10 @@
 
 namespace Tests\Feature\Admin;
 
+use App\Models\Commission;
 use App\Models\Order;
+use App\Models\OrderItem;
+use App\Models\Package;
 use App\Models\Pharmacy\Patient;
 use App\Models\Pharmacy\Sale;
 use App\Models\User;
@@ -126,6 +129,37 @@ class AdminOrdersSplitTest extends TestCase
             ],
         ]);
 
+        $package = Package::query()->create([
+            'name' => 'Starter Admin Test',
+            'slug' => 'starter-admin-test-'.Str::random(6),
+            'price' => 50,
+            'pv_value' => 20,
+            'bv_value' => 10,
+            'is_active' => true,
+        ]);
+
+        OrderItem::query()->create([
+            'order_id' => $membershipOrder->id,
+            'package_id' => $package->id,
+            'name' => 'Starter Admin Test',
+            'quantity' => 1,
+            'price' => 50,
+            'total' => 50,
+            'pv_value' => 20,
+            'bv_value' => 10,
+        ]);
+
+        Commission::query()->create([
+            'user_id' => $parrain->id,
+            'from_user_id' => $newMember->id,
+            'type' => 'sponsor',
+            'amount' => 10,
+            'percentage' => 20,
+            'order_id' => $membershipOrder->id,
+            'package_id' => $package->id,
+            'status' => 'pending',
+        ]);
+
         $index = $this->actingAs($admin)->get(route('admin.orders.index'));
         $index->assertOk();
         $index->assertSee('Ventes produits', false);
@@ -159,10 +193,18 @@ class AdminOrdersSplitTest extends TestCase
         $membershipDetail = $this->actingAs($admin)->get(route('admin.orders.show', $membershipOrder));
         $membershipDetail->assertOk();
         $membershipDetail->assertSee('Adhésion', false);
+        $membershipDetail->assertSee('Starter Admin Test', false);
         $membershipDetail->assertSee('Membre', false);
         $membershipDetail->assertSee('Parrain', false);
         $membershipDetail->assertSee('NEWADM : Nouveau Membre Admin', false);
         $membershipDetail->assertSee('PARADM : Parrain Adhesion Admin', false);
+        $membershipDetail->assertSee('Vente', false);
+        $membershipDetail->assertSee('Commission membre', false);
+        $membershipDetail->assertSee('$10.00', false);
+        $membershipDetail->assertSee('Espèces', false);
+        $membershipDetail->assertSee('20 PV', false);
         $membershipDetail->assertDontSee('>Patient<', false);
+        $membershipDetail->assertDontSee('TVA (18%)', false);
+        $membershipDetail->assertDontSee('• Package', false);
     }
 }
