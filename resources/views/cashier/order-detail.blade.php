@@ -293,7 +293,11 @@
                 Commande #{{ $order->order_number }}
             </h1>
             <p class="text-sm sm:text-base text-[var(--text-secondary)] mt-0.5 sm:mt-1">
-                Produits achetés et détail de la commande
+                @if(!empty($isMembership))
+                    Adhésion et détail de la commande
+                @else
+                    Vente produit et détail de la commande
+                @endif
             </p>
         </div>
         <div class="flex gap-1.5 sm:gap-2">
@@ -315,7 +319,9 @@
     {{-- BADGE SOURCE --}}
     <div>
         <div class="inline-flex items-center gap-2 rounded-lg px-4 py-2
-            @if($order->source == 'pos')
+            @if(!empty($isMembership))
+                bg-purple-500/10 border border-purple-500/20
+            @elseif($order->source == 'pos')
                 bg-green-500/10 border border-green-500/20
             @elseif($order->source == 'web' || $order->source == 'online')
                 bg-purple-500/10 border border-purple-500/20
@@ -324,12 +330,14 @@
             @endif
         ">
             <span class="font-semibold
-                @if($order->source == 'pos') text-[var(--ui-stat-success)]
+                @if(!empty($isMembership)) text-[var(--ui-stat-accent)]
+                @elseif($order->source == 'pos') text-[var(--ui-stat-success)]
                 @elseif($order->source == 'web' || $order->source == 'online') text-[var(--ui-stat-accent)]
                 @else text-[var(--ui-stat-info)]
                 @endif
             ">
-                @if($order->source == 'pos') Commande POS (Guichet)
+                @if(!empty($isMembership)) Adhésion
+                @elseif($order->source == 'pos') Commande POS (Guichet)
                 @elseif($order->source == 'web' || $order->source == 'online') Commande en ligne
                 @else Commande MLM
                 @endif
@@ -372,7 +380,11 @@
         {{-- PRODUITS ACHETÉS --}}
         <div class="lg:col-span-2 card">
             <h3 class="font-semibold text-[var(--text-primary)] text-sm sm:text-base mb-3">
-                Produits achetés
+                @if(!empty($isMembership))
+                    Adhésion
+                @else
+                    Produits achetés
+                @endif
                 <span class="text-[var(--text-tertiary)] font-medium">({{ $order->items->count() }})</span>
             </h3>
 
@@ -494,22 +506,24 @@
                         @endif
                     </span>
                 </div>
-                <div class="flex justify-between">
-                    <span class="text-[var(--text-secondary)]">Client</span>
-                    <span class="font-medium">{{ $order->user?->name ?? 'N/A' }}</span>
+                @if(!empty($isMembership))
+                <div class="flex justify-between gap-3">
+                    <span class="text-[var(--text-secondary)]">Membre</span>
+                    <span class="font-medium text-right">{{ \App\Models\Order::cashierPartyLabel($adhesionMember ?? $order->user) }}</span>
                 </div>
-                @if(isset($order->metadata['sponsor_id']))
-                    @php
-                        $sponsor = \App\Models\User::find($order->metadata['sponsor_id']);
-                    @endphp
-                    @if($sponsor)
-                    <div class="flex justify-between">
-                        <span class="text-[var(--text-secondary)]">Membre</span>
-                        <span class="font-medium text-[var(--primary)]">
-                            @if(!empty($sponsor->sponsor_id)){{ $sponsor->sponsor_id }} : @endif{{ $sponsor->name }}
-                        </span>
-                    </div>
-                    @endif
+                <div class="flex justify-between gap-3">
+                    <span class="text-[var(--text-secondary)]">Parrain</span>
+                    <span class="font-medium text-right text-[var(--primary)]">{{ \App\Models\Order::cashierPartyLabel($adhesionParrain ?? null) }}</span>
+                </div>
+                @else
+                <div class="flex justify-between gap-3">
+                    <span class="text-[var(--text-secondary)]">Patient</span>
+                    <span class="font-medium text-right">{{ $patientName ?? $order->cashierPatientName() }}</span>
+                </div>
+                <div class="flex justify-between gap-3">
+                    <span class="text-[var(--text-secondary)]">Membre</span>
+                    <span class="font-medium text-right text-[var(--primary)]">{{ \App\Models\Order::cashierPartyLabel($saleMember ?? $order->cashierSaleMember()) }}</span>
+                </div>
                 @endif
                 @if(isset($order->metadata['cashier_name']))
                 <div class="flex justify-between">
@@ -525,7 +539,8 @@
                         @else text-[var(--ui-stat-info)]
                         @endif
                     ">
-                        @if($order->source == 'pos') POS (Guichet)
+                        @if(!empty($isMembership)) Adhésion
+                        @elseif($order->source == 'pos') POS (Guichet)
                         @elseif($order->source == 'web' || $order->source == 'online') En ligne
                         @else MLM
                         @endif

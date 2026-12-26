@@ -3,148 +3,166 @@
 
 @push('styles')
 <style>
-    html:not(.dark) {
-        --primary-navy: #184f94;
-        --primary-navy-dark: #134178;
-        --primary-navy-light: #1e5dad;
-        --bg-base: #F5F6F8;
-        --bg-card: #FFFFFF;
-        --bg-secondary: #EEF0F3;
-        --bg-hover: #E8EAEE;
-        --text-primary: #1A1A1E;
-        --text-secondary: #4A4A52;
-        --text-tertiary: #7A7A82;
-        --border-color: #DCDEE3;
-        --border-light: #E8EAEE;
-        --success: #1F7B4D;
-        --danger: #B32A2A;
-        --warning: #A65A0E;
-        --info: #0A2A6C;
-    }
-
-    /* ===== CARTES ===== */
-    .card {
+    .stat-card {
         background: var(--bg-card);
         border: 1px solid var(--border-color);
-        border-radius: 10px;
-        padding: 1.25rem;
-        transition: border-color 0.15s ease;
+        border-radius: var(--radius-md, 8px);
+        padding: 1rem 1.25rem;
+        transition: background 0.2s ease;
     }
 
-    .card-stats {
-        background: var(--bg-card);
-        border: 1px solid var(--border-color);
-        border-radius: 8px;
-        padding: 0.875rem 1rem;
-        transition: border-color 0.15s ease;
+    .stat-card .stat-icon {
+        width: 2.5rem;
+        height: 2.5rem;
+        border-radius: var(--radius-md, 8px);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        flex-shrink: 0;
     }
 
-    /* ===== TABLE ===== */
-    .order-row {
-        transition: background 0.1s ease;
-        cursor: pointer;
-    }
-    .order-row:hover {
-        background: var(--bg-hover);
-    }
-    .order-row:focus-visible {
-        outline: 2px solid color-mix(in srgb, var(--primary-navy) 45%, transparent);
-        outline-offset: -2px;
+    .stat-icon-sales { background: rgba(34, 197, 94, 0.10); color: #22c55e; }
+    .stat-icon-orders { background: rgba(30, 93, 173, 0.10); color: var(--primary); }
+    .stat-icon-customers { background: rgba(245, 166, 35, 0.12); color: var(--color-accent-600); }
+    .stat-icon-pending { background: rgba(179, 42, 42, 0.10); color: #b32a2a; }
+
+    .stat-value {
+        font-size: 1.5rem;
+        font-weight: 700;
+        line-height: 1.2;
     }
 
-    .table-wrap { overflow-x: auto; }
-    .table {
-        width: 100%;
-        border-collapse: collapse;
-        font-size: 0.875rem;
-    }
-    .table thead th {
-        padding: 0.5rem 0.75rem;
-        text-align: left;
-        font-size: 0.688rem;
+    .stat-label {
+        font-size: 0.65rem;
         font-weight: 600;
         text-transform: uppercase;
         letter-spacing: 0.04em;
-        color: var(--text-secondary);
-        background: var(--bg-secondary);
-        border-bottom: 2px solid var(--border-color);
-    }
-    .table tbody td {
-        padding: 0.5rem 0.75rem;
-        color: var(--text-primary);
-        vertical-align: middle;
-        border-bottom: 1px solid var(--border-light);
-    }
-    .table thead th.col-total,
-    .table tbody td.col-total {
-        text-align: left;
-        font-weight: 650;
-        font-variant-numeric: tabular-nums;
-        white-space: nowrap;
-    }
-    .table tbody td.col-total {
-        vertical-align: bottom;
-        color: var(--text-primary);
-    }
-    .sale-party__name {
-        font-size: 0.8125rem;
-        font-weight: 650;
-        color: var(--text-primary);
-        letter-spacing: -0.01em;
-    }
-    .sale-party__empty {
-        font-size: 0.8125rem;
         color: var(--text-tertiary);
     }
-    .table-striped tbody tr:nth-child(even) {
+
+    .stat-card .stat-detail {
+        font-size: 0.625rem;
+        color: var(--text-tertiary);
+        margin-top: 0.5rem;
+        padding-top: 0.5rem;
+        border-top: 1px solid var(--border-color);
+        display: flex;
+        justify-content: space-between;
+        flex-wrap: wrap;
+        gap: 0.25rem;
+    }
+
+    .cashier-orders-recent-grid {
+        display: grid;
+        grid-template-columns: 1fr;
+        gap: 1rem;
+    }
+    @media (min-width: 768px) {
+        .cashier-orders-recent-grid {
+            gap: 1.25rem;
+        }
+    }
+    .cashier-orders-recent {
+        display: flex;
+        flex-direction: column;
+        min-height: 14rem;
+    }
+    .cashier-orders-recent .table-wrap {
+        flex: 1 1 auto;
+        min-height: 0;
+        overflow: auto;
+    }
+    .cashier-orders-recent .table-wrap tbody td[colspan] {
+        height: 8rem;
+        vertical-align: middle;
+    }
+
+    .order-row {
+        cursor: pointer;
+    }
+    .order-row:focus-visible {
+        outline: 2px solid color-mix(in srgb, var(--primary) 45%, transparent);
+        outline-offset: -2px;
+    }
+
+    .table-wrap {
+        overflow-x: auto;
+        -webkit-overflow-scrolling: touch;
+    }
+
+    .table {
+        width: 100%;
+        border-collapse: collapse;
+        font-size: 0.813rem;
+    }
+
+    .table thead th {
+        text-align: left;
+        padding: 0.6rem 0.75rem;
+        font-weight: 600;
+        font-size: 0.65rem;
+        text-transform: uppercase;
+        letter-spacing: 0.04em;
+        color: var(--text-tertiary);
+        border-bottom: 1px solid var(--border-color);
+    }
+
+    .table tbody td {
+        padding: 0.6rem 0.75rem;
+        border-bottom: 1px solid var(--border-color);
+        color: var(--text-secondary);
+        vertical-align: middle;
+    }
+
+    .table tbody tr:last-child td {
+        border-bottom: none;
+    }
+
+    .table tbody tr:hover td {
         background: var(--bg-secondary);
     }
 
-    /* ===== BADGES ===== */
     .badge {
         display: inline-block;
-        padding: 0.2rem 0.6rem;
-        border-radius: 6px;
-        font-size: 0.625rem;
+        padding: 0.125rem 0.5rem;
+        border-radius: 4px;
+        font-size: 0.65rem;
         font-weight: 600;
-        border: 1px solid transparent;
+        text-transform: uppercase;
+        letter-spacing: 0.03em;
     }
 
     .badge-success {
-        background: #E6F4EC;
-        color: #1F7B4D;
-        border-color: #B8DFCC;
-    }
-    .badge-danger {
-        background: #FDE8E8;
-        color: #B32A2A;
-        border-color: #F5C8C8;
-    }
-    .badge-warning {
-        background: #FEF1E6;
-        color: #A65A0E;
-        border-color: #FADCB8;
-    }
-    .badge-info {
-        background: #E8EDF5;
-        color: var(--primary-navy);
-        border-color: #C8D4E3;
+        background: rgba(34, 197, 94, 0.12);
+        color: #16a34a;
     }
 
-    .badge-source-pos {
-        background: #E6F4EC;
-        color: #1F7B4D;
-        border-color: #B8DFCC;
+    .badge-warning {
+        background: rgba(245, 158, 11, 0.12);
+        color: #d97706;
     }
-    .badge-source-mlm {
-        background: #E8EDF5;
-        color: var(--primary-navy);
-        border-color: #C8D4E3;
+
+    .badge-danger {
+        background: rgba(179, 42, 42, 0.12);
+        color: #b32a2a;
     }
-    .badge-source-web {
-        background: #EDE8F5;
-        color: #e8940f;
-        border-color: #D4C8E3;
+
+    .badge-info {
+        background: rgba(30, 93, 173, 0.10);
+        color: var(--primary);
+    }
+
+    .badge-membership {
+        display: inline-block;
+        padding: 0.125rem 0.5rem;
+        border-radius: 4px;
+        font-size: 0.6rem;
+        font-weight: 600;
+        text-transform: uppercase;
+        letter-spacing: 0.03em;
+        background: rgba(139, 92, 246, 0.12);
+        color: #7c3aed;
+        border: 1px solid rgba(139, 92, 246, 0.15);
     }
 
     /* ===== BOUTONS ===== */
@@ -167,13 +185,13 @@
     .btn-xs { padding: 0.15rem 0.5rem; font-size: 0.65rem; }
 
     .btn-primary {
-        background: var(--primary-navy);
+        background: var(--primary);
         color: white;
-        border-color: var(--primary-navy);
+        border-color: var(--primary);
     }
     .btn-primary:hover {
-        background: var(--primary-navy-dark);
-        border-color: var(--primary-navy-dark);
+        background: var(--primary-hover, #134178);
+        border-color: var(--primary-hover, #134178);
     }
 
     .btn-outline {
@@ -182,7 +200,7 @@
         border-color: var(--border-color);
     }
     .btn-outline:hover {
-        background: var(--bg-hover);
+        background: var(--bg-secondary);
         border-color: var(--border-color);
     }
 
@@ -204,7 +222,7 @@
     }
 
     .header-search .search-wrapper .search-input:focus {
-        border-color: var(--primary-navy);
+        border-color: var(--primary);
         width: 280px;
     }
 
@@ -238,12 +256,12 @@
     .filter-section select:focus,
     .filter-section input[type="text"]:not(.search-input):focus,
     .filter-section input[type="date"]:focus {
-        border-color: var(--primary-navy);
+        border-color: var(--primary);
     }
 
     .filter-section .btn-filter {
         padding: 0.375rem 1.5rem;
-        background: var(--primary-navy);
+        background: var(--primary);
         color: white;
         border: none;
         border-radius: 8px;
@@ -253,7 +271,7 @@
         transition: background 0.15s ease;
     }
     .filter-section .btn-filter:hover {
-        background: var(--primary-navy-dark);
+        background: var(--primary-hover, #134178);
     }
 
     .filter-section .btn-reset {
@@ -272,7 +290,7 @@
         gap: 0.25rem;
     }
     .filter-section .btn-reset:hover {
-        background: var(--bg-hover);
+        background: var(--bg-secondary);
     }
 
     /* ===== RESPONSIVE ===== */
@@ -309,21 +327,19 @@
             font-size: 0.6rem;
             padding: 0.125rem 0.5rem;
         }
-        .card-stats {
-            padding: 0.625rem;
-        }
-        .card {
-            padding: 0.875rem;
-        }
+        .stat-card { padding: 0.75rem 1rem; }
+        .stat-value { font-size: 1.25rem; }
+        .table thead th, .table tbody td { padding: 0.4rem 0.5rem; font-size: 0.7rem; }
         .stats-grid {
             grid-template-columns: 1fr 1fr !important;
         }
     }
 
     @media (max-width: 480px) {
-        .stats-grid {
-            grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
-        }
+        .stat-value { font-size: 1rem; }
+        .stat-card { padding: 0.5rem 0.75rem; }
+        .stat-card .stat-icon { width: 2rem; height: 2rem; }
+        .stat-card .stat-icon svg { width: 1.25rem; height: 1.25rem; }
         .table thead th, .table tbody td {
             padding: 0.25rem 0.375rem;
             font-size: 0.6rem;
@@ -336,11 +352,19 @@
 
 @section('content')
 @php
-    $ordersSubtitleHtml = ($orders->total() ?? 0) . ' commandes'
+    $ordersTotal = (int) (optional($productOrders ?? null)->total() ?? 0)
+        + (int) (optional($membershipOrders ?? null)->total() ?? 0);
+    $ordersSubtitleHtml = $ordersTotal . ' commandes'
         . (request('search')
             ? ' <span class="text-xs opacity-90">· Résultats pour "' . e(request('search')) . '"</span>'
             : '');
     $searchOpen = filled(request('search'));
+    $orderStatusMap = [
+        'completed' => ['label' => 'Terminée', 'class' => 'badge-success'],
+        'pending' => ['label' => 'En attente', 'class' => 'badge-warning'],
+        'cancelled' => ['label' => 'Annulée', 'class' => 'badge-danger'],
+        'processing' => ['label' => 'En cours', 'class' => 'badge-info'],
+    ];
 @endphp
 <div class="space-y-4 sm:space-y-6">
 
@@ -396,7 +420,7 @@
     <div class="hidden md:flex flex-wrap items-center justify-between gap-3">
         <div>
             <h1 class="text-xl sm:text-2xl font-bold text-[var(--text-primary)]">
-                <svg class="inline-block w-6 h-6 text-[var(--primary-navy)] mr-2 -mt-1" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2">
+                <svg class="inline-block w-6 h-6 text-[var(--primary)] mr-2 -mt-1" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2">
                     <path stroke-linecap="round" stroke-linejoin="round" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2"/>
                 </svg>
                 Commandes
@@ -435,109 +459,227 @@
     </div>
 
     {{-- STATISTIQUES — clés contrôleur : pos_count / mlm_count / pending --}}
-    <x-ui.stat-grid class="mb-4">
-        <x-ui.stat title="Total" :value="$orders->total()" id="kpi-total" />
-        <x-ui.stat title="POS" :value="$stats['pos_count'] ?? 0" id="kpi-pos" />
-        <x-ui.stat title="MLM" :value="$stats['mlm_count'] ?? 0" id="kpi-mlm" />
-        <x-ui.stat title="En attente" :value="$stats['pending'] ?? 0" id="kpi-pending" />
-    </x-ui.stat-grid>
+    <div class="admin-kpi-rail grid grid-cols-2 lg:grid-cols-4 gap-2 sm:gap-3">
+        <div class="stat-card">
+            <div class="flex items-center justify-between gap-2">
+                <div class="min-w-0">
+                    <p class="stat-label">Total</p>
+                    <p class="stat-value text-[var(--primary)]" id="kpi-total">{{ $ordersTotal }}</p>
+                </div>
+                <div class="stat-icon stat-icon-orders">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2" aria-hidden="true">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2"/>
+                    </svg>
+                </div>
+            </div>
+            <div class="stat-detail">
+                <span>Commandes</span>
+                <span>Toutes</span>
+            </div>
+        </div>
 
-    @include('cashier.orders._mobile_list', ['orders' => $orders])
+        <div class="stat-card">
+            <div class="flex items-center justify-between gap-2">
+                <div class="min-w-0">
+                    <p class="stat-label">POS</p>
+                    <p class="stat-value text-[var(--ui-stat-success)]" id="kpi-pos">{{ $stats['pos_count'] ?? 0 }}</p>
+                </div>
+                <div class="stat-icon stat-icon-sales">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2" aria-hidden="true">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402 2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/>
+                    </svg>
+                </div>
+            </div>
+            <div class="stat-detail">
+                <span>Ventes</span>
+                <span>Produits</span>
+            </div>
+        </div>
 
-    {{-- TABLEAU DESKTOP --}}
-    <div class="card p-3 sm:p-4 hidden md:block">
-        <div class="table-wrap" id="tableContainer">
-            <table class="table table-striped" id="ordersTable">
-                <thead>
-                    <tr>
-                        <th>N° commande</th>
-                        <th>Client</th>
-                        <th>Membre</th>
-                        <th class="col-total">Total</th>
-                        <th>Source</th>
-                        <th>Statut</th>
-                        <th class="hidden sm:table-cell">Date</th>
-                    </tr>
-                </thead>
-                <tbody id="tableBody">
-                    @forelse($orders ?? [] as $order)
-                        @php
-                            $client = $order->user;
-                            $member = null;
-                            $metaSponsorId = data_get($order->metadata, 'sponsor_id');
-                            if ($metaSponsorId && isset($sponsorsById) && $sponsorsById->has($metaSponsorId)) {
-                                $member = $sponsorsById->get($metaSponsorId);
-                            } elseif ($client?->parrain) {
-                                $member = $client->parrain;
-                            } elseif ($client && $client->user_type === 'member') {
-                                $member = $client;
-                            }
-                            $detailUrl = route('cashier.orders.show', $order->id);
-                            $statusMap = [
-                                'completed' => ['label' => 'Terminée', 'class' => 'badge-success'],
-                                'pending' => ['label' => 'En attente', 'class' => 'badge-warning'],
-                                'cancelled' => ['label' => 'Annulée', 'class' => 'badge-danger'],
-                                'processing' => ['label' => 'En traitement', 'class' => 'badge-info'],
-                            ];
-                            $status = $statusMap[$order->status] ?? ['label' => ucfirst($order->status), 'class' => 'badge-info'];
-                        @endphp
-                        <tr class="order-row"
-                            role="link"
-                            tabindex="0"
-                            data-href="{{ $detailUrl }}"
-                            onclick="window.location.href=this.dataset.href"
-                            onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();window.location.href=this.dataset.href}">
-                            <td class="font-mono text-xs text-[var(--primary-navy)]">#{{ $order->order_number }}</td>
-                            <td>
-                                <span class="sale-party__name">{{ $client?->name ?? 'N/A' }}</span>
-                            </td>
-                            <td>
-                                @if($member)
-                                    <span class="sale-party__name">
-                                        @if(!empty($member->sponsor_id)){{ $member->sponsor_id }} : @endif{{ $member->name }}
-                                    </span>
-                                @else
-                                    <span class="sale-party__empty">—</span>
-                                @endif
-                            </td>
-                            <td class="col-total">${{ number_format($order->total, 2) }}</td>
-                            <td>
-                                @if($order->source == 'pos')
-                                    <span class="badge badge-source-pos">POS</span>
-                                @elseif($order->source == 'web' || $order->source == 'online')
-                                    <span class="badge badge-source-web">En ligne</span>
-                                @else
-                                    <span class="badge badge-source-mlm">MLM</span>
-                                @endif
-                            </td>
-                            <td>
-                                <span class="badge {{ $status['class'] }}">{{ $status['label'] }}</span>
-                            </td>
-                            <td class="hidden sm:table-cell text-xs text-[var(--text-tertiary)]">
-                                {{ $order->created_at->format('d/m/Y H:i') }}
-                            </td>
-                        </tr>
-                    @empty
-                        <tr>
-                            <td colspan="7" class="text-center py-6 sm:py-8 text-[var(--text-secondary)] text-sm sm:text-base">
-                                <svg class="w-12 h-12 sm:w-16 sm:h-16 mx-auto text-[var(--text-tertiary)] mb-3" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="1.5">
-                                    <path stroke-linecap="round" stroke-linejoin="round" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2"/>
-                                </svg>
-                                <p class="text-base font-medium text-[var(--text-primary)]">Aucune commande</p>
-                                <p class="text-sm text-[var(--text-tertiary)]">Les commandes apparaîtront ici</p>
-                            </td>
-                        </tr>
-                    @endforelse
-                </tbody>
-            </table>
+        <div class="stat-card">
+            <div class="flex items-center justify-between gap-2">
+                <div class="min-w-0">
+                    <p class="stat-label">MLM</p>
+                    <p class="stat-value text-[var(--color-accent-600)]" id="kpi-mlm">{{ $stats['mlm_count'] ?? 0 }}</p>
+                </div>
+                <div class="stat-icon stat-icon-customers">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2" aria-hidden="true">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0zm6 3a2 2 0 11-4 0 2 2 0 014 0zM7 10a2 2 0 11-4 0 2 2 0 014 0z"/>
+                    </svg>
+                </div>
+            </div>
+            <div class="stat-detail">
+                <span>Commandes</span>
+                <span>Membres</span>
+            </div>
+        </div>
+
+        <div class="stat-card">
+            <div class="flex items-center justify-between gap-2">
+                <div class="min-w-0">
+                    <p class="stat-label">En attente</p>
+                    <p class="stat-value text-[var(--ui-stat-danger)]" id="kpi-pending">{{ $stats['pending'] ?? 0 }}</p>
+                </div>
+                <div class="stat-icon stat-icon-pending">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2" aria-hidden="true">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/>
+                    </svg>
+                </div>
+            </div>
+            <div class="stat-detail">
+                <span>Commandes</span>
+                <span>À traiter</span>
+            </div>
         </div>
     </div>
 
-    {{-- Pagination hors wrapper table (visible mobile + desktop) --}}
-    <div id="paginationContainer" class="mt-3 sm:mt-4">
-        @if(isset($orders) && $orders->hasPages())
-            <x-salang-pagination :paginator="$orders" />
-        @endif
+    <div class="cashier-orders-recent-grid animate-fadeInUp">
+    @if(!empty($showProducts))
+        <div class="card p-3 sm:p-4 cashier-orders-recent">
+            <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 mb-3 shrink-0">
+                <h3 class="font-semibold text-[var(--text-primary)] text-sm sm:text-base">Ventes produits</h3>
+            </div>
+            <div class="table-wrap" id="tableContainer">
+                <table class="table table-striped" id="ordersTable">
+                    <thead>
+                        <tr>
+                            <th>Date</th>
+                            <th>N° commande</th>
+                            <th>Patient</th>
+                            <th>Membre</th>
+                            <th>Type</th>
+                            <th>Montant</th>
+                            <th>Statut</th>
+                        </tr>
+                    </thead>
+                    <tbody id="tableBody">
+                        @forelse($productOrders ?? [] as $order)
+                            @php
+                                $member = $order->cashierSaleMember($sponsorsById ?? null);
+                                $detailUrl = route('cashier.orders.show', $order->id);
+                                $status = $orderStatusMap[$order->status] ?? ['label' => $order->status, 'class' => 'badge-info'];
+                            @endphp
+                            <tr class="order-row cursor-pointer hover:bg-[var(--bg-secondary)]"
+                                role="link"
+                                tabindex="0"
+                                data-href="{{ $detailUrl }}"
+                                onclick="window.location.href=this.dataset.href"
+                                onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();window.location.href=this.dataset.href}">
+                                <td class="text-[var(--text-tertiary)] text-xs whitespace-nowrap" data-label="Date">
+                                    {{ $order->created_at->format('d/m/Y H:i') }}
+                                </td>
+                                <td class="font-mono text-[var(--primary)] text-xs sm:text-sm" data-label="N° commande">#{{ $order->order_number }}</td>
+                                <td class="text-sm font-semibold text-[var(--text-primary)]" data-label="Patient">{{ $order->cashierPatientName() }}</td>
+                                <td class="text-sm font-semibold text-[var(--text-primary)]" data-label="Membre">
+                                    {{ \App\Models\Order::cashierPartyLabel($member) }}
+                                </td>
+                                <td data-label="Type">
+                                    @if($order->source === 'pos')
+                                        <span class="badge badge-info">POS</span>
+                                    @elseif($order->source === 'mlm')
+                                        <span class="badge badge-success">MLM</span>
+                                    @else
+                                        <span class="badge badge-warning">{{ $order->source ?? 'N/A' }}</span>
+                                    @endif
+                                </td>
+                                <td class="font-semibold text-sm text-[var(--text-primary)]" data-label="Montant">${{ number_format($order->total, 2) }}</td>
+                                <td data-label="Statut">
+                                    <span class="badge {{ $status['class'] }}">{{ $status['label'] }}</span>
+                                </td>
+                            </tr>
+                        @empty
+                            <tr>
+                                <td colspan="7" class="text-center py-8 text-[var(--text-secondary)]" data-label="">
+                                    <div class="w-full text-center">
+                                        <p class="text-base font-medium text-[var(--text-primary)]">Aucune vente produit</p>
+                                        <p class="text-sm text-[var(--text-tertiary)] mt-1">Les ventes apparaîtront ici</p>
+                                        <a href="{{ route('cashier.pos') }}" class="btn btn-primary btn-sm mt-3">Faire une vente</a>
+                                    </div>
+                                </td>
+                            </tr>
+                        @endforelse
+                    </tbody>
+                </table>
+            </div>
+            @if(isset($productOrders) && $productOrders->hasPages())
+                <div class="mt-3">
+                    <x-salang-pagination :paginator="$productOrders" />
+                </div>
+            @endif
+        </div>
+    @endif
+
+    @if(!empty($showMemberships))
+        <div class="card p-3 sm:p-4 cashier-orders-recent">
+            <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 mb-3 shrink-0">
+                <h3 class="font-semibold text-[var(--text-primary)] text-sm sm:text-base">Adhésions</h3>
+            </div>
+            <div class="table-wrap">
+                <table class="table table-striped">
+                    <thead>
+                        <tr>
+                            <th>Date</th>
+                            <th>N° commande</th>
+                            <th>Membre</th>
+                            <th>Parrain</th>
+                            <th>Type</th>
+                            <th>Montant</th>
+                            <th>Statut</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @forelse($membershipOrders ?? [] as $order)
+                            @php
+                                $member = $order->cashierAdhesionMember();
+                                $parrain = $order->cashierAdhesionParrain($sponsorsById ?? null);
+                                $detailUrl = route('cashier.orders.show', $order->id);
+                                $status = $orderStatusMap[$order->status] ?? ['label' => $order->status, 'class' => 'badge-info'];
+                            @endphp
+                            <tr class="order-row cursor-pointer hover:bg-[var(--bg-secondary)]"
+                                role="link"
+                                tabindex="0"
+                                data-href="{{ $detailUrl }}"
+                                onclick="window.location.href=this.dataset.href"
+                                onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();window.location.href=this.dataset.href}">
+                                <td class="text-[var(--text-tertiary)] text-xs whitespace-nowrap" data-label="Date">
+                                    {{ $order->created_at->format('d/m/Y H:i') }}
+                                </td>
+                                <td class="font-mono text-[var(--primary)] text-xs sm:text-sm" data-label="N° commande">#{{ $order->order_number }}</td>
+                                <td class="text-sm font-semibold text-[var(--text-primary)]" data-label="Membre">
+                                    {{ \App\Models\Order::cashierPartyLabel($member) }}
+                                </td>
+                                <td class="text-sm font-semibold text-[var(--text-primary)]" data-label="Parrain">
+                                    {{ \App\Models\Order::cashierPartyLabel($parrain) }}
+                                </td>
+                                <td data-label="Type">
+                                    <span class="badge-membership">Adhésion</span>
+                                </td>
+                                <td class="font-semibold text-sm text-[var(--text-primary)]" data-label="Montant">${{ number_format($order->total, 2) }}</td>
+                                <td data-label="Statut">
+                                    <span class="badge {{ $status['class'] }}">{{ $status['label'] }}</span>
+                                </td>
+                            </tr>
+                        @empty
+                            <tr>
+                                <td colspan="7" class="text-center py-8 text-[var(--text-secondary)]" data-label="">
+                                    <div class="w-full text-center">
+                                        <p class="text-base font-medium text-[var(--text-primary)]">Aucune adhésion</p>
+                                        <p class="text-sm text-[var(--text-tertiary)] mt-1">Les inscriptions membres apparaîtront ici</p>
+                                        <a href="{{ route('cashier.members.create') }}" class="btn btn-primary btn-sm mt-3">Nouvelle adhésion</a>
+                                    </div>
+                                </td>
+                            </tr>
+                        @endforelse
+                    </tbody>
+                </table>
+            </div>
+            @if(isset($membershipOrders) && $membershipOrders->hasPages())
+                <div class="mt-3">
+                    <x-salang-pagination :paginator="$membershipOrders" />
+                </div>
+            @endif
+        </div>
+    @endif
     </div>
 </div>
 
@@ -566,6 +708,7 @@ document.addEventListener('DOMContentLoaded', function() {
             url.searchParams.delete('search');
         }
         url.searchParams.set('page', '1');
+        url.searchParams.delete('membership_page');
         window.location.href = url.toString();
     }
 
