@@ -205,6 +205,27 @@
 }
 .table-striped tbody tr:nth-child(even) { background: var(--bg-secondary); }
 
+.admin-orders-split {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 1rem;
+}
+.admin-orders-split .card {
+    min-height: 12rem;
+}
+.badge-membership {
+    display: inline-block;
+    padding: 0.125rem 0.5rem;
+    border-radius: 4px;
+    font-size: 0.6rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.03em;
+    background: rgba(139, 92, 246, 0.12);
+    color: #7c3aed;
+    border: 1px solid rgba(139, 92, 246, 0.15);
+}
+
 @keyframes fadeInUp {
     from { opacity: 0; transform: translateY(12px); }
     to { opacity: 1; transform: translateY(0); }
@@ -277,7 +298,9 @@
         fn ($v) => $v !== null && $v !== ''
     ));
     $searchOpen = filled(request('search'));
-    $subtitleBits = [($orders->total() ?? 0).' commandes'];
+    $filteredOrdersTotal = (int) (optional($productOrders ?? null)->total() ?? 0)
+        + (int) (optional($membershipOrders ?? null)->total() ?? 0);
+    $subtitleBits = [$filteredOrdersTotal.' commandes'];
     if ($statusFilter && isset($statusLabels[$statusFilter])) {
         $subtitleBits[] = $statusLabels[$statusFilter];
     }
@@ -452,86 +475,141 @@
         </div>
     </div>
 
-    @include('admin.orders._mobile_list', ['orders' => $orders])
+    <div id="adminOrdersLists" class="admin-orders-split animate-fadeInUp delay-3">
+        @include('admin.orders._mobile_list', [
+            'productOrders' => $productOrders,
+            'membershipOrders' => $membershipOrders,
+            'sponsorsById' => $sponsorsById ?? collect(),
+        ])
 
-    @if($orders instanceof \Illuminate\Pagination\LengthAwarePaginator && $orders->hasPages())
-    <x-salang-pagination :paginator="$orders" id="paginationContainerMobile" class="md:hidden" />
-    @endif
-
-    <!-- Orders List desktop -->
-    <div class="card animate-fadeInUp delay-3 hidden md:block">
-        <div class="flex items-center justify-between mb-3">
-            <h3 class="font-semibold text-[var(--text-primary)] text-sm sm:text-base">Commandes</h3>
-            <span class="badge badge-neutral text-[10px] sm:text-xs">{{ $orders->total() ?? 0 }} commandes</span>
-        </div>
-
-        <div class="table-wrap">
-            <table class="table table-striped admin-table-desktop-only">
-                <thead>
-                    <tr>
-                        <th>N° commande</th>
-                        <th>Client</th>
-                        <th class="hidden md:table-cell">Email</th>
-                        <th class="hidden sm:table-cell">Articles</th>
-                        <th class="text-right">Total</th>
-                        <th>Statut</th>
-                        <th>Paiement</th>
-                    </tr>
-                </thead>
-                <tbody id="ordersTable">
-                    @forelse($orders ?? [] as $order)
-                        <tr class="order-row cursor-pointer hover:bg-[var(--bg-secondary)]"
-                            data-search="{{ strtolower($order->order_number . ' ' . ($order->user?->name ?? '') . ' ' . ($order->user?->email ?? '')) }}"
-                            onclick="window.location='{{ route('admin.orders.show', $order) }}'">
-                            <td>
-                                <span class="font-mono font-semibold text-[var(--text-primary)] text-xs sm:text-sm">
-                                    #{{ $order->order_number }}
-                                </span>
-                            </td>
-                            <td class="font-medium text-sm">
-                                {{ $order->user?->name ?? 'N/A' }}
-                            </td>
-                            <td class="hidden md:table-cell text-[var(--text-secondary)] text-xs sm:text-sm">
-                                {{ $order->user?->email ?? 'N/A' }}
-                            </td>
-                            <td class="hidden sm:table-cell text-[var(--text-secondary)] text-xs sm:text-sm">
-                                {{ $order->items->count() }} article(s)
-                            </td>
-                            <td class="text-right font-bold text-[var(--primary-navy)] text-sm">
-                                {{ number_format($order->total, 2) }} €
-                            </td>
-                            <td>
-                                <span class="order-status order-status-{{ $order->status }}">
-                                    @if($order->status == 'pending') En attente
-                                    @elseif($order->status == 'processing') En traitement
-                                    @elseif($order->status == 'completed') Terminée
-                                    @elseif($order->status == 'cancelled') Annulée
-                                    @else {{ ucfirst($order->status) }}
-                                    @endif
-                                </span>
-                            </td>
-                            <td>
-                                <span class="badge {{ $order->payment_status == 'completed' ? 'badge-success' : ($order->payment_status == 'pending' ? 'badge-warning' : 'badge-danger') }}">
-                                    {{ $order->payment_status == 'completed' ? 'Payé' : ($order->payment_status == 'pending' ? 'En attente' : 'Échoué') }}
-                                </span>
-                            </td>
-                        </tr>
-                    @empty
+        <div class="card hidden md:block">
+            <div class="flex items-center justify-between mb-3">
+                <h3 class="font-semibold text-[var(--text-primary)] text-sm sm:text-base">Ventes produits</h3>
+                <span class="badge badge-neutral text-[10px] sm:text-xs">{{ $productOrders->total() ?? 0 }} ventes</span>
+            </div>
+            <div class="table-wrap">
+                <table class="table table-striped admin-table-desktop-only">
+                    <thead>
                         <tr>
-                            <td colspan="7" class="text-center py-8 text-[var(--text-secondary)]">
-                                <svg class="w-12 h-12 sm:w-16 sm:h-16 mx-auto text-[var(--text-tertiary)] mb-3" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="1.5">
-                                    <path stroke-linecap="round" stroke-linejoin="round" d="M16 11V7a4 4 0 00-8 0v4M5 9h14l1 12H4L5 9z"/>
-                                </svg>
-                                <p class="text-base sm:text-lg font-medium">Aucune commande</p>
-                                <p class="text-sm text-[var(--text-tertiary)]">Les commandes apparaîtront ici</p>
-                            </td>
+                            <th>Date</th>
+                            <th>N° commande</th>
+                            <th>Patient</th>
+                            <th>Membre</th>
+                            <th>Type</th>
+                            <th>Montant</th>
+                            <th>Statut</th>
                         </tr>
-                    @endforelse
-                </tbody>
-            </table>
+                    </thead>
+                    <tbody id="productOrdersTable">
+                        @forelse($productOrders ?? [] as $order)
+                            @php
+                                $member = $order->cashierSaleMember($sponsorsById ?? null);
+                            @endphp
+                            <tr class="order-row cursor-pointer hover:bg-[var(--bg-secondary)]"
+                                onclick="window.location='{{ route('admin.orders.show', $order) }}'">
+                                <td class="text-[var(--text-secondary)] text-xs whitespace-nowrap">{{ $order->created_at->format('d/m/Y H:i') }}</td>
+                                <td>
+                                    <span class="font-mono font-semibold text-[var(--text-primary)] text-xs sm:text-sm">#{{ $order->order_number }}</span>
+                                </td>
+                                <td class="font-medium text-sm">{{ $order->cashierPatientName() }}</td>
+                                <td class="font-medium text-sm">{{ \App\Models\Order::cashierPartyLabel($member) }}</td>
+                                <td>
+                                    @if($order->source === 'pos')
+                                        <span class="badge badge-info">POS</span>
+                                    @elseif($order->source === 'mlm')
+                                        <span class="badge badge-success">MLM</span>
+                                    @else
+                                        <span class="badge badge-warning">{{ $order->source ?? 'N/A' }}</span>
+                                    @endif
+                                </td>
+                                <td class="font-bold text-[var(--primary-navy)] text-sm">${{ number_format($order->total, 2) }}</td>
+                                <td>
+                                    <span class="order-status order-status-{{ $order->status }}">
+                                        @if($order->status == 'pending') En attente
+                                        @elseif($order->status == 'processing') En traitement
+                                        @elseif($order->status == 'completed') Terminée
+                                        @elseif($order->status == 'cancelled') Annulée
+                                        @else {{ ucfirst($order->status) }}
+                                        @endif
+                                    </span>
+                                </td>
+                            </tr>
+                        @empty
+                            <tr>
+                                <td colspan="7" class="text-center py-8 text-[var(--text-secondary)]">
+                                    <p class="text-base font-medium">Aucune vente produit</p>
+                                    <p class="text-sm text-[var(--text-tertiary)]">Les ventes apparaîtront ici</p>
+                                </td>
+                            </tr>
+                        @endforelse
+                    </tbody>
+                </table>
+            </div>
+            @if($productOrders instanceof \Illuminate\Pagination\LengthAwarePaginator && $productOrders->hasPages())
+                <x-salang-pagination :paginator="$productOrders" id="paginationContainer" class="mt-3 sm:mt-4 hidden md:block" />
+            @endif
         </div>
 
-        <x-salang-pagination :paginator="$orders" id="paginationContainer" class="mt-3 sm:mt-4" />
+        <div class="card hidden md:block">
+            <div class="flex items-center justify-between mb-3">
+                <h3 class="font-semibold text-[var(--text-primary)] text-sm sm:text-base">Adhésions</h3>
+                <span class="badge badge-neutral text-[10px] sm:text-xs">{{ $membershipOrders->total() ?? 0 }} adhésions</span>
+            </div>
+            <div class="table-wrap">
+                <table class="table table-striped admin-table-desktop-only">
+                    <thead>
+                        <tr>
+                            <th>Date</th>
+                            <th>N° commande</th>
+                            <th>Membre</th>
+                            <th>Parrain</th>
+                            <th>Type</th>
+                            <th>Montant</th>
+                            <th>Statut</th>
+                        </tr>
+                    </thead>
+                    <tbody id="membershipOrdersTable">
+                        @forelse($membershipOrders ?? [] as $order)
+                            @php
+                                $member = $order->cashierAdhesionMember();
+                                $parrain = $order->cashierAdhesionParrain($sponsorsById ?? null);
+                            @endphp
+                            <tr class="order-row cursor-pointer hover:bg-[var(--bg-secondary)]"
+                                onclick="window.location='{{ route('admin.orders.show', $order) }}'">
+                                <td class="text-[var(--text-secondary)] text-xs whitespace-nowrap">{{ $order->created_at->format('d/m/Y H:i') }}</td>
+                                <td>
+                                    <span class="font-mono font-semibold text-[var(--text-primary)] text-xs sm:text-sm">#{{ $order->order_number }}</span>
+                                </td>
+                                <td class="font-medium text-sm">{{ \App\Models\Order::cashierPartyLabel($member) }}</td>
+                                <td class="font-medium text-sm">{{ \App\Models\Order::cashierPartyLabel($parrain) }}</td>
+                                <td><span class="badge-membership">Adhésion</span></td>
+                                <td class="font-bold text-[var(--primary-navy)] text-sm">${{ number_format($order->total, 2) }}</td>
+                                <td>
+                                    <span class="order-status order-status-{{ $order->status }}">
+                                        @if($order->status == 'pending') En attente
+                                        @elseif($order->status == 'processing') En traitement
+                                        @elseif($order->status == 'completed') Terminée
+                                        @elseif($order->status == 'cancelled') Annulée
+                                        @else {{ ucfirst($order->status) }}
+                                        @endif
+                                    </span>
+                                </td>
+                            </tr>
+                        @empty
+                            <tr>
+                                <td colspan="7" class="text-center py-8 text-[var(--text-secondary)]">
+                                    <p class="text-base font-medium">Aucune adhésion</p>
+                                    <p class="text-sm text-[var(--text-tertiary)]">Les inscriptions membres apparaîtront ici</p>
+                                </td>
+                            </tr>
+                        @endforelse
+                    </tbody>
+                </table>
+            </div>
+            @if($membershipOrders instanceof \Illuminate\Pagination\LengthAwarePaginator && $membershipOrders->hasPages())
+                <x-salang-pagination :paginator="$membershipOrders" id="membershipPaginationContainer" class="mt-3 sm:mt-4 hidden md:block" />
+            @endif
+        </div>
     </div>
 
 @push('scripts')
@@ -617,31 +695,12 @@ document.addEventListener('DOMContentLoaded', function() {
             url.searchParams.delete('status');
         }
         url.searchParams.set('page', '1');
+        url.searchParams.delete('membership_page');
 
-        const tableBody = document.getElementById('ordersTable');
-        const mobileList = document.getElementById('adminOrdersMobileList');
-        const loadingMobile = '<div class="admin-empty-state"><p>Recherche en cours…</p></div>';
+        const lists = document.getElementById('adminOrdersLists');
+        if (!lists) return;
 
-        if (mobileList) {
-            mobileList.innerHTML = loadingMobile;
-        }
-
-        if (!tableBody) return;
-
-        // Afficher un indicateur de chargement
-        tableBody.innerHTML = `
-            <tr>
-                <td colspan="8" class="text-center py-8 text-[var(--text-secondary)]">
-                    <div class="flex items-center justify-center gap-3">
-                        <svg class="animate-spin h-5 w-5 text-[var(--primary-navy)]" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
-                            <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
-                            <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
-                        </svg>
-                        <span>Recherche en cours…</span>
-                    </div>
-                </td>
-            </tr>
-        `;
+        lists.innerHTML = '<div class="admin-empty-state"><p>Recherche en cours…</p></div>';
 
         fetch(url.toString(), {
             headers: {
@@ -655,28 +714,10 @@ document.addEventListener('DOMContentLoaded', function() {
         .then(html => {
             const parser = new DOMParser();
             const doc = parser.parseFromString(html, 'text/html');
-            
-            // Mettre à jour le tableau
-            const newTableBody = doc.getElementById('ordersTable');
-            if (newTableBody) {
-                tableBody.innerHTML = newTableBody.innerHTML;
-            }
 
-            const newMobileList = doc.getElementById('adminOrdersMobileList');
-            if (newMobileList && mobileList) {
-                mobileList.innerHTML = newMobileList.innerHTML;
-            }
-
-            // Mettre à jour la pagination
-            const newPagination = doc.getElementById('paginationContainer');
-            const paginationContainer = document.getElementById('paginationContainer');
-            if (newPagination && paginationContainer) {
-                paginationContainer.innerHTML = newPagination.innerHTML;
-            }
-            const newPaginationMobile = doc.getElementById('paginationContainerMobile');
-            const paginationMobile = document.getElementById('paginationContainerMobile');
-            if (newPaginationMobile && paginationMobile) {
-                paginationMobile.innerHTML = newPaginationMobile.innerHTML;
+            const newLists = doc.getElementById('adminOrdersLists');
+            if (newLists) {
+                lists.innerHTML = newLists.innerHTML;
             }
 
             const subtitle = document.getElementById('adminOrdersSubtitle');
@@ -690,18 +731,11 @@ document.addEventListener('DOMContentLoaded', function() {
                 subtitleMobile.innerHTML = newSubtitleMobile.innerHTML;
             }
 
-            // Mettre à jour les statistiques
             updateStats(doc);
         })
         .catch(error => {
             console.error('Erreur de recherche:', error);
-            tableBody.innerHTML = `
-                <tr>
-                    <td colspan="8" class="text-center py-8 text-[var(--ui-stat-danger)]">
-                        Une erreur est survenue lors de la recherche
-                    </td>
-                </tr>
-            `;
+            lists.innerHTML = '<div class="admin-empty-state"><p>Une erreur est survenue lors de la recherche</p></div>';
         });
     }
 

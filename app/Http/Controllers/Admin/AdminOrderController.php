@@ -16,40 +16,73 @@ class AdminOrderController extends Controller
 {
     public function index(Request $request)
     {
-        $query = Order::with(['user', 'items']);
-
-        if ($request->filled('search')) {
-            $search = $request->search;
-            $query->where(function ($q) use ($search) {
-                $q->where('order_number', 'LIKE', "%{$search}%")
-                    ->orWhereHas('user', function ($sub) use ($search) {
-                        $sub->where('name', 'LIKE', "%{$search}%")
-                            ->orWhere('email', 'LIKE', "%{$search}%");
-                    });
-            });
+        $with = ['user.parrain', 'cashier', 'items'];
+        if (Schema::hasTable('pharmacy_sales')) {
+            $with[] = 'pharmacySale.patient';
+        }
+        if (Schema::hasTable('consultations')) {
+            $with[] = 'consultation';
         }
 
-        if ($request->filled('status')) {
-            $query->where('status', $request->status);
-        }
+        $applyFilters = function ($query) use ($request) {
+            if ($request->filled('search')) {
+                $search = $request->search;
+                $query->where(function ($q) use ($search) {
+                    $q->where('order_number', 'LIKE', "%{$search}%")
+                        ->orWhereHas('user', function ($sub) use ($search) {
+                            $sub->where('name', 'LIKE', "%{$search}%")
+                                ->orWhere('email', 'LIKE', "%{$search}%")
+                                ->orWhere('phone', 'LIKE', "%{$search}%")
+                                ->orWhere('sponsor_id', 'LIKE', "%{$search}%");
+                        });
+                });
+            }
 
-        if ($request->filled('payment_status')) {
-            $query->where('payment_status', $request->payment_status);
-        }
+            if ($request->filled('status')) {
+                $query->where('status', $request->status);
+            }
 
-        if ($request->filled('date_from')) {
-            $query->whereDate('created_at', '>=', $request->date_from);
-        }
+            if ($request->filled('payment_status')) {
+                $query->where('payment_status', $request->payment_status);
+            }
 
-        if ($request->filled('date_to')) {
-            $query->whereDate('created_at', '<=', $request->date_to);
-        }
+            if ($request->filled('date_from')) {
+                $query->whereDate('created_at', '>=', $request->date_from);
+            }
 
-        if ($request->filled('user_id')) {
-            $query->where('user_id', $request->user_id);
-        }
+            if ($request->filled('date_to')) {
+                $query->whereDate('created_at', '<=', $request->date_to);
+            }
 
-        $orders = $query->orderBy('created_at', 'desc')->paginate(20);
+            if ($request->filled('user_id')) {
+                $query->where('user_id', $request->user_id);
+            }
+
+            return $query;
+        };
+
+        $productQuery = Order::with($with)->nonMembershipOrders()->orderBy('created_at', 'desc');
+        $applyFilters($productQuery);
+        $productOrders = $productQuery->paginate(20, ['*'], 'page')->withQueryString();
+
+        $membershipQuery = Order::with(['user.parrain', 'cashier', 'items'])
+            ->membershipOrders()
+            ->orderBy('created_at', 'desc');
+        $applyFilters($membershipQuery);
+        $membershipOrders = $membershipQuery->paginate(20, ['*'], 'membership_page')->withQueryString();
+
+        $orders = $productOrders;
+
+        $sponsorIds = collect()
+            ->merge($productOrders->getCollection())
+            ->merge($membershipOrders->getCollection())
+            ->map(fn ($order) => data_get($order->metadata, 'sponsor_id'))
+            ->filter()
+            ->unique()
+            ->values();
+        $sponsorsById = $sponsorIds->isEmpty()
+            ? collect()
+            : User::query()->whereIn('id', $sponsorIds)->get()->keyBy('id');
 
         $totalOrders = Order::count();
         $pendingCount = Order::where('status', 'pending')->count();
@@ -57,24 +90,45 @@ class AdminOrderController extends Controller
         $completedCount = Order::where('status', 'completed')->count();
         $cancelledCount = Order::where('status', 'cancelled')->count();
 
-        $users = User::select('id', 'name')->orderBy('name')->get();
-
         return view('admin.orders.index', compact(
             'orders',
+            'productOrders',
+            'membershipOrders',
+            'sponsorsById',
             'totalOrders',
             'pendingCount',
             'processingCount',
             'completedCount',
-            'cancelledCount',
-            'users'
+            'cancelledCount'
         ));
     }
 
     public function show(Order $order)
     {
-        $order->load(['user', 'items', 'items.product', 'items.package']);
+        $with = ['user.parrain', 'cashier', 'items', 'items.product', 'items.package'];
+        if (Schema::hasTable('pharmacy_sales')) {
+            $with[] = 'pharmacySale.patient';
+        }
+        if (Schema::hasTable('consultations')) {
+            $with[] = 'consultation';
+        }
 
-        return view('admin.orders.show', compact('order'));
+        $order->load($with);
+
+        $isMembership = $order->isMembershipOrder();
+        $patientName = $isMembership ? null : $order->cashierPatientName();
+        $saleMember = $isMembership ? null : $order->cashierSaleMember();
+        $adhesionMember = $isMembership ? $order->cashierAdhesionMember() : null;
+        $adhesionParrain = $isMembership ? $order->cashierAdhesionParrain() : null;
+
+        return view('admin.orders.show', compact(
+            'order',
+            'isMembership',
+            'patientName',
+            'saleMember',
+            'adhesionMember',
+            'adhesionParrain'
+        ));
     }
 
     public function updateStatus(Request $request, Order $order)
