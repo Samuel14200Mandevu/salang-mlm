@@ -105,7 +105,15 @@ class AdminOrderController extends Controller
 
     public function show(Order $order)
     {
-        $with = ['user.parrain', 'cashier', 'items', 'items.product', 'items.package'];
+        $with = [
+            'user.parrain',
+            'cashier',
+            'items.product',
+            'items.package',
+            'commissions' => function ($q) {
+                $q->whereIn('type', ['sponsor', 'cash_pos']);
+            },
+        ];
         if (Schema::hasTable('pharmacy_sales')) {
             $with[] = 'pharmacySale.patient';
         }
@@ -115,6 +123,9 @@ class AdminOrderController extends Controller
 
         $order->load($with);
 
+        $sponsorCommission = (float) $order->commissions->where('type', 'sponsor')->sum('amount');
+        $cashCommission = (float) $order->commissions->where('type', 'cash_pos')->sum('amount');
+        $totalCommission = $sponsorCommission + $cashCommission;
         $isMembership = $order->isMembershipOrder();
         $patientName = $isMembership ? null : $order->cashierPatientName();
         $saleMember = $isMembership ? null : $order->cashierSaleMember();
@@ -127,7 +138,10 @@ class AdminOrderController extends Controller
             'patientName',
             'saleMember',
             'adhesionMember',
-            'adhesionParrain'
+            'adhesionParrain',
+            'sponsorCommission',
+            'cashCommission',
+            'totalCommission'
         ));
     }
 
