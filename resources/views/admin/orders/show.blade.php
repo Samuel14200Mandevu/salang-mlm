@@ -355,7 +355,15 @@
             <h1 class="text-xl sm:text-2xl font-bold text-[var(--text-primary)]">
                 Commande #{{ $order->order_number }}
             </h1>
-            <p class="text-sm text-[var(--text-secondary)] mt-0.5">Détails de la commande</p>
+            <p class="text-sm text-[var(--text-secondary)] mt-0.5">
+                @if(!empty($isMembership))
+                    Adhésion
+                @elseif(($order->source ?? '') === 'pos')
+                    Vente produit
+                @else
+                    Détails de la commande
+                @endif
+            </p>
         </div>
         <div class="flex gap-1.5 sm:gap-2 flex-wrap">
             <a href="{{ route('admin.orders.invoice', $order) }}" class="btn btn-primary btn-sm btn-round-icon" title="Facture" aria-label="Facture" target="_blank" rel="noopener">
@@ -407,7 +415,13 @@
 
         <!-- Items -->
         <div class="lg:col-span-2 order-detail-card">
-            <h3 class="font-semibold text-[var(--text-primary)] text-sm sm:text-base mb-3">Articles</h3>
+            <h3 class="font-semibold text-[var(--text-primary)] text-sm sm:text-base mb-3">
+                @if(!empty($isMembership))
+                    Adhésion
+                @else
+                    Produits achetés
+                @endif
+            </h3>
 
             <div class="space-y-2 sm:space-y-3">
                 @foreach($order->items as $item)
@@ -487,14 +501,25 @@
                     <span class="font-medium">{{ $order->payment_method }}</span>
                 </div>
                 @endif
-                <div class="flex justify-between text-xs sm:text-sm mt-1">
-                    <span class="text-[var(--text-secondary)]">Client</span>
-                    <span class="font-medium">{{ $order->user?->name ?? 'N/A' }}</span>
+                @if(!empty($isMembership))
+                <div class="flex justify-between text-xs sm:text-sm mt-1 gap-3">
+                    <span class="text-[var(--text-secondary)]">Membre</span>
+                    <span class="font-medium text-right">{{ \App\Models\Order::cashierPartyLabel($adhesionMember ?? $order->user) }}</span>
                 </div>
-                <div class="flex justify-between text-xs sm:text-sm">
-                    <span class="text-[var(--text-secondary)]">Email</span>
-                    <span class="font-medium">{{ $order->user?->email ?? 'N/A' }}</span>
+                <div class="flex justify-between text-xs sm:text-sm gap-3">
+                    <span class="text-[var(--text-secondary)]">Parrain</span>
+                    <span class="font-medium text-right">{{ \App\Models\Order::cashierPartyLabel($adhesionParrain ?? null) }}</span>
                 </div>
+                @else
+                <div class="flex justify-between text-xs sm:text-sm mt-1 gap-3">
+                    <span class="text-[var(--text-secondary)]">Patient</span>
+                    <span class="font-medium text-right">{{ $patientName ?? $order->cashierPatientName() }}</span>
+                </div>
+                <div class="flex justify-between text-xs sm:text-sm gap-3">
+                    <span class="text-[var(--text-secondary)]">Membre</span>
+                    <span class="font-medium text-right">{{ \App\Models\Order::cashierPartyLabel($saleMember ?? $order->cashierSaleMember()) }}</span>
+                </div>
+                @endif
                 @if(isset($order->metadata['cashier_name']))
                 <div class="flex justify-between text-xs sm:text-sm mt-1">
                     <span class="text-[var(--text-secondary)]">Caissier</span>
