@@ -67,6 +67,16 @@
             </div>
             <p class="member-dash-kpi__value shrink-0">${{ number_format((float) ($walletBalance ?? 0), 2) }}</p>
         </a>
+        @if(!empty($bonusMonths))
+            <form method="GET" action="{{ route('dashboard') }}" class="member-dash-month-filter">
+                <label for="member-dash-bonus-month" class="member-dash-month-filter__label">Mois</label>
+                <select id="member-dash-bonus-month" name="bonus_month" class="member-dash-month-filter__select" onchange="this.form.submit()">
+                    @foreach($bonusMonths as $value => $label)
+                        <option value="{{ $value }}" @selected(($bonusMonth ?? '') === $value)>{{ $label }}</option>
+                    @endforeach
+                </select>
+            </form>
+        @endif
         <div class="grid grid-cols-2 gap-2 sm:gap-3 lg:items-stretch member-dash-kpi-grid">
             <div class="member-dash-kpi is-primary h-full flex flex-col justify-between min-h-[7.5rem]">
                 <p class="member-dash-kpi__label">PV Personnel</p>
@@ -82,7 +92,7 @@
             </div>
             <div class="member-dash-kpi is-team h-full flex flex-col justify-between min-h-[7.5rem]">
                 <p class="member-dash-kpi__label">PV Mensuel équipe</p>
-                <p class="member-dash-kpi__value">{{ number_format($pvMensuelEquipe ?? 0) }}</p>
+                <p class="member-dash-kpi__value" data-pv-mensuel-equipe>{{ number_format($pvMensuelEquipe ?? 0) }}</p>
             </div>
         </div>
     </div>

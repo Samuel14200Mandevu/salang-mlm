@@ -17,5 +17,9 @@
             <span class="member-fintech-tile__label">PV mois</span>
             <span class="member-fintech-tile__value" data-count-up="{{ (float) ($rankProgress['monthly_pv'] ?? 0) }}" data-count-decimals="0">{{ number_format($rankProgress['monthly_pv'] ?? 0) }}</span>
         </article>
+        <article class="member-fintech-tile">
+            <span class="member-fintech-tile__label">PV mois équipe</span>
+            <span class="member-fintech-tile__value" data-count-up="{{ (float) ($pvMensuelEquipe ?? 0) }}" data-count-decimals="0" data-pv-mensuel-equipe>{{ number_format($pvMensuelEquipe ?? 0) }}</span>
+        </article>
     </div>
 </div>
