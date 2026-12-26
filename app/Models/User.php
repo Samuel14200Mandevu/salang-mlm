@@ -899,7 +899,11 @@ class User extends Authenticatable implements MustVerifyEmail
         Cache::forget("descendants_{$this->id}");
         Cache::forget("descendants_count_{$this->id}");
         Cache::forget("team_pv_{$this->id}");
-        Cache::forget('team_monthly_pv_'.$this->id.'_'.MlmPeriod::current());
+        $periodCursor = now()->startOfMonth();
+        for ($i = 0; $i < 6; $i++) {
+            Cache::forget('team_monthly_pv_'.$this->id.'_'.$periodCursor->format('Y-m'));
+            $periodCursor->subMonth();
+        }
         Cache::forget('network_stats_'.$this->id);
     }
 

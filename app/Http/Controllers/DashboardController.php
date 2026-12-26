@@ -107,16 +107,19 @@ class DashboardController extends Controller
         $pvPersonnel = $user->pv_balance ?? 0;
         $pvCumul = $user->team_pv ?? 0;
         $currentMlmPeriod = \App\Support\MlmPeriod::current();
-        // PV mensuel perso : compteur live si cohérent, sinon historique période courante
-        $monthlyPvFromHistory = (float) (\App\Models\PVHistory::query()
+        [$bonusMonths, $bonusMonth] = $this->resolveDashboardBonusMonth($request);
+        $selectedPvPeriod = $bonusMonth !== '' ? $bonusMonth : $currentMlmPeriod;
+        // PV mensuel perso : historique du mois sélectionné ; compteur live seulement pour la période courante
+        $monthlyPv = (float) (\App\Models\PVHistory::query()
             ->where('user_id', $user->id)
-            ->where('period', $currentMlmPeriod)
+            ->where('period', $selectedPvPeriod)
             ->where('amount', '>', 0)
             ->sum('amount') ?? 0);
-        $monthlyPv = $monthlyPvFromHistory > 0
-            ? $monthlyPvFromHistory
-            : (float) ($user->monthly_pv ?? 0);
-        $pvMensuelEquipe = $user->getTeamMonthlyPV($currentMlmPeriod);
+        if ($selectedPvPeriod === $currentMlmPeriod && $monthlyPv <= 0) {
+            $monthlyPv = (float) ($user->monthly_pv ?? 0);
+        }
+        // PV mensuel équipe = somme des PV de tout le réseau pour le mois sélectionné
+        $pvMensuelEquipe = $user->getTeamMonthlyPV($selectedPvPeriod);
 
         // TROUVER LE PROCHAIN GRADE
         $nextRank = Rank::where('level', '>', $currentRankLevel)
@@ -424,7 +427,29 @@ class DashboardController extends Controller
         $data['dashboardLevelNumber'] = $dashboardLevelNumber;
         $data['currentRankBadgeClass'] = MlmRank::badgeClass($currentRankLevel);
 
-        // Bonus : mois en cours + 3 précédents (4 derniers), sans POS
+        $bonusByType = collect($this->commissionBreakdown->paidByType($user->id, $bonusMonth ?: null))
+            ->all();
+        // Total « réseau » affiché au verso (hors Cash POS)
+        $bonusTotal = (float) collect($bonusByType)
+            ->only(['direct', 'indirect', 'leadership'])
+            ->sum('total');
+
+        $data['bonusByType'] = $bonusByType;
+        $data['bonusMonths'] = $bonusMonths;
+        $data['bonusMonth'] = $bonusMonth;
+        $data['bonusMonthLabel'] = $bonusMonths[$bonusMonth] ?? $bonusMonth;
+        $data['bonusTotal'] = $bonusTotal;
+
+        return view('dashboard.index', $data);
+    }
+
+    /**
+     * Mois bonus de l’accueil : 4 dernières périodes, session partagée avec le portefeuille.
+     *
+     * @return array{0: array<string, string>, 1: string}
+     */
+    private function resolveDashboardBonusMonth(Request $request): array
+    {
         $bonusMonths = array_slice(
             $this->commissionBreakdown->bonusMonthOptions(),
             -4,
@@ -441,33 +466,8 @@ class DashboardController extends Controller
             $bonusMonth = $defaultBonusMonth;
         }
         $request->session()->put('wallet_bonus_month', $bonusMonth);
-        $bonusByType = collect($this->commissionBreakdown->paidByType($user->id, $bonusMonth ?: null))
-            ->all();
-        // Total « réseau » affiché au verso (hors Cash POS)
-        $bonusTotal = (float) collect($bonusByType)
-            ->only(['direct', 'indirect', 'leadership'])
-            ->sum('total');
 
-        // PV mois = PV personnel du mois sélectionné (même période que les bonus)
-        $selectedMonthPv = $bonusMonth !== ''
-            ? (float) (\App\Models\PVHistory::query()
-                ->where('user_id', $user->id)
-                ->where('period', $bonusMonth)
-                ->where('amount', '>', 0)
-                ->sum('amount') ?? 0)
-            : 0.0;
-        if ($bonusMonth === $currentMlmPeriod && $selectedMonthPv <= 0) {
-            $selectedMonthPv = (float) ($user->monthly_pv ?? 0);
-        }
-        $data['rankProgress']['monthly_pv'] = $selectedMonthPv;
-
-        $data['bonusByType'] = $bonusByType;
-        $data['bonusMonths'] = $bonusMonths;
-        $data['bonusMonth'] = $bonusMonth;
-        $data['bonusMonthLabel'] = $bonusMonths[$bonusMonth] ?? $bonusMonth;
-        $data['bonusTotal'] = $bonusTotal;
-
-        return view('dashboard.index', $data);
+        return [$bonusMonths, $bonusMonth];
     }
 
     /**
