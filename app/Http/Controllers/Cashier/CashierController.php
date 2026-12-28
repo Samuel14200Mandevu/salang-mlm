@@ -3649,37 +3649,61 @@ public function destroyProfile(Request $request)
  */
 public function history(Request $request)
 {
-    $query = Order::with([
-            'user.parrain:id,name,sponsor_id,user_type,team_pv',
-            'cashier:id,name',
-            'items',
-            'commissions' => fn ($q) => $q->whereIn('type', ['sponsor', 'cash_pos']),
-        ])
-        ->whereIn('source', ['pos', 'membership'])
-        ->where('status', 'completed');
-    
-    if ($request->filled('date_from')) {
-        $query->whereDate('created_at', '>=', $request->date_from);
+    $with = [
+        'user.parrain:id,name,sponsor_id,user_type,team_pv',
+        'cashier:id,name',
+        'items',
+        'commissions' => fn ($q) => $q->whereIn('type', ['sponsor', 'cash_pos']),
+    ];
+    if (Schema::hasTable('pharmacy_sales')) {
+        $with[] = 'pharmacySale.patient';
     }
-    
-    if ($request->filled('date_to')) {
-        $query->whereDate('created_at', '<=', $request->date_to);
+    if (Schema::hasTable('consultations')) {
+        $with[] = 'consultation';
     }
-    
-    if ($request->filled('search')) {
-        $search = $request->search;
-        $query->where(function($q) use ($search) {
-            $q->where('order_number', 'LIKE', "%{$search}%")
-            ->orWhereHas('user', function($sub) use ($search) {
-                $sub->where('name', 'LIKE', "%{$search}%")
-                    ->orWhere('phone', 'LIKE', "%{$search}%");
-            });
-        });
-    }
-    
-    $orders = $query->orderBy('created_at', 'desc')->paginate(20)->withQueryString();
 
-    $sponsorIds = $orders->getCollection()
+    $applyFilters = function ($query) use ($request) {
+        $query->where('status', 'completed');
+
+        if ($request->filled('date_from')) {
+            $query->whereDate('created_at', '>=', $request->date_from);
+        }
+
+        if ($request->filled('date_to')) {
+            $query->whereDate('created_at', '<=', $request->date_to);
+        }
+
+        if ($request->filled('search')) {
+            $search = $request->search;
+            $query->where(function ($q) use ($search) {
+                $q->where('order_number', 'LIKE', "%{$search}%")
+                    ->orWhereHas('user', function ($sub) use ($search) {
+                        $sub->where('name', 'LIKE', "%{$search}%")
+                            ->orWhere('phone', 'LIKE', "%{$search}%");
+                    });
+            });
+        }
+
+        return $query;
+    };
+
+    $productQuery = Order::with($with)->productSales()->orderBy('created_at', 'desc');
+    $applyFilters($productQuery);
+    $productOrders = $productQuery->paginate(20, ['*'], 'page')->withQueryString();
+
+    $membershipQuery = Order::with([
+        'user.parrain:id,name,sponsor_id,user_type,team_pv',
+        'cashier:id,name',
+        'items',
+        'commissions' => fn ($q) => $q->whereIn('type', ['sponsor', 'cash_pos']),
+    ])->membershipOrders()->orderBy('created_at', 'desc');
+    $applyFilters($membershipQuery);
+    $membershipOrders = $membershipQuery->paginate(20, ['*'], 'membership_page')->withQueryString();
+
+    $orders = $productOrders;
+
+    $sponsorIds = $productOrders->getCollection()
+        ->concat($membershipOrders->getCollection())
         ->map(fn ($order) => data_get($order->metadata, 'sponsor_id'))
         ->filter()
         ->unique()
@@ -3690,28 +3714,28 @@ public function history(Request $request)
             ->whereIn('id', $sponsorIds)
             ->get(['id', 'name', 'sponsor_id', 'user_type', 'team_pv'])
             ->keyBy('id');
-    
+
     // Statistiques incluant les adhésions
     $allOrdersQuery = Order::with(['items'])
         ->whereIn('source', ['pos', 'membership'])
         ->where('status', 'completed');
-    
+
     if ($request->filled('date_from')) {
         $allOrdersQuery->whereDate('created_at', '>=', $request->date_from);
     }
-    
+
     if ($request->filled('date_to')) {
         $allOrdersQuery->whereDate('created_at', '<=', $request->date_to);
     }
-    
+
     $allOrders = $allOrdersQuery->get();
     $totalPvAll = 0;
     foreach ($allOrders as $order) {
-        $totalPvAll += $order->items->sum(function($item) {
+        $totalPvAll += $order->items->sum(function ($item) {
             return ($item->pv_value ?? 0) * $item->quantity;
         });
     }
-    
+
     $commissionQuery = Commission::query()
         ->where('source', 'pos')
         ->where('status', 'paid')
@@ -3731,9 +3755,17 @@ public function history(Request $request)
         'total_sales' => $allOrders->sum('total'),
         'total_pv' => $totalPvAll,
         'total_commissions' => $commissionQuery->sum('amount'),
+        'product_count' => $productOrders->total(),
+        'membership_count' => $membershipOrders->total(),
     ];
-    
-    return view('cashier.history', compact('orders', 'stats', 'sponsorsById'));
+
+    return view('cashier.history', compact(
+        'orders',
+        'productOrders',
+        'membershipOrders',
+        'stats',
+        'sponsorsById'
+    ));
 }
 
     /**
@@ -3755,37 +3787,56 @@ public function history(Request $request)
 
             $this->preparePdfExport(300, '512M');
 
-            $query = Order::with([
-                'user:id,name,phone',
+            $with = [
+                'user:id,name,phone,sponsor_id,user_type,parrain_id',
+                'user.parrain:id,name,sponsor_id',
                 'items.product:id,name',
                 'items.package:id,name',
                 'commissions' => function ($q) {
                     $q->whereIn('type', ['sponsor', 'cash_pos']);
                 },
-            ])
-                ->whereIn('source', ['pos', 'membership'])
-                ->where('status', 'completed');
-
-            if ($request->filled('date_from')) {
-                $query->whereDate('created_at', '>=', $request->date_from);
+            ];
+            if (Schema::hasTable('pharmacy_sales')) {
+                $with[] = 'pharmacySale.patient';
+            }
+            if (Schema::hasTable('consultations')) {
+                $with[] = 'consultation';
             }
 
-            if ($request->filled('date_to')) {
-                $query->whereDate('created_at', '<=', $request->date_to);
-            }
+            $applyFilters = function ($query) use ($request) {
+                $query->where('status', 'completed');
 
-            if ($request->filled('search')) {
-                $search = $request->search;
-                $query->where(function ($q) use ($search) {
-                    $q->where('order_number', 'LIKE', "%{$search}%")
-                        ->orWhereHas('user', function ($sub) use ($search) {
-                            $sub->where('name', 'LIKE', "%{$search}%")
-                                ->orWhere('phone', 'LIKE', "%{$search}%");
-                        });
-                });
-            }
+                if ($request->filled('date_from')) {
+                    $query->whereDate('created_at', '>=', $request->date_from);
+                }
 
-            $orders = $query->orderBy('created_at', 'desc')->limit(3000)->get();
+                if ($request->filled('date_to')) {
+                    $query->whereDate('created_at', '<=', $request->date_to);
+                }
+
+                if ($request->filled('search')) {
+                    $search = $request->search;
+                    $query->where(function ($q) use ($search) {
+                        $q->where('order_number', 'LIKE', "%{$search}%")
+                            ->orWhereHas('user', function ($sub) use ($search) {
+                                $sub->where('name', 'LIKE', "%{$search}%")
+                                    ->orWhere('phone', 'LIKE', "%{$search}%");
+                            });
+                    });
+                }
+
+                return $query;
+            };
+
+            $productQuery = Order::with($with)->productSales()->orderBy('created_at', 'desc');
+            $applyFilters($productQuery);
+            $productOrders = $productQuery->limit(3000)->get();
+
+            $membershipQuery = Order::with($with)->membershipOrders()->orderBy('created_at', 'desc');
+            $applyFilters($membershipQuery);
+            $membershipOrders = $membershipQuery->limit(3000)->get();
+
+            $orders = $productOrders->concat($membershipOrders);
 
             $sponsorIds = $orders
                 ->map(fn ($order) => $order->metadata['sponsor_id'] ?? null)
@@ -3798,36 +3849,16 @@ public function history(Request $request)
                 ? User::whereIn('id', $sponsorIds)->get(['id', 'name', 'sponsor_id'])->keyBy('id')
                 : collect();
 
-            $rows = $orders->map(function (Order $order) use ($sponsors) {
-                $firstItem = $order->items->first();
+            $mapRow = function (Order $order) use ($sponsors) {
                 $isMembership = ($order->source ?? '') === 'membership'
-                    || isset($order->metadata['is_membership']);
+                    || ! empty($order->metadata['is_membership']);
 
-                $itemKind = 'other';
-                $itemLabel = $order->items->count().' article(s)';
-                $itemExtra = null;
-
-                if ($isMembership) {
-                    $itemKind = 'membership';
-                    $pkgName = $firstItem?->package?->name;
-                    $itemLabel = $pkgName ?: 'Adhésion';
-                    if (! empty($order->metadata['member_code'])) {
-                        $itemExtra = 'Code: '.$order->metadata['member_code'];
-                    }
-                } elseif ($firstItem?->package_id) {
-                    $itemKind = 'package';
-                    $itemLabel = $firstItem->package?->name ?? ('Package #'.$firstItem->package_id);
-                    $itemExtra = 'Qté: '.$order->items->sum('quantity');
-                } elseif ($firstItem?->product_id) {
-                    $itemKind = 'product';
-                    $itemLabel = $firstItem->product?->name ?? ('Produit #'.$firstItem->product_id);
-                    $itemExtra = 'Qté: '.$order->items->sum('quantity');
-                }
-
-                $sponsor = null;
-                if (! empty($order->metadata['sponsor_id'])) {
-                    $sponsor = $sponsors->get($order->metadata['sponsor_id']);
-                }
+                $party = $isMembership
+                    ? $order->cashierAdhesionMember()
+                    : $order->cashierSaleMember($sponsors);
+                $parrain = $isMembership
+                    ? $order->cashierAdhesionParrain($sponsors)
+                    : null;
 
                 $sponsorAmount = (float) $order->commissions->where('type', 'sponsor')->sum('amount');
                 $cashAmount = (float) $order->commissions->where('type', 'cash_pos')->sum('amount');
@@ -3849,20 +3880,20 @@ public function history(Request $request)
                 return [
                     'date' => $order->created_at->format('d/m/Y H:i'),
                     'order_number' => $order->order_number,
-                    'client_name' => $order->user?->name ?? 'N/A',
-                    'client_phone' => $order->user?->phone,
-                    'item_kind' => $itemKind,
-                    'item_label' => $itemLabel,
-                    'item_extra' => $itemExtra,
-                    'sponsor_code' => $sponsor?->sponsor_id,
-                    'sponsor_name' => $sponsor?->name,
+                    'patient_name' => $isMembership ? null : $order->cashierPatientName(),
+                    'member_label' => Order::cashierPartyLabel($party),
+                    'parrain_label' => Order::cashierPartyLabel($parrain),
                     'price' => $price,
                     'commission' => $commission,
                     'commission_detail' => implode(' · ', $commissionParts),
                     'paid' => $price,
                     'pv' => $pv,
                 ];
-            });
+            };
+
+            $productRows = $productOrders->map($mapRow);
+            $membershipRows = $membershipOrders->map($mapRow);
+            $rows = $productRows->concat($membershipRows);
 
             $totals = [
                 'price' => (float) $rows->sum('price'),
@@ -3886,6 +3917,8 @@ public function history(Request $request)
                 'cashier.history-pdf',
                 [
                     'rows' => $rows,
+                    'productRows' => $productRows,
+                    'membershipRows' => $membershipRows,
                     'totals' => $totals,
                     'periodLabel' => $periodLabel,
                     'search' => $request->input('search'),
@@ -3911,18 +3944,40 @@ public function history(Request $request)
      */
     public function dailySales(Request $request)
     {
-        $baseQuery = Order::whereDate('created_at', today())
-            ->where('status', 'completed')
-            ->whereIn('source', ['pos', 'membership']);
-
-        $allToday = (clone $baseQuery)->with(['user.parrain'])->get();
-
-        $listQuery = (clone $baseQuery)->with(['user.parrain'])->orderByDesc('created_at');
-        if ($request->filled('search')) {
-            $search = ltrim(trim((string) $request->search), '#');
-            $listQuery->where('order_number', 'LIKE', "%{$search}%");
+        $with = ['user.parrain'];
+        if (Schema::hasTable('pharmacy_sales')) {
+            $with[] = 'pharmacySale.patient';
         }
-        $sales = $listQuery->get();
+        if (Schema::hasTable('consultations')) {
+            $with[] = 'consultation';
+        }
+
+        $completedToday = Order::query()
+            ->whereDate('created_at', today())
+            ->where('status', 'completed');
+
+        $applySearch = function ($query) use ($request) {
+            if ($request->filled('search')) {
+                $search = ltrim(trim((string) $request->search), '#');
+                $query->where('order_number', 'LIKE', "%{$search}%");
+            }
+
+            return $query;
+        };
+
+        $allTodayProducts = (clone $completedToday)->productSales()->get();
+        $allTodayMemberships = (clone $completedToday)->membershipOrders()->get();
+        $allToday = $allTodayProducts->concat($allTodayMemberships);
+
+        $productSalesQuery = (clone $completedToday)->with($with)->productSales()->orderByDesc('created_at');
+        $applySearch($productSalesQuery);
+        $productSales = $productSalesQuery->get();
+
+        $membershipSalesQuery = (clone $completedToday)->with(['user.parrain'])->membershipOrders()->orderByDesc('created_at');
+        $applySearch($membershipSalesQuery);
+        $membershipSales = $membershipSalesQuery->get();
+
+        $sales = $productSales->concat($membershipSales);
 
         $sponsorIds = $sales
             ->map(fn ($sale) => data_get($sale->metadata, 'sponsor_id'))
@@ -3937,8 +3992,8 @@ public function history(Request $request)
             'total_orders' => $allToday->count(),
             'total_amount' => $allToday->sum('total'),
             'average_order' => $allToday->count() > 0 ? $allToday->sum('total') / $allToday->count() : 0,
-            'pos_count' => $allToday->where('source', 'pos')->count(),
-            'mlm_count' => $allToday->where('source', 'membership')->count(),
+            'pos_count' => $allTodayProducts->count(),
+            'mlm_count' => $allTodayMemberships->count(),
             'payment_methods' => $allToday->groupBy('payment_method')->map(function ($group) {
                 return [
                     'count' => $group->count(),
@@ -3947,7 +4002,13 @@ public function history(Request $request)
             }),
         ];
 
-        return view('cashier.daily-sales', compact('sales', 'stats', 'sponsorsById'));
+        return view('cashier.daily-sales', compact(
+            'sales',
+            'productSales',
+            'membershipSales',
+            'stats',
+            'sponsorsById'
+        ));
     }
 
     /**

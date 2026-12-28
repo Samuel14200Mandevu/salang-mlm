@@ -40,6 +40,27 @@
     .stat-icon-average { background: rgba(139, 92, 246, 0.10); color: #e8940f; }
     .stat-icon-ratio { background: rgba(59, 130, 246, 0.10); color: #3b82f6; }
 
+    .cashier-daily-split-grid {
+        display: grid;
+        grid-template-columns: 1fr;
+        gap: 1rem;
+    }
+    .cashier-daily-split .table tbody tr.sale-row {
+        cursor: pointer;
+    }
+    .badge-membership {
+        display: inline-block;
+        padding: 0.125rem 0.5rem;
+        border-radius: 4px;
+        font-size: 0.6rem;
+        font-weight: 600;
+        text-transform: uppercase;
+        letter-spacing: 0.03em;
+        background: rgba(139, 92, 246, 0.12);
+        color: #7c3aed;
+        border: 1px solid rgba(139, 92, 246, 0.15);
+    }
+
     .badge-source-pos {
         background: rgba(34, 197, 94, 0.12);
         color: #16a34a;
@@ -219,8 +240,9 @@
 @section('content')
 @php
     $searchOpen = filled(request('search'));
+    $displayedCount = ($productSales->count() ?? 0) + ($membershipSales->count() ?? 0);
     $listSubtitle = now()->format('d/m/Y')
-        .' · '.($sales->count() ?? 0).' affichée(s)'
+        .' · '.$displayedCount.' affichée(s)'
         .(request('search') ? ' · N° « '.e(request('search')).' »' : '');
 @endphp
 <div class="space-y-4 sm:space-y-6">
@@ -351,7 +373,7 @@
         <div class="stat-card">
             <div class="flex items-center justify-between">
                 <div>
-                    <p class="stat-label">POS / MLM</p>
+                    <p class="stat-label">Ventes / Adhésions</p>
                     <p class="stat-value text-[var(--ui-stat-info)]">
                         {{ $stats['pos_count'] ?? 0 }} / {{ $stats['mlm_count'] ?? 0 }}
                     </p>
@@ -365,95 +387,159 @@
         </div>
     </div>
 
-    {{-- LISTE DES VENTES --}}
-    <div class="card">
-        <h3 class="font-semibold text-[var(--text-primary)] text-sm sm:text-base mb-3">Détail des ventes</h3>
-        <div class="table-wrap">
-            <table class="table">
-                <thead>
-                    <tr>
-                        <th>N° commande</th>
-                        <th>Client</th>
-                        <th>Membre</th>
-                        <th>Source</th>
-                        <th class="col-total">Total</th>
-                        <th>Paiement</th>
-                        <th class="hidden sm:table-cell">Heure</th>
-                    </tr>
-                </thead>
-                <tbody id="tableBody">
-                    @forelse($sales ?? [] as $sale)
-                        @php
-                            $client = $sale->user;
-                            $member = null;
-                            $metaSponsorId = data_get($sale->metadata, 'sponsor_id');
-                            if ($metaSponsorId && isset($sponsorsById) && $sponsorsById->has($metaSponsorId)) {
-                                $member = $sponsorsById->get($metaSponsorId);
-                            } elseif ($client?->parrain) {
-                                $member = $client->parrain;
-                            } elseif ($client && $client->user_type === 'member') {
-                                $member = $client;
-                            }
-                        @endphp
+    {{-- LISTE : ventes produits + adhésions --}}
+    <div class="cashier-daily-split-grid">
+        <div class="card cashier-daily-split">
+            <h3 class="font-semibold text-[var(--text-primary)] text-sm sm:text-base mb-3">Ventes produits</h3>
+            <div class="table-wrap">
+                <table class="table">
+                    <thead>
                         <tr>
-                            <td class="font-mono text-[var(--primary)] text-xs sm:text-sm">#{{ $sale->order_number }}</td>
-                            <td>
-                                <div class="sale-party">
-                                    <span class="sale-party__name">{{ $client?->name ?? 'N/A' }}</span>
-                                </div>
-                            </td>
-                            <td>
-                                @if($member)
-                                    <span class="sale-party__name">
-                                        @if(!empty($member->sponsor_id)){{ $member->sponsor_id }} : @endif{{ $member->name }}
-                                    </span>
-                                @else
-                                    <span class="sale-party__empty">—</span>
-                                @endif
-                            </td>
-                            <td>
-                                @if($sale->source == 'pos')
-                                    <span class="badge badge-source-pos">POS</span>
-                                @elseif($sale->source == 'mlm')
-                                    <span class="badge badge-source-mlm">MLM</span>
-                                @else
-                                    <span class="badge badge-info">{{ strtoupper($sale->source ?? 'N/A') }}</span>
-                                @endif
-                            </td>
-                            <td class="col-total">${{ number_format($sale->total, 2) }}</td>
-                            <td>
-                                @if($sale->payment_method == 'cash')
-                                    <span class="badge badge-success">Espèces</span>
-                                @elseif($sale->payment_method == 'mobile_money')
-                                    <span class="badge badge-info">Mobile Money</span>
-                                @elseif($sale->payment_method == 'card')
-                                    <span class="badge badge-info">Carte</span>
-                                @else
-                                    <span class="badge badge-warning">{{ ucfirst(str_replace('_', ' ', $sale->payment_method ?? 'N/A')) }}</span>
-                                @endif
-                            </td>
-                            <td class="hidden sm:table-cell text-[var(--text-tertiary)] text-xs">
-                                {{ $sale->created_at->format('H:i') }}
-                            </td>
+                            <th>N° commande</th>
+                            <th>Patient</th>
+                            <th>Membre</th>
+                            <th>Type</th>
+                            <th class="col-total">Total</th>
+                            <th>Paiement</th>
+                            <th class="hidden sm:table-cell">Heure</th>
                         </tr>
-                    @empty
+                    </thead>
+                    <tbody id="productTableBody">
+                        @forelse($productSales ?? [] as $sale)
+                            @php
+                                $member = $sale->cashierSaleMember($sponsorsById ?? null);
+                                $detailUrl = route('cashier.orders.show', $sale->id);
+                            @endphp
+                            <tr class="sale-row"
+                                role="link"
+                                tabindex="0"
+                                data-href="{{ $detailUrl }}"
+                                onclick="window.location.href=this.dataset.href"
+                                onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();window.location.href=this.dataset.href}">
+                                <td class="font-mono text-[var(--primary)] text-xs sm:text-sm">#{{ $sale->order_number }}</td>
+                                <td>
+                                    <div class="sale-party">
+                                        <span class="sale-party__name">{{ $sale->cashierPatientName() }}</span>
+                                    </div>
+                                </td>
+                                <td>
+                                    <span class="sale-party__name">{{ \App\Models\Order::cashierPartyLabel($member) }}</span>
+                                </td>
+                                <td>
+                                    @if($sale->source == 'pos')
+                                        <span class="badge badge-source-pos">POS</span>
+                                    @elseif($sale->source == 'mlm')
+                                        <span class="badge badge-source-mlm">MLM</span>
+                                    @else
+                                        <span class="badge badge-info">{{ strtoupper($sale->source ?? 'N/A') }}</span>
+                                    @endif
+                                </td>
+                                <td class="col-total">${{ number_format($sale->total, 2) }}</td>
+                                <td>
+                                    @if($sale->payment_method == 'cash')
+                                        <span class="badge badge-success">Espèces</span>
+                                    @elseif($sale->payment_method == 'mobile_money')
+                                        <span class="badge badge-info">Mobile Money</span>
+                                    @elseif($sale->payment_method == 'card')
+                                        <span class="badge badge-info">Carte</span>
+                                    @else
+                                        <span class="badge badge-warning">{{ ucfirst(str_replace('_', ' ', $sale->payment_method ?? 'N/A')) }}</span>
+                                    @endif
+                                </td>
+                                <td class="hidden sm:table-cell text-[var(--text-tertiary)] text-xs">
+                                    {{ $sale->created_at->format('H:i') }}
+                                </td>
+                            </tr>
+                        @empty
+                            <tr>
+                                <td colspan="7" class="text-center py-6 sm:py-8 text-[var(--text-tertiary)] text-sm sm:text-base">
+                                    @if(request('search'))
+                                        <p class="text-base font-medium">Aucune vente produit trouvée</p>
+                                        <p class="text-sm text-[var(--text-tertiary)]">Aucun N° ne correspond à « {{ request('search') }} »</p>
+                                    @else
+                                        <p class="text-base font-medium">Aucune vente produit aujourd'hui</p>
+                                        <p class="text-sm text-[var(--text-tertiary)]">Les ventes de la caisse apparaîtront ici</p>
+                                        <a href="{{ route('cashier.pos') }}" class="btn btn-primary btn-sm mt-3">Faire une vente</a>
+                                    @endif
+                                </td>
+                            </tr>
+                        @endforelse
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <div class="card cashier-daily-split">
+            <h3 class="font-semibold text-[var(--text-primary)] text-sm sm:text-base mb-3">Adhésions</h3>
+            <div class="table-wrap">
+                <table class="table">
+                    <thead>
                         <tr>
-                            <td colspan="7" class="text-center py-6 sm:py-8 text-[var(--text-tertiary)] text-sm sm:text-base">
-                                <svg class="w-12 h-12 sm:w-16 sm:h-16 mx-auto text-[var(--text-tertiary)] mb-3" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="1.5">
-                                    <path stroke-linecap="round" stroke-linejoin="round" d="M9 17V7m0 10a2 2 0 01-2 2H5a2 2 0 01-2-2V7a2 2 0 012-2h2a2 2 0 012 2m0 10a2 2 0 002 2h2a2 2 0 002-2M9 7a2 2 0 012-2h2a2 2 0 012 2m0 10V7m0 10a2 2 0 002 2h2a2 2 0 002-2V7a2 2 0 00-2-2h-2a2 2 0 00-2 2"/>
-                                </svg>
-                                @if(request('search'))
-                                    <p class="text-base font-medium">Aucune commande trouvée</p>
-                                    <p class="text-sm text-[var(--text-tertiary)]">Aucun N° ne correspond à « {{ request('search') }} »</p>
-                                @else
-                                    <p class="text-base font-medium">Aucune vente aujourd'hui</p>
-                                    <p class="text-sm text-[var(--text-tertiary)]">Commencez à vendre !</p>
-                                @endif
-                            </td>
+                            <th>N° commande</th>
+                            <th>Membre</th>
+                            <th>Parrain</th>
+                            <th>Type</th>
+                            <th class="col-total">Total</th>
+                            <th>Paiement</th>
+                            <th class="hidden sm:table-cell">Heure</th>
                         </tr>
-                    @endforelse
-                </tbody>
-            </table>
+                    </thead>
+                    <tbody id="membershipTableBody">
+                        @forelse($membershipSales ?? [] as $sale)
+                            @php
+                                $member = $sale->cashierAdhesionMember();
+                                $parrain = $sale->cashierAdhesionParrain($sponsorsById ?? null);
+                                $detailUrl = route('cashier.orders.show', $sale->id);
+                            @endphp
+                            <tr class="sale-row"
+                                role="link"
+                                tabindex="0"
+                                data-href="{{ $detailUrl }}"
+                                onclick="window.location.href=this.dataset.href"
+                                onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();window.location.href=this.dataset.href}">
+                                <td class="font-mono text-[var(--primary)] text-xs sm:text-sm">#{{ $sale->order_number }}</td>
+                                <td>
+                                    <span class="sale-party__name">{{ \App\Models\Order::cashierPartyLabel($member) }}</span>
+                                </td>
+                                <td>
+                                    <span class="sale-party__name">{{ \App\Models\Order::cashierPartyLabel($parrain) }}</span>
+                                </td>
+                                <td>
+                                    <span class="badge-membership">Adhésion</span>
+                                </td>
+                                <td class="col-total">${{ number_format($sale->total, 2) }}</td>
+                                <td>
+                                    @if($sale->payment_method == 'cash')
+                                        <span class="badge badge-success">Espèces</span>
+                                    @elseif($sale->payment_method == 'mobile_money')
+                                        <span class="badge badge-info">Mobile Money</span>
+                                    @elseif($sale->payment_method == 'card')
+                                        <span class="badge badge-info">Carte</span>
+                                    @else
+                                        <span class="badge badge-warning">{{ ucfirst(str_replace('_', ' ', $sale->payment_method ?? 'N/A')) }}</span>
+                                    @endif
+                                </td>
+                                <td class="hidden sm:table-cell text-[var(--text-tertiary)] text-xs">
+                                    {{ $sale->created_at->format('H:i') }}
+                                </td>
+                            </tr>
+                        @empty
+                            <tr>
+                                <td colspan="7" class="text-center py-6 sm:py-8 text-[var(--text-tertiary)] text-sm sm:text-base">
+                                    @if(request('search'))
+                                        <p class="text-base font-medium">Aucune adhésion trouvée</p>
+                                        <p class="text-sm text-[var(--text-tertiary)]">Aucun N° ne correspond à « {{ request('search') }} »</p>
+                                    @else
+                                        <p class="text-base font-medium">Aucune adhésion aujourd'hui</p>
+                                        <p class="text-sm text-[var(--text-tertiary)]">Les inscriptions membres apparaîtront ici</p>
+                                        <a href="{{ route('cashier.members.create') }}" class="btn btn-primary btn-sm mt-3">Nouvelle adhésion</a>
+                                    @endif
+                                </td>
+                            </tr>
+                        @endforelse
+                    </tbody>
+                </table>
+            </div>
         </div>
     </div>
 </div>
@@ -462,6 +548,6 @@
 @push('scripts')
 @include('cashier.partials.live-list-search', [
     'inputs' => ['searchInput', 'searchInputDesktop'],
-    'replaceIds' => ['tableBody', 'listSubtitle', 'listSubtitleMobile'],
+    'replaceIds' => ['productTableBody', 'membershipTableBody', 'listSubtitle', 'listSubtitleMobile'],
 ])
 @endpush
