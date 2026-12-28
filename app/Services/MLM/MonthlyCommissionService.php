@@ -315,7 +315,12 @@ class MonthlyCommissionService
             $period->save();
 
             DB::commit();
-            $period->update(['status' => 'calculated']);
+            $period->update([
+                'status' => 'calculated',
+                'commissions_calculated_at' => now(),
+            ]);
+
+            $this->rankCalculator->applyDueHighRankPromotions();
 
             Log::info("Commissions mensuelles calculées pour {$period->period}", [
                 'total'            => $totalCommissions,

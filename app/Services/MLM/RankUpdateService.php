@@ -5,7 +5,6 @@ namespace App\Services\MLM;
 
 use App\Support\MlmPeriod;
 use App\Models\User;
-use App\Models\RankHistory;
 use App\Jobs\RecalculateAfterPVImport;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
@@ -78,63 +77,11 @@ class RankUpdateService
     {
         try {
             $oldRankId = $user->rank_id;
-            $oldRankName = $user->rank ?? 'Distributeur';
-            $oldRankLevel = $user->rank_level ?? 1;
 
-            $newRank = $this->rankCalculator->calculateAdvancedRank($user);
+            $this->rankCalculator->recalculateUserRankLight($user, 'Rank updated');
+            $user->refresh();
 
-            if (!$newRank) {
-                return false;
-            }
-
-            $needsUpdate = (
-                $newRank->id != $user->rank_id ||
-                $newRank->name != $user->rank ||
-                $newRank->level != $user->rank_level
-            );
-
-            if (!$needsUpdate) {
-                return false;
-            }
-
-            DB::beginTransaction();
-
-            $user->rank_id = $newRank->id;
-            $user->rank = $newRank->name;
-            $user->rank_level = $newRank->level;
-            $user->last_rank_update = now();
-            $user->rank_update_queued = 0;
-            $user->saveQuietly();
-
-            try {
-                RankHistory::create([
-                    'user_id' => $user->id,
-                    'old_rank_id' => $oldRankId,
-                    'new_rank_id' => $newRank->id,
-                    'old_rank_name' => $oldRankName,
-                    'old_rank_level' => $oldRankLevel,
-                    'new_rank_name' => $newRank->name,
-                    'new_rank_level' => $newRank->level,
-                    'pv_at_time' => $user->pv_balance ?? 0,
-                    'bv_at_time' => $user->bv_balance ?? 0,
-                    'notes' => 'Rank updated',
-                ]);
-            } catch (\Exception $e) {
-                Log::warning('Could not save rank history', [
-                    'user_id' => $user->id,
-                    'error' => $e->getMessage(),
-                ]);
-            }
-
-            DB::commit();
-
-            Log::info('Rank updated', [
-                'user_id' => $user->id,
-                'old_rank' => $oldRankName,
-                'new_rank' => $newRank->name,
-            ]);
-
-            return true;
+            return (int) $user->rank_id !== (int) $oldRankId;
         } catch (\Exception $e) {
             DB::rollBack();
             Log::error('Error updating rank', [

@@ -7,6 +7,7 @@ use App\Models\User;
 use App\Models\PVHistory;
 use App\Models\Commission;
 use App\Models\CommissionPeriod;
+use App\Models\UserMonthlyRank;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 
@@ -28,6 +29,9 @@ class PeriodCommissionCalculator
     const MAX_GENERATIONS_LEADERSHIP = 12;
     const MAX_TREE_GENERATIONS = 12;
 
+    /** @var array<int, int> */
+    private array $periodRankLevels = [];
+
     /**
      * Calcule et persiste Direct + Indirect + Leadership pour une période.
      *
@@ -41,6 +45,7 @@ class PeriodCommissionCalculator
         ini_set('memory_limit', '2048M');
 
         $allUsers = User::where('is_active', true)->get()->keyBy('id');
+        $this->periodRankLevels = $this->loadPeriodRankLevels($period);
 
         // Exclure uniquement le volume déjà rémunéré en cash_pos (remises POS).
         // Le sponsor bonus (adhésion package) est un cash séparé : le PV package
@@ -258,7 +263,7 @@ class PeriodCommissionCalculator
      */
     private function calculateDirectBonus(User $user, int $userMonthlyPV, CommissionPeriod $period): ?array
     {
-        $rankLevel = $user->rank_level ?? 1;
+        $rankLevel = $this->rankLevelForPeriod($user);
 
         // Rank < 3 → pas de bonus direct
         if ($rankLevel < 3) {
@@ -309,7 +314,7 @@ class PeriodCommissionCalculator
     ): array {
         $commissions = [];
         $requirements = $this->getMonthlyPVRequirements();
-        $userRank = $user->rank_level ?? 1;
+        $userRank = $this->rankLevelForPeriod($user);
         $userRate = $this->getDirectRate($userRank);
         $req = $requirements[$userRank] ?? ['personal' => 0, 'group' => 0];
 
@@ -438,7 +443,7 @@ class PeriodCommissionCalculator
     {
         $raw = [];
         $currentGeneration = 1;
-        $userRank = (int) ($user->rank_level ?? 1);
+        $userRank = $this->rankLevelForPeriod($user);
 
         $currentLevel = [[
             'id' => $user->id,
@@ -474,7 +479,7 @@ class PeriodCommissionCalculator
                     continue;
                 }
 
-                $childRank = (int) ($child->rank_level ?? 1);
+                $childRank = $this->rankLevelForPeriod($child);
                 $isExcluded = (bool) $parent['is_excluded'];
                 if (! $isExcluded && $childRank >= $userRank) {
                     $isExcluded = true;
@@ -652,6 +657,32 @@ class PeriodCommissionCalculator
     {
         $rates = [1=>0, 2=>0, 3=>22, 4=>26, 5=>30, 6=>34, 7=>40, 8=>43, 9=>45];
         return $rates[$rankLevel] ?? 0;
+    }
+
+    /**
+     * @return array<int, int>
+     */
+    private function loadPeriodRankLevels(CommissionPeriod $period): array
+    {
+        $levels = [];
+
+        UserMonthlyRank::query()
+            ->with('rank')
+            ->where('period', $period->period)
+            ->get(['user_id', 'rank_id'])
+            ->each(function (UserMonthlyRank $row) use (&$levels) {
+                $level = (int) ($row->rank?->level ?? 0);
+                if ($level > 0) {
+                    $levels[(int) $row->user_id] = $level;
+                }
+            });
+
+        return $levels;
+    }
+
+    private function rankLevelForPeriod(User $user): int
+    {
+        return $this->periodRankLevels[$user->id] ?? (int) ($user->rank_level ?? 1);
     }
 
     private function getLeadershipRate($rankLevel): float

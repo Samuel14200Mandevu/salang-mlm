@@ -215,28 +215,11 @@ class RankController extends Controller
         User::chunk(100, function ($users) use (&$updated, &$errors) {
             foreach ($users as $user) {
                 try {
-                    $newRank = $this->rankCalculator->calculateAdvancedRank($user);
+                    $oldRankId = $user->rank_id;
+                    $this->rankCalculator->recalculateUserRank($user, 'Automatic reassignment by admin with MLM rules');
+                    $user->refresh();
 
-                    if ($newRank && $newRank->id != $user->rank_id) {
-                        $oldRankId = $user->rank_id;
-                        $oldRankName = $user->rank_name;
-
-                        $user->rank_id = $newRank->id;
-                        $user->rank = $newRank->name;
-                        $user->last_rank_update = now();
-                        $user->save();
-
-                        RankHistory::create([
-                            'user_id' => $user->id,
-                            'old_rank_id' => $oldRankId,
-                            'new_rank_id' => $newRank->id,
-                            'old_rank_name' => $oldRankName,
-                            'new_rank_name' => $newRank->name,
-                            'pv_at_time' => $user->pv_balance,
-                            'bv_at_time' => $user->bv_balance,
-                            'notes' => 'Automatic reassignment by admin with MLM rules',
-                        ]);
-
+                    if ((int) $user->rank_id !== (int) $oldRankId) {
                         $updated++;
                     }
                 } catch (\Exception $e) {
@@ -277,35 +260,21 @@ class RankController extends Controller
             }
         }
 
-        $newRank = $this->rankCalculator->calculateAdvancedRank($user);
+        $oldRankId = $user->rank_id;
+        $oldRank = $user->rank_name;
+        $this->rankCalculator->recalculateUserRank($user, 'Manual reassignment by admin');
+        $user->refresh();
 
-        if ($newRank && $newRank->id != $user->rank_id) {
-            $oldRank = $user->rank_name;
-
-            $user->rank_id = $newRank->id;
-            $user->rank = $newRank->name;
-            $user->last_rank_update = now();
-            $user->save();
-
-            RankHistory::create([
-                'user_id' => $user->id,
-                'old_rank_id' => $user->getOriginal('rank_id'),
-                'new_rank_id' => $newRank->id,
-                'old_rank_name' => $oldRank,
-                'new_rank_name' => $newRank->name,
-                'pv_at_time' => $user->pv_balance,
-                'notes' => 'Manual reassignment by admin',
-            ]);
-
+        if ((int) $user->rank_id !== (int) $oldRankId) {
             Log::info('User rank reassigned', [
                 'user_id' => $user->id,
                 'old_rank' => $oldRank,
-                'new_rank' => $newRank->name,
+                'new_rank' => $user->rank_name,
                 'admin_id' => auth()->id(),
             ]);
 
             return redirect()->route('admin.users.show', $id)
-                ->with('success', "Rank of {$user->name} updated to: {$newRank->name}");
+                ->with('success', "Rank of {$user->name} updated to: {$user->rank_name}");
         }
 
         return redirect()->route('admin.users.show', $id)

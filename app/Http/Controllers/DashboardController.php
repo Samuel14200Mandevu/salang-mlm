@@ -7,6 +7,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Schema;
 use App\Models\User;
 use App\Models\Commission;
 use App\Models\Transaction;
@@ -375,6 +376,12 @@ class DashboardController extends Controller
             'monthly_pv' => $monthlyPv,
             'current_min_pv' => $userRank ? $userRank->min_pv : 0,
             'conditions' => $conditions,
+            'pending_rank' => Schema::hasColumn('users', 'pending_rank_level') && $user->pending_rank_level
+                ? (Rank::find($user->pending_rank_id)?->name)
+                : null,
+            'pending_rank_level' => Schema::hasColumn('users', 'pending_rank_level')
+                ? $user->pending_rank_level
+                : null,
         ];
 
         // HISTORIQUE DES GRADES

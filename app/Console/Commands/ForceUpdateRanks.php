@@ -3,12 +3,10 @@
 namespace App\Console\Commands;
 
 use App\Models\User;
-use App\Models\RankHistory;
 use App\Services\MLM\AdvancedRankCalculator;
 use App\Services\MLM\RankUpdateService;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\Cache;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 
 class ForceUpdateRanks extends Command
@@ -101,45 +99,16 @@ class ForceUpdateRanks extends Command
 
         $oldRankId = $user->rank_id;
         $oldRankName = $user->rank ?? 'Distributeur';
-        $oldRankLevel = $user->rank_level ?? 1;
 
-        $newRank = $rankCalculator->calculateAdvancedRank($user);
+        $rankCalculator->recalculateUserRank($user, 'Forced update - ' . now()->format('Y-m-d H:i:s'));
+        $user->refresh();
+        $newRank = $user->rank_id ? \App\Models\Rank::find($user->rank_id) : null;
 
         if (!$newRank) {
             throw new \Exception('No rank found');
         }
 
         if ($newRank->id != $oldRankId || $force) {
-            DB::beginTransaction();
-
-            $user->rank_id = $newRank->id;
-            $user->rank = $newRank->name;
-            $user->rank_level = $newRank->level;
-            $user->last_rank_update = now();
-            $user->saveQuietly();
-
-            if (class_exists('App\Models\RankHistory')) {
-                try {
-                    RankHistory::create([
-                        'user_id' => $user->id,
-                        'old_rank_id' => $oldRankId,
-                        'new_rank_id' => $newRank->id,
-                        'old_rank_name' => $oldRankName,
-                        'new_rank_name' => $newRank->name,
-                        'old_rank_level' => $oldRankLevel,
-                        'new_rank_level' => $newRank->level,
-                        'pv_at_time' => $user->pv_balance,
-                        'bv_at_time' => $user->bv_balance,
-                        'monthly_pv_at_time' => $user->monthly_pv,
-                        'notes' => 'Forced update - ' . now()->format('Y-m-d H:i:s'),
-                    ]);
-                } catch (\Exception $e) {
-                    // Table n'existe pas encore
-                }
-            }
-
-            DB::commit();
-
             Cache::forget("user_rank_{$user->id}");
 
             if ($newRank->id != $oldRankId) {
