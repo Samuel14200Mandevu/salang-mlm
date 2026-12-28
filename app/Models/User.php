@@ -28,7 +28,7 @@ class User extends Authenticatable implements MustVerifyEmail
 
     protected $fillable = [
         'name', 'email', 'password', 'phone', 'phone_normalized', 'sponsor_id', 'parrain_id',
-        'position', 'rank_id', 'rank', 'rank_level', 'rank4_grandfathered', 'package_id',
+        'position', 'rank_id', 'rank', 'rank_level', 'pending_rank_id', 'pending_rank_level', 'pending_rank_period', 'rank4_grandfathered', 'package_id',
         'pv_balance', 'bv_balance', 'monthly_pv', 'monthly_bv',
         'team_pv', 'team_bv', 'qualified_branches', 'direct_sponsors_count',
         'commission_balance', 'total_earnings', 'total_sponsors', 'total_team',
@@ -72,6 +72,8 @@ class User extends Authenticatable implements MustVerifyEmail
         'total_team' => 'integer',
         'total_sponsors' => 'integer',
         'rank_level' => 'integer',
+        'pending_rank_id' => 'integer',
+        'pending_rank_level' => 'integer',
         'rank4_grandfathered' => 'boolean',
         'rank_id' => 'integer',
 
@@ -592,58 +594,11 @@ class User extends Authenticatable implements MustVerifyEmail
         try {
             $calculator = app(AdvancedRankCalculator::class);
             $oldRankId = $this->rank_id;
-            $oldRankName = $this->rank ?? 'Distributeur';
-            $oldRankLevel = $this->rank_level ?? 1;
 
-            $newRank = $calculator->calculateAdvancedRank($this);
+            $calculator->recalculateUserRankLight($this, 'Rank update sync');
+            $this->refresh();
 
-            if (!$newRank) {
-                Log::warning('No rank found for user', ['user_id' => $this->id]);
-                return false;
-            }
-
-            $needsUpdate = (
-                $newRank->id != $this->rank_id ||
-                $newRank->name != $this->rank ||
-                $newRank->level != $this->rank_level
-            );
-
-            if (!$needsUpdate) {
-                return false;
-            }
-
-            DB::beginTransaction();
-
-            $this->rank_id = $newRank->id;
-            $this->rank = $newRank->name;
-            $this->rank_level = $newRank->level;
-            $this->last_rank_update = now();
-            $this->rank_update_queued = 0;
-            $this->saveQuietly();
-            $this->clearRankCache();
-
-            RankHistory::create([
-                'user_id' => $this->id,
-                'old_rank_id' => $oldRankId,
-                'new_rank_id' => $newRank->id,
-                'old_rank_name' => $oldRankName,
-                'old_rank_level' => $oldRankLevel,
-                'new_rank_name' => $newRank->name,
-                'new_rank_level' => $newRank->level,
-                'pv_at_time' => $this->pv_balance ?? 0,
-                'bv_at_time' => $this->bv_balance ?? 0,
-                'notes' => 'Rank update sync',
-            ]);
-
-            DB::commit();
-
-            Log::info('Rank updated sync', [
-                'user_id' => $this->id,
-                'old_rank' => $oldRankName,
-                'new_rank' => $newRank->name,
-            ]);
-
-            return true;
+            return (int) $this->rank_id !== (int) $oldRankId;
         } catch (\Exception $e) {
             DB::rollBack();
             Log::error('Error updating rank sync', [

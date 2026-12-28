@@ -26,4 +26,10 @@
             Encore <span class="font-bold">{{ number_format($rankProgress['pv_needed']) }} PV</span> pour atteindre le grade suivant
         </p>
     @endif
+
+    @if(!empty($rankProgress['pending_rank']))
+        <p class="text-xs text-[var(--text-secondary)] mt-2">
+            {{ $rankProgress['pending_rank'] }} est qualifié. Le grade et le bonus correspondants s’appliquent le mois MLM suivant. Ce mois-ci, le bonus reste sur {{ $currentRankName ?? 'votre grade actuel' }}.
+        </p>
+    @endif
 </div>

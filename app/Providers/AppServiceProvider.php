@@ -24,6 +24,7 @@ use App\Services\BinancePayService;
 use App\Services\ImageUploadService;
 use App\Services\MLM\AdvancedRankCalculator;
 use App\Services\MLM\RankConditionChecker;
+use App\Services\MLM\RankPromotionPolicy;
 use App\Services\MLM\TeamPVCalculator;
 use App\Services\MLM\CommissionDistributor;
 use App\Services\MLM\MonthlyCommissionService;
@@ -66,7 +67,8 @@ class AppServiceProvider extends ServiceProvider
         $this->app->singleton(AdvancedRankCalculator::class, function ($app) {
             return new AdvancedRankCalculator(
                 $app->make(RankConditionChecker::class),
-                $app->make(TeamPVCalculator::class)
+                $app->make(TeamPVCalculator::class),
+                $app->make(RankPromotionPolicy::class)
             );
         });
 

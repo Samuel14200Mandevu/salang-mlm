@@ -2,12 +2,10 @@
 
 namespace App\Console\Commands;
 
-use App\Models\RankHistory;
 use App\Models\User;
 use App\Services\MLM\AdvancedRankCalculator;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\Cache;
-use Illuminate\Support\Facades\DB;
 
 /**
  * Correction ciblée / idempotente d'un membre (sponsor_id).
@@ -80,56 +78,36 @@ class CorrectMemberRank extends Command
             Cache::forget("user_rank_{$user->id}");
             $rankCalculator->clearCache();
 
-            $newRank = $rankCalculator->calculateAdvancedRank($user);
-            if (! $newRank) {
+            $qualified = $rankCalculator->calculateAdvancedRank($user);
+            if (! $qualified) {
                 $this->error('Recalcul impossible (utilisateur inactif ?).');
 
                 return self::FAILURE;
             }
 
-            $needsUpdate = (
-                (int) $newRank->id !== (int) $user->rank_id
-                || (string) $newRank->name !== (string) ($user->rank ?? '')
-                || (int) $newRank->level !== (int) ($user->rank_level ?? 0)
-            );
+            $oldRankId = $user->rank_id;
+            $oldRankLevel = $user->rank_level ?? 1;
+
+            if (! $dryRun) {
+                $rankCalculator->recalculateUserRank($user, sprintf(
+                    'mlm:correct-member-rank (L%d)',
+                    (int) $oldRankLevel
+                ));
+                $user->refresh();
+            }
+
+            $needsUpdate = (int) $user->rank_id !== (int) $oldRankId
+                || (int) ($qualified->level ?? 0) !== (int) $oldRankLevel;
 
             $this->info(sprintf(
                 '→ recalcul → L%d (%s) %s',
-                (int) $newRank->level,
-                $newRank->name,
+                (int) ($user->rank_level ?? $qualified->level),
+                $user->rank ?? $qualified->name,
                 $needsUpdate ? '[changement]' : '[déjà à jour]'
             ));
 
             if ($needsUpdate) {
                 $changed = true;
-                if (! $dryRun) {
-                    DB::transaction(function () use ($user, $newRank) {
-                        $oldRankId = $user->rank_id;
-                        $oldRankName = $user->rank ?? 'Distributeur';
-                        $oldRankLevel = $user->rank_level ?? 1;
-
-                        $user->rank_id = $newRank->id;
-                        $user->rank = $newRank->name;
-                        $user->rank_level = $newRank->level;
-                        $user->last_rank_update = now();
-                        $user->saveQuietly();
-
-                        RankHistory::create([
-                            'user_id' => $user->id,
-                            'old_rank_id' => $oldRankId,
-                            'new_rank_id' => $newRank->id,
-                            'old_rank_name' => $oldRankName,
-                            'new_rank_name' => $newRank->name,
-                            'pv_at_time' => $user->pv_balance ?? 0,
-                            'bv_at_time' => $user->bv_balance ?? 0,
-                            'notes' => sprintf(
-                                'mlm:correct-member-rank (L%d -> L%d)',
-                                (int) $oldRankLevel,
-                                (int) $newRank->level
-                            ),
-                        ]);
-                    });
-                }
             }
         }
 

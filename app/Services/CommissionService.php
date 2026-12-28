@@ -160,13 +160,11 @@ class CommissionService
             return false;
         }
         
-        $newRank = $this->rankCalculator->calculateAdvancedRank($user);
-        if ($newRank && $newRank->id != $user->rank_id) {
-            $this->updateUserRankInternal($user, $newRank);
-            return true;
-        }
-        
-        return false;
+        $oldRankId = $user->rank_id;
+        $this->rankCalculator->recalculateUserRank($user, 'Mise à jour automatique');
+        $user->refresh();
+
+        return (int) $user->rank_id !== (int) $oldRankId;
     }
 
     /**

@@ -33,5 +33,10 @@
             Encore <strong><span data-count-up="{{ $teamNeeded }}" data-count-decimals="0">{{ number_format($teamNeeded) }}</span> {{ $metricLabel }}</strong> pour le prochain grade
         </p>
     @endif
+    @if(!empty($rankProgress['pending_rank']))
+        <p class="member-fintech-rank__hint">
+            {{ $rankProgress['pending_rank'] }} est qualifié. Le grade et le bonus correspondants s’appliquent le mois MLM suivant. Ce mois-ci, le bonus reste sur {{ $currentRankName ?? 'votre grade actuel' }}.
+        </p>
+    @endif
     <a href="{{ route('rank.index') }}" class="member-fintech-rank__link">Voir mon parcours →</a>
 </section>

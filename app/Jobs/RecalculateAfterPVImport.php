@@ -5,7 +5,6 @@ namespace App\Jobs;
 
 use App\Support\MlmPeriod;
 use App\Models\User;
-use App\Models\RankHistory;
 use App\Services\MLM\AdvancedRankCalculator;
 use App\Services\MLM\TeamPVCalculator;
 use Illuminate\Bus\Queueable;
@@ -161,64 +160,10 @@ class RecalculateAfterPVImport implements ShouldQueue
             Cache::forget("team_pv_{$user->id}");
             $rankCalculator->clearCache();
 
-            $oldRankId = $user->rank_id;
-            $oldRankName = $user->rank ?? 'Distributeur';
-            $oldRankLevel = $user->rank_level ?? 1;
-
-            $newRank = $rankCalculator->calculateAdvancedRank($user);
-
-            if (!$newRank) {
-                return;
-            }
-
-            // Détecte si UNE des 3 colonnes est différente
-            $needsUpdate = (
-                $newRank->id != $user->rank_id ||
-                $newRank->name != $user->rank ||
-                $newRank->level != $user->rank_level
-            );
-
-            if (!$needsUpdate) {
-                return;
-            }
-
-            // FORCE la synchronisation des 3 colonnes
-            $user->rank_id = $newRank->id;
-            $user->rank = $newRank->name;
-            $user->rank_level = $newRank->level;
-            $user->last_rank_update = now();
-            $user->saveQuietly();
-
-            try {
-                RankHistory::create([
-                    'user_id' => $user->id,
-                    'old_rank_id' => $oldRankId,
-                    'new_rank_id' => $newRank->id,
-                    'old_rank_name' => $oldRankName,
-                    'new_rank_name' => $newRank->name,
-                    'pv_at_time' => $user->pv_balance ?? 0,
-                    'bv_at_time' => $user->bv_balance ?? 0,
-                    'monthly_pv_at_time' => $user->monthly_pv ?? 0,
-                    'notes' => $reason,
-                ]);
-            } catch (\Exception $e) {
-                Log::warning('Impossible de créer RankHistory', [
-                    'user_id' => $user->id,
-                    'error' => $e->getMessage(),
-                ]);
-            }
-
-            Log::info('📈 Grade mis à jour (3 colonnes synchronisées)', [
-                'user_id' => $user->id,
-                'user_name' => $user->name,
-                'old' => "{$oldRankName} (Niv.{$oldRankLevel})",
-                'new' => "{$newRank->name} (Niv.{$newRank->level})",
-                'reason' => $reason,
-            ]);
+            $rankCalculator->recalculateUserRankLight($user, $reason);
 
             Cache::forget("user_rank_{$user->id}");
             Cache::forget("rank_calculation_{$user->id}");
-            $rankCalculator->clearCache();
 
         } catch (\Exception $e) {
             Log::error('Erreur updateUserRankAndSave', [

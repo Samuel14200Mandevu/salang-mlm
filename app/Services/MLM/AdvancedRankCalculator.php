@@ -10,18 +10,22 @@ use App\Models\HigherRank;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Schema;
 
 class AdvancedRankCalculator
 {
     protected RankConditionChecker $conditionChecker;
     protected TeamPVCalculator $teamPVCalculator;
+    protected RankPromotionPolicy $promotionPolicy;
 
     public function __construct(
         RankConditionChecker $conditionChecker,
-        TeamPVCalculator $teamPVCalculator
+        TeamPVCalculator $teamPVCalculator,
+        RankPromotionPolicy $promotionPolicy
     ) {
         $this->conditionChecker = $conditionChecker;
         $this->teamPVCalculator = $teamPVCalculator;
+        $this->promotionPolicy = $promotionPolicy;
     }
 
     public function calculateAdvancedRank(User $user): ?Rank
@@ -104,41 +108,9 @@ class AdvancedRankCalculator
         }
 
         try {
-            $oldRankId = $user->rank_id;
-            $oldRankName = $user->rank ?? 'Distributeur';
-
             $this->updateTeamPV($user);
-
-            $newRank = $this->calculateAdvancedRank($user);
-
-            if ($newRank && $newRank->id != $oldRankId) {
-                $user->rank_id = $newRank->id;
-                $user->rank = $newRank->name;
-                $user->rank_level = $newRank->level;
-                $user->last_rank_update = now();
-                $user->saveQuietly();
-
-                RankHistory::create([
-                    'user_id' => $user->id,
-                    'old_rank_id' => $oldRankId,
-                    'new_rank_id' => $newRank->id,
-                    'old_rank_name' => $oldRankName,
-                    'new_rank_name' => $newRank->name,
-                    'pv_at_time' => $user->pv_balance,
-                    'bv_at_time' => $user->bv_balance,
-                    'monthly_pv_at_time' => $user->monthly_pv,
-                    'notes' => $reason ?? 'Recalcul automatique du grade',
-                ]);
-
-                Log::info('Grade mis à jour via recalcul centralisé', [
-                    'user_id' => $user->id,
-                    'old_rank' => $oldRankName,
-                    'new_rank' => $newRank->name,
-                ]);
-            }
-
+            $this->persistAppliedRank($user, $reason ?? 'Recalcul automatique du grade');
             $this->clearUserCache($user);
-
         } catch (\Exception $e) {
             Log::error('Erreur lors du recalcul du grade', [
                 'user_id' => $user->id,
@@ -152,33 +124,8 @@ class AdvancedRankCalculator
         if (!$user->is_active) return;
 
         try {
-            $oldRankId = $user->rank_id;
-            $oldRankName = $user->rank ?? 'Distributeur';
-
-            $newRank = $this->calculateAdvancedRank($user);
-
-            if ($newRank && $newRank->id != $oldRankId) {
-                $user->rank_id = $newRank->id;
-                $user->rank = $newRank->name;
-                $user->rank_level = $newRank->level;
-                $user->last_rank_update = now();
-                $user->saveQuietly();
-
-                RankHistory::create([
-                    'user_id' => $user->id,
-                    'old_rank_id' => $oldRankId,
-                    'new_rank_id' => $newRank->id,
-                    'old_rank_name' => $oldRankName,
-                    'new_rank_name' => $newRank->name,
-                    'pv_at_time' => $user->pv_balance,
-                    'bv_at_time' => $user->bv_balance,
-                    'monthly_pv_at_time' => $user->monthly_pv,
-                    'notes' => $reason ?? 'Recalcul léger du grade',
-                ]);
-            }
-
+            $this->persistAppliedRank($user, $reason ?? 'Recalcul léger du grade');
             $this->clearUserCache($user);
-
         } catch (\Exception $e) {
             Log::error('Erreur lors du recalcul léger', [
                 'user_id' => $user->id,
@@ -216,9 +163,114 @@ class AdvancedRankCalculator
         $this->conditionChecker->clearCache();
     }
 
+    public function applyDueHighRankPromotions(): int
+    {
+        $updated = 0;
+
+        if (! Schema::hasColumn('users', 'pending_rank_id')) {
+            return 0;
+        }
+
+        User::query()
+            ->where('is_active', true)
+            ->whereNotNull('pending_rank_id')
+            ->orderBy('id')
+            ->chunkById(100, function ($users) use (&$updated) {
+                foreach ($users as $user) {
+                    $before = (int) ($user->rank_level ?? 1);
+                    $this->recalculateUserRankLight($user, 'Promotion grade élevé du mois suivant');
+                    $user->refresh();
+                    if ((int) ($user->rank_level ?? 1) !== $before) {
+                        $updated++;
+                    }
+                }
+            });
+
+        return $updated;
+    }
+
     public function isEligibleForRank(User $user, Rank $rank): bool
     {
         return $this->conditionChecker->checkConditions($user, $rank);
+    }
+
+    private function persistAppliedRank(User $user, string $reason): void
+    {
+        $qualified = $this->calculateAdvancedRank($user);
+        if (! $qualified) {
+            return;
+        }
+
+        $currentLevel = (int) ($user->rank_level ?? 1);
+        $hasPendingColumns = Schema::hasColumn('users', 'pending_rank_id');
+        $decision = $this->promotionPolicy->decide(
+            $currentLevel,
+            (int) $qualified->level,
+            $hasPendingColumns && $user->pending_rank_level ? (int) $user->pending_rank_level : null,
+            $hasPendingColumns ? $user->pending_rank_period : null
+        );
+
+        $applied = Rank::query()->where('level', $decision['applied_level'])->where('is_active', true)->first()
+            ?? $qualified;
+        $pending = $decision['pending_level']
+            ? Rank::query()->where('level', $decision['pending_level'])->first()
+            : null;
+
+        $oldRankId = $user->rank_id;
+        $oldRankName = $user->rank ?? 'Distributeur';
+        $rankChanged = (int) $applied->id !== (int) $oldRankId
+            || (string) $applied->name !== (string) ($user->rank ?? '')
+            || (int) $applied->level !== $currentLevel;
+
+        $pendingChanged = $hasPendingColumns && (
+            (int) ($user->pending_rank_id ?? 0) !== (int) ($pending?->id ?? 0)
+            || (int) ($user->pending_rank_level ?? 0) !== (int) ($decision['pending_level'] ?? 0)
+            || (string) ($user->pending_rank_period ?? '') !== (string) ($decision['pending_period'] ?? '')
+        );
+
+        if (! $rankChanged && ! $pendingChanged) {
+            $user->last_rank_update = now();
+            $user->saveQuietly();
+
+            return;
+        }
+
+        $user->rank_id = $applied->id;
+        $user->rank = $applied->name;
+        $user->rank_level = $applied->level;
+        if ($hasPendingColumns) {
+            $user->pending_rank_id = $pending?->id;
+            $user->pending_rank_level = $decision['pending_level'];
+            $user->pending_rank_period = $decision['pending_period'];
+        }
+        $user->last_rank_update = now();
+        $user->saveQuietly();
+
+        if ($rankChanged) {
+            $notes = $reason;
+            if ($pending) {
+                $notes .= ' — '.$pending->name.' qualifié, grade effectif le mois MLM suivant';
+            }
+
+            RankHistory::create([
+                'user_id' => $user->id,
+                'old_rank_id' => $oldRankId,
+                'new_rank_id' => $applied->id,
+                'old_rank_name' => $oldRankName,
+                'new_rank_name' => $applied->name,
+                'pv_at_time' => $user->pv_balance,
+                'bv_at_time' => $user->bv_balance,
+                'monthly_pv_at_time' => $user->monthly_pv,
+                'notes' => $notes,
+            ]);
+
+            Log::info('Grade mis à jour via recalcul centralisé', [
+                'user_id' => $user->id,
+                'old_rank' => $oldRankName,
+                'new_rank' => $applied->name,
+                'pending_rank' => $pending?->name,
+            ]);
+        }
     }
 
     public function calculatePrizes(User $user): array
