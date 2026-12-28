@@ -295,7 +295,8 @@
     $searchOpen = filled(request('search'));
     $hasDateFilter = filled(request('date_from')) || filled(request('date_to'));
     $filterActive = $hasDateFilter;
-    $historySubtitle = ($orders->total() ?? 0).' vente(s)'
+    $historyTotal = ($productOrders->total() ?? 0) + ($membershipOrders->total() ?? 0);
+    $historySubtitle = $historyTotal.' commande(s)'
         .($hasDateFilter ? ' · Période filtrée' : '')
         .(request('search') ? ' · Résultats pour "'.e(request('search')).'"' : '');
     $filterQueryBase = array_filter([
@@ -480,119 +481,173 @@
         </div>
     </div>
 
-    {{-- TABLEAU --}}
-    <div class="card">
-        <div class="table-wrap">
-            <table class="history-table">
-                <thead>
-                    <tr>
-                        <th>Date</th>
-                        <th>N° commande</th>
-                        <th>Client</th>
-                        <th>Membre</th>
-                        <th class="col-amount">Prix</th>
-                        <th class="text-right">Commission</th>
-                        <th class="text-right">PV</th>
-                    </tr>
-                </thead>
-                <tbody id="tableBody">
-                    @forelse($orders ?? [] as $order)
-                        @php
-                            $totalProducts = $order->subtotal;
-
-                            $client = $order->user;
-                            $metaSponsorId = data_get($order->metadata, 'sponsor_id');
-                            $sponsor = $metaSponsorId
-                                ? ($sponsorsById[$metaSponsorId] ?? null)
-                                : ($client?->parrain ?? ($client && $client->user_type === 'member' ? $client : null));
-
-                            $sponsorAmount = (float) $order->commissions->where('type', 'sponsor')->sum('amount');
-                            $cashAmount = (float) $order->commissions->where('type', 'cash_pos')->sum('amount');
-                            $totalCommission = $sponsorAmount + $cashAmount;
-
-                            $totalPV = $order->items->sum(function($item) {
-                                return ($item->pv_value ?? 0) * $item->quantity;
-                            });
-
-                            $isMembership = ($order->source ?? '') === 'membership' || isset($order->metadata['is_membership']);
-
-                            $teamPV = 0;
-                            if ($isMembership && $metaSponsorId && $sponsor) {
-                                $teamPV = $sponsor->team_pv ?? 0;
-                            }
-
-                            $detailUrl = route('cashier.orders.show', ['id' => $order->id, 'from' => 'history']);
-                        @endphp
-                        <tr class="history-row"
-                            role="link"
-                            tabindex="0"
-                            data-href="{{ $detailUrl }}"
-                            onclick="window.location.href=this.dataset.href"
-                            onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();window.location.href=this.dataset.href}">
-                            <td class="whitespace-nowrap text-xs text-[var(--text-tertiary)]">
-                                {{ $order->created_at->format('d/m/Y H:i') }}
-                            </td>
-                            <td class="font-mono text-xs text-[var(--primary)]">
-                                #{{ $order->order_number }}
-                            </td>
-                            <td>
-                                <span class="history-member">{{ $client?->name ?? 'N/A' }}</span>
-                            </td>
-                            <td>
-                                @if($sponsor)
-                                    <span class="history-member">
-                                        @if(!empty($sponsor->sponsor_id)){{ $sponsor->sponsor_id }} : @endif{{ $sponsor->name }}
-                                    </span>
-                                @else
-                                    <span class="text-xs text-[var(--text-tertiary)]">—</span>
-                                @endif
-                            </td>
-                            <td class="col-amount">
-                                ${{ number_format($totalProducts, 2) }}
-                            </td>
-                            <td class="text-right">
-                                @if($totalCommission > 0)
-                                    <span class="commission-amount">${{ number_format($totalCommission, 2) }}</span>
-                                @else
-                                    <span class="text-xs text-[var(--text-tertiary)]">—</span>
-                                @endif
-                            </td>
-                            <td class="text-right">
-                                <div>
-                                    <span class="total-pv">{{ number_format($totalPV) }} PV</span>
-                                </div>
-                                @if($isMembership && $teamPV > 0)
-                                    <div class="text-xs text-[var(--text-secondary)]">
-                                        Sponsor: {{ number_format($teamPV) }} PV
-                                    </div>
-                                @endif
-                            </td>
-                        </tr>
-                    @empty
+    {{-- TABLEAUX : ventes produits + adhésions --}}
+    <div class="space-y-4">
+        <div class="card">
+            <h3 class="font-semibold text-[var(--text-primary)] text-sm sm:text-base mb-3">Ventes produits</h3>
+            <div class="table-wrap">
+                <table class="history-table">
+                    <thead>
                         <tr>
-                            <td colspan="7" class="text-center py-8 text-[var(--text-secondary)]">
-                                <svg class="w-12 h-12 mx-auto text-[var(--text-tertiary)] mb-3" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="1.5">
-                                    <path stroke-linecap="round" stroke-linejoin="round" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2"/>
-                                </svg>
-                                <p class="text-base font-medium text-[var(--text-primary)]">Aucune vente POS</p>
-                                <p class="text-sm text-[var(--text-tertiary)] mt-1">L'historique des ventes apparaîtra ici</p>
-                                <a href="{{ route('cashier.pos') }}" class="btn btn-primary btn-sm mt-3">
-                                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2">
-                                        <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4"/>
-                                    </svg>
-                                    Faire une vente
-                                </a>
-                            </td>
+                            <th>Date</th>
+                            <th>N° commande</th>
+                            <th>Patient</th>
+                            <th>Membre</th>
+                            <th class="col-amount">Prix</th>
+                            <th class="text-right">Commission</th>
+                            <th class="text-right">PV</th>
                         </tr>
-                    @endforelse
-                </tbody>
-            </table>
+                    </thead>
+                    <tbody id="productTableBody">
+                        @forelse($productOrders ?? [] as $order)
+                            @php
+                                $member = $order->cashierSaleMember($sponsorsById ?? null);
+                                $sponsorAmount = (float) $order->commissions->where('type', 'sponsor')->sum('amount');
+                                $cashAmount = (float) $order->commissions->where('type', 'cash_pos')->sum('amount');
+                                $totalCommission = $sponsorAmount + $cashAmount;
+                                $totalPV = $order->items->sum(function ($item) {
+                                    return ($item->pv_value ?? 0) * $item->quantity;
+                                });
+                                $detailUrl = route('cashier.orders.show', ['id' => $order->id, 'from' => 'history']);
+                            @endphp
+                            <tr class="history-row"
+                                role="link"
+                                tabindex="0"
+                                data-href="{{ $detailUrl }}"
+                                onclick="window.location.href=this.dataset.href"
+                                onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();window.location.href=this.dataset.href}">
+                                <td class="whitespace-nowrap text-xs text-[var(--text-tertiary)]">
+                                    {{ $order->created_at->format('d/m/Y H:i') }}
+                                </td>
+                                <td class="font-mono text-xs text-[var(--primary)]">
+                                    #{{ $order->order_number }}
+                                </td>
+                                <td>
+                                    <span class="history-member">{{ $order->cashierPatientName() }}</span>
+                                </td>
+                                <td>
+                                    <span class="history-member">{{ \App\Models\Order::cashierPartyLabel($member) }}</span>
+                                </td>
+                                <td class="col-amount">
+                                    ${{ number_format($order->subtotal, 2) }}
+                                </td>
+                                <td class="text-right">
+                                    @if($totalCommission > 0)
+                                        <span class="commission-amount">${{ number_format($totalCommission, 2) }}</span>
+                                    @else
+                                        <span class="text-xs text-[var(--text-tertiary)]">—</span>
+                                    @endif
+                                </td>
+                                <td class="text-right">
+                                    <span class="total-pv">{{ number_format($totalPV) }} PV</span>
+                                </td>
+                            </tr>
+                        @empty
+                            <tr>
+                                <td colspan="7" class="text-center py-8 text-[var(--text-secondary)]">
+                                    <p class="text-base font-medium text-[var(--text-primary)]">Aucune vente produit</p>
+                                    <p class="text-sm text-[var(--text-tertiary)] mt-1">L'historique des ventes apparaîtra ici</p>
+                                    <a href="{{ route('cashier.pos') }}" class="btn btn-primary btn-sm mt-3">Faire une vente</a>
+                                </td>
+                            </tr>
+                        @endforelse
+                    </tbody>
+                </table>
+            </div>
+
+            <div id="productPaginationContainer" class="mt-4">
+                @if(isset($productOrders) && $productOrders->hasPages())
+                    <x-salang-pagination :paginator="$productOrders" />
+                @endif
+            </div>
         </div>
 
-        <div id="paginationContainer" class="mt-4">
-            @if(isset($orders) && $orders->hasPages())
-                <x-salang-pagination :paginator="$orders" />
-            @endif
+        <div class="card">
+            <h3 class="font-semibold text-[var(--text-primary)] text-sm sm:text-base mb-3">Adhésions</h3>
+            <div class="table-wrap">
+                <table class="history-table">
+                    <thead>
+                        <tr>
+                            <th>Date</th>
+                            <th>N° commande</th>
+                            <th>Membre</th>
+                            <th>Parrain</th>
+                            <th class="col-amount">Prix</th>
+                            <th class="text-right">Commission</th>
+                            <th class="text-right">PV</th>
+                        </tr>
+                    </thead>
+                    <tbody id="membershipTableBody">
+                        @forelse($membershipOrders ?? [] as $order)
+                            @php
+                                $member = $order->cashierAdhesionMember();
+                                $parrain = $order->cashierAdhesionParrain($sponsorsById ?? null);
+                                $sponsorAmount = (float) $order->commissions->where('type', 'sponsor')->sum('amount');
+                                $cashAmount = (float) $order->commissions->where('type', 'cash_pos')->sum('amount');
+                                $totalCommission = $sponsorAmount + $cashAmount;
+                                $totalPV = $order->items->sum(function ($item) {
+                                    return ($item->pv_value ?? 0) * $item->quantity;
+                                });
+                                $teamPV = $parrain->team_pv ?? 0;
+                                $detailUrl = route('cashier.orders.show', ['id' => $order->id, 'from' => 'history']);
+                            @endphp
+                            <tr class="history-row"
+                                role="link"
+                                tabindex="0"
+                                data-href="{{ $detailUrl }}"
+                                onclick="window.location.href=this.dataset.href"
+                                onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();window.location.href=this.dataset.href}">
+                                <td class="whitespace-nowrap text-xs text-[var(--text-tertiary)]">
+                                    {{ $order->created_at->format('d/m/Y H:i') }}
+                                </td>
+                                <td class="font-mono text-xs text-[var(--primary)]">
+                                    #{{ $order->order_number }}
+                                </td>
+                                <td>
+                                    <span class="history-member">{{ \App\Models\Order::cashierPartyLabel($member) }}</span>
+                                </td>
+                                <td>
+                                    <span class="history-member">{{ \App\Models\Order::cashierPartyLabel($parrain) }}</span>
+                                </td>
+                                <td class="col-amount">
+                                    ${{ number_format($order->subtotal, 2) }}
+                                </td>
+                                <td class="text-right">
+                                    @if($totalCommission > 0)
+                                        <span class="commission-amount">${{ number_format($totalCommission, 2) }}</span>
+                                    @else
+                                        <span class="text-xs text-[var(--text-tertiary)]">—</span>
+                                    @endif
+                                </td>
+                                <td class="text-right">
+                                    <div>
+                                        <span class="total-pv">{{ number_format($totalPV) }} PV</span>
+                                    </div>
+                                    @if($teamPV > 0)
+                                        <div class="text-xs text-[var(--text-secondary)]">
+                                            Sponsor: {{ number_format($teamPV) }} PV
+                                        </div>
+                                    @endif
+                                </td>
+                            </tr>
+                        @empty
+                            <tr>
+                                <td colspan="7" class="text-center py-8 text-[var(--text-secondary)]">
+                                    <p class="text-base font-medium text-[var(--text-primary)]">Aucune adhésion</p>
+                                    <p class="text-sm text-[var(--text-tertiary)] mt-1">Les inscriptions membres apparaîtront ici</p>
+                                    <a href="{{ route('cashier.members.create') }}" class="btn btn-primary btn-sm mt-3">Nouvelle adhésion</a>
+                                </td>
+                            </tr>
+                        @endforelse
+                    </tbody>
+                </table>
+            </div>
+
+            <div id="membershipPaginationContainer" class="mt-4">
+                @if(isset($membershipOrders) && $membershipOrders->hasPages())
+                    <x-salang-pagination :paginator="$membershipOrders" />
+                @endif
+            </div>
         </div>
     </div>
 </div>
@@ -601,6 +656,6 @@
 @push('scripts')
 @include('cashier.partials.live-list-search', [
     'inputs' => ['searchInput', 'searchInputDesktop'],
-    'replaceIds' => ['tableBody', 'paginationContainer', 'listSubtitle', 'listSubtitleMobile'],
+    'replaceIds' => ['productTableBody', 'membershipTableBody', 'productPaginationContainer', 'membershipPaginationContainer', 'listSubtitle', 'listSubtitleMobile'],
 ])
 @endpush

@@ -184,7 +184,7 @@
             <td class="meta-right">Date : <strong>{{ $date_generated }}</strong></td>
         </tr>
         <tr>
-            <td class="meta-left">Nombre de ventes : <strong>{{ $rows->count() }}</strong></td>
+            <td class="meta-left">Nombre de commandes : <strong>{{ $rows->count() }}</strong></td>
             <td class="meta-right">
                 @if(!empty($search))
                     Recherche : <strong>{{ $search }}</strong>
@@ -193,11 +193,15 @@
                 @endif
             </td>
         </tr>
+        <tr>
+            <td class="meta-left">Ventes produits : <strong>{{ ($productRows ?? collect())->count() }}</strong></td>
+            <td class="meta-right">Adhésions : <strong>{{ ($membershipRows ?? collect())->count() }}</strong></td>
+        </tr>
     </table>
 
-    <div class="section-header">1. Détail des ventes POS</div>
+    <div class="section-header">1. Ventes produits</div>
 
-    @if($rows->isNotEmpty())
+    @if(($productRows ?? collect())->isNotEmpty())
     <table class="global-table">
         <thead>
             <tr class="page-top-gap">
@@ -206,7 +210,7 @@
             <tr>
                 <th style="width:12%;">Date</th>
                 <th style="width:14%;">N° commande</th>
-                <th style="width:18%;">Client</th>
+                <th style="width:18%;">Patient</th>
                 <th style="width:18%;">Membre</th>
                 <th style="width:10%;">Prix</th>
                 <th style="width:12%;">Commission</th>
@@ -215,22 +219,12 @@
             </tr>
         </thead>
         <tbody>
-            @foreach($rows as $row)
+            @foreach($productRows as $row)
                 <tr>
                     <td>{{ $row['date'] }}</td>
                     <td style="color:#0A254E; font-weight:bold;">#{{ $row['order_number'] }}</td>
-                    <td class="text-left">
-                        <strong>{{ $row['client_name'] }}</strong>
-                    </td>
-                    <td class="text-left">
-                        @if($row['sponsor_code'] || $row['sponsor_name'])
-                            <strong>
-                                @if($row['sponsor_code']){{ $row['sponsor_code'] }} : @endif{{ $row['sponsor_name'] }}
-                            </strong>
-                        @else
-                            —
-                        @endif
-                    </td>
+                    <td class="text-left"><strong>{{ $row['patient_name'] }}</strong></td>
+                    <td class="text-left"><strong>{{ $row['member_label'] }}</strong></td>
                     <td class="text-right">${{ number_format($row['price'], 2) }}</td>
                     <td class="text-right">
                         @if($row['commission'] > 0)
@@ -247,6 +241,64 @@
                 </tr>
             @endforeach
         </tbody>
+    </table>
+    @else
+    <div class="empty-state">
+        <p>Aucune vente produit pour cette période</p>
+    </div>
+    @endif
+
+    <div class="section-header">2. Adhésions</div>
+
+    @if(($membershipRows ?? collect())->isNotEmpty())
+    <table class="global-table">
+        <thead>
+            <tr class="page-top-gap">
+                <td colspan="8">&nbsp;</td>
+            </tr>
+            <tr>
+                <th style="width:12%;">Date</th>
+                <th style="width:14%;">N° commande</th>
+                <th style="width:18%;">Membre</th>
+                <th style="width:18%;">Parrain</th>
+                <th style="width:10%;">Prix</th>
+                <th style="width:12%;">Commission</th>
+                <th style="width:10%;">Payé</th>
+                <th style="width:6%;">PV</th>
+            </tr>
+        </thead>
+        <tbody>
+            @foreach($membershipRows as $row)
+                <tr>
+                    <td>{{ $row['date'] }}</td>
+                    <td style="color:#0A254E; font-weight:bold;">#{{ $row['order_number'] }}</td>
+                    <td class="text-left"><strong>{{ $row['member_label'] }}</strong></td>
+                    <td class="text-left"><strong>{{ $row['parrain_label'] }}</strong></td>
+                    <td class="text-right">${{ number_format($row['price'], 2) }}</td>
+                    <td class="text-right">
+                        @if($row['commission'] > 0)
+                            ${{ number_format($row['commission'], 2) }}
+                            @if($row['commission_detail'])
+                                <div class="sub">{{ $row['commission_detail'] }}</div>
+                            @endif
+                        @else
+                            —
+                        @endif
+                    </td>
+                    <td class="text-right" style="color:#16a34a; font-weight:bold;">${{ number_format($row['paid'], 2) }}</td>
+                    <td class="text-right" style="color:#0A254E; font-weight:bold;">{{ number_format($row['pv'], 0, ',', ' ') }}</td>
+                </tr>
+            @endforeach
+        </tbody>
+    </table>
+    @else
+    <div class="empty-state">
+        <p>Aucune adhésion pour cette période</p>
+    </div>
+    @endif
+
+    @if($rows->isNotEmpty())
+    <table class="global-table">
         <tfoot>
             <tr class="total-row">
                 <td colspan="4" style="text-align:right; color:#0A254E;">TOTAL GÉNÉRAL :</td>
@@ -257,10 +309,6 @@
             </tr>
         </tfoot>
     </table>
-    @else
-    <div class="empty-state">
-        <p>Aucune vente POS pour cette période</p>
-    </div>
     @endif
 
     @include('partials.pdf.footer', ['pdfFooterLabel' => 'RAPPORT OFFICIEL – SALANG GROUP SARL'])
