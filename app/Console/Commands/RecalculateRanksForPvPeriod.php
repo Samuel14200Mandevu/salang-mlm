@@ -13,7 +13,7 @@ class RecalculateRanksForPvPeriod extends Command
     protected $signature = 'mlm:recalculate-ranks-for-pv-period
                             {period=2026-09 : Période YYYY-MM (ex. 2026-09)}
                             {--sync : Recalcul immédiat (recommandé)}
-                            {--queue : Envoyer vers rank-recalculation au lieu du sync}';
+                            {--queue : Envoyer vers la file par défaut au lieu du sync}';
 
     protected $description = 'Recalcule team_pv et grades pour les membres ayant des PV personnels sur une période';
 
@@ -49,9 +49,8 @@ class RecalculateRanksForPvPeriod extends Command
             );
             $this->info('Terminé.');
         } else {
-            RecalculateAfterPVImport::dispatch($userIds, $period)
-                ->onQueue('rank-recalculation');
-            $this->warn('Job envoyé sur rank-recalculation — lancez queue:work si besoin.');
+            RecalculateAfterPVImport::dispatch($userIds, $period);
+            $this->warn('Job envoyé sur la file par défaut — lancez queue:work si besoin.');
         }
 
         return self::SUCCESS;

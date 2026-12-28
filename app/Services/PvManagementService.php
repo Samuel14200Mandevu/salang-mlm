@@ -4,13 +4,13 @@
 
 namespace App\Services;
 
-use App\Support\MlmPeriod;
-use App\Models\Order;
-use App\Models\User;
-use App\Models\PvAllocation;
-use App\Models\UserPvBalance;
-use App\Models\PvTransaction;
 use App\Jobs\RecalculateAfterPVImport;
+use App\Models\Order;
+use App\Models\PvAllocation;
+use App\Models\PvTransaction;
+use App\Models\User;
+use App\Models\UserPvBalance;
+use App\Support\MlmPeriod;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
@@ -34,6 +34,7 @@ class PvManagementService
 
             if ($totalPv <= 0) {
                 DB::rollBack();
+
                 return true;
             }
 
@@ -102,7 +103,7 @@ class PvManagementService
 
         } catch (\Exception $e) {
             DB::rollBack();
-            Log::error('Erreur ajout PV: ' . $e->getMessage(), [
+            Log::error('Erreur ajout PV: '.$e->getMessage(), [
                 'user_id' => $user->id,
                 'order_id' => $order->id,
             ]);
@@ -228,7 +229,7 @@ class PvManagementService
 
             $distributorBalance = UserPvBalance::where('user_id', $distributor->id)->first();
 
-            if (!$distributorBalance) {
+            if (! $distributorBalance) {
                 throw new \Exception('Membre sans solde PV');
             }
 
@@ -245,9 +246,10 @@ class PvManagementService
             foreach ($distributions as $distribution) {
                 $recipient = User::find($distribution['user_id']);
 
-                if (!$recipient) {
+                if (! $recipient) {
                     $result['failed']++;
                     $result['errors'][] = "Destinataire introuvable: ID {$distribution['user_id']}";
+
                     continue;
                 }
 
@@ -257,13 +259,15 @@ class PvManagementService
                 if ($pvAmount <= 0) {
                     $result['failed']++;
                     $result['errors'][] = "PV invalide pour {$recipient->name}";
+
                     continue;
                 }
 
                 // Vérifier que le destinataire fait partie du réseau du distributeur
-                if (!$this->isInNetwork($distributor, $recipient)) {
+                if (! $this->isInNetwork($distributor, $recipient)) {
                     $result['failed']++;
                     $result['errors'][] = "{$recipient->name} ne fait pas partie de votre réseau";
+
                     continue;
                 }
 
@@ -349,15 +353,17 @@ class PvManagementService
             }
 
             DB::commit();
+
             return $result;
 
         } catch (\Exception $e) {
             DB::rollBack();
-            Log::error('Erreur distribution PV: ' . $e->getMessage(), [
+            Log::error('Erreur distribution PV: '.$e->getMessage(), [
                 'distributor_id' => $distributor->id,
             ]);
             $result['failed']++;
             $result['errors'][] = $e->getMessage();
+
             return $result;
         }
     }
@@ -395,7 +401,7 @@ class PvManagementService
             $filleul = User::find($allocation->user_id);
             $parrain = User::find($allocation->distributor_id);
 
-            if (!$filleul || !$parrain) {
+            if (! $filleul || ! $parrain) {
                 throw new \Exception('Destinataire ou distributeur introuvable');
             }
 
@@ -485,7 +491,7 @@ class PvManagementService
             RecalculateAfterPVImport::dispatch(
                 [$filleul->id, $parrain->id],
                 MlmPeriod::current()
-            )->onQueue('rank-recalculation');
+            );
 
             // ============================================================
             // 9. Nettoyer le cache
@@ -506,11 +512,12 @@ class PvManagementService
 
         } catch (\Exception $e) {
             DB::rollBack();
-            Log::error('Erreur approbation allocation: ' . $e->getMessage(), [
+            Log::error('Erreur approbation allocation: '.$e->getMessage(), [
                 'allocation_id' => $allocation->id,
                 'error' => $e->getMessage(),
                 'trace' => $e->getTraceAsString(),
             ]);
+
             return false;
         }
     }
@@ -637,7 +644,7 @@ class PvManagementService
      */
     private function clearUserCache(?User $user): void
     {
-        if (!$user) {
+        if (! $user) {
             return;
         }
 

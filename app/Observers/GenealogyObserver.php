@@ -2,10 +2,9 @@
 
 namespace App\Observers;
 
-
-use App\Support\MlmPeriod;
-use App\Models\Genealogy;
 use App\Jobs\RecalculateAfterPVImport;
+use App\Models\Genealogy;
+use App\Support\MlmPeriod;
 use Illuminate\Support\Facades\Log;
 
 class GenealogyObserver
@@ -23,9 +22,8 @@ class GenealogyObserver
                 $userIds[] = $genealogy->sponsor_id;
             }
 
-            if (!empty($userIds)) {
-                RecalculateAfterPVImport::dispatch($userIds, MlmPeriod::current())
-                    ->onQueue('rank-recalculation');
+            if (! empty($userIds)) {
+                RecalculateAfterPVImport::dispatch($userIds, MlmPeriod::current());
             }
         } catch (\Exception $e) {
             Log::error('Error in GenealogyObserver', [

@@ -2,21 +2,22 @@
 
 namespace App\Http\Controllers\Admin;
 
-
-use App\Support\MlmPeriod;
 use App\Http\Controllers\Controller;
-use App\Models\User;
+use App\Jobs\RecalculateAfterPVImport;
 use App\Models\Order;
 use App\Models\OrderItem;
 use App\Models\PVHistory;
 use App\Models\Rank;
+use App\Models\User;
 use App\Services\MLM\AdvancedRankCalculator;
+use App\Services\MLM\NetworkRankRecalculationService;
 use App\Services\MLM\TeamPVCalculator;
-use App\Jobs\RecalculateAfterPVImport;
+use App\Support\MlmPeriod;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Validator;
+use PhpOffice\PhpSpreadsheet\IOFactory;
 
 class AdminPVImportController extends Controller
 {
@@ -34,25 +35,27 @@ class AdminPVImportController extends Controller
         if ($userId) {
             $user = User::with(['rank', 'parrain'])->find($userId);
         }
+
         return view('admin.pv.import', compact('user'));
     }
 
     public function searchUser(Request $request)
     {
         $query = $request->input('search');
-        if (!$query || strlen($query) < 2) {
+        if (! $query || strlen($query) < 2) {
             return response()->json(['error' => 'Recherche trop courte'], 400);
         }
         $user = User::with(['rank', 'parrain'])
             ->where(function ($q) use ($query) {
                 $q->where('name', 'LIKE', "%{$query}%")
-                  ->orWhere('email', 'LIKE', "%{$query}%")
-                  ->orWhere('sponsor_id', 'LIKE', "%{$query}%");
+                    ->orWhere('email', 'LIKE', "%{$query}%")
+                    ->orWhere('sponsor_id', 'LIKE', "%{$query}%");
             })
             ->first();
-        if (!$user) {
+        if (! $user) {
             return response()->json(['error' => 'Aucun membre trouve'], 404);
         }
+
         return response()->json([
             'id' => $user->id,
             'name' => $user->name,
@@ -72,9 +75,10 @@ class AdminPVImportController extends Controller
     public function getUserStats($userId)
     {
         $user = User::with(['rank', 'parrain'])->find($userId);
-        if (!$user) {
+        if (! $user) {
             return response()->json(['error' => 'Utilisateur non trouve'], 404);
         }
+
         return response()->json([
             'id' => $user->id,
             'name' => $user->name,
@@ -125,14 +129,16 @@ class AdminPVImportController extends Controller
                 ]);
 
                 if ($validator->fails()) {
-                    $errors[] = "Erreur ligne " . ($imported + 1) . ": " . implode(', ', $validator->errors()->all());
+                    $errors[] = 'Erreur ligne '.($imported + 1).': '.implode(', ', $validator->errors()->all());
+
                     continue;
                 }
 
                 $user = $this->findUserBySponsorId($data['member_id']);
 
-                if (!$user) {
-                    $errors[] = "Membre non trouve: " . $data['member_id'] . " - " . $data['member_name'];
+                if (! $user) {
+                    $errors[] = 'Membre non trouve: '.$data['member_id'].' - '.$data['member_name'];
+
                     continue;
                 }
 
@@ -144,10 +150,10 @@ class AdminPVImportController extends Controller
                     ->where('period', $period)
                     ->first();
 
-                if (!$order) {
+                if (! $order) {
                     $order = Order::create([
                         'user_id' => $user->id,
-                        'order_number' => 'ORD-' . $period . '-' . $user->id . '-' . time() . '-' . $imported,
+                        'order_number' => 'ORD-'.$period.'-'.$user->id.'-'.time().'-'.$imported,
                         'total_pv' => 0,
                         'total_bv' => 0,
                         'total_amount' => 0,
@@ -178,7 +184,7 @@ class AdminPVImportController extends Controller
                     'date' => $orderDate,
                     'period' => $period,
                     'type' => 'personal',
-                    'notes' => "Import CSV - {$data['product_code']} - " . ($data['product_name'] ?? ''),
+                    'notes' => "Import CSV - {$data['product_code']} - ".($data['product_name'] ?? ''),
                     'created_by' => auth()->id(),
                 ]);
 
@@ -197,7 +203,7 @@ class AdminPVImportController extends Controller
 
                 $user->saveQuietly();
 
-                if (!in_array($user->id, $usersUpdated)) {
+                if (! in_array($user->id, $usersUpdated)) {
                     $usersUpdated[] = $user->id;
                 }
 
@@ -211,14 +217,14 @@ class AdminPVImportController extends Controller
 
             $message = "Import termine !\n";
             $message .= "Lignes importees: {$imported}\n";
-            $message .= "Utilisateurs mis a jour: " . count($usersUpdated) . "\n";
+            $message .= 'Utilisateurs mis a jour: '.count($usersUpdated)."\n";
             if ($packagesAttributed > 0) {
                 $message .= "Packages attribués (id=1) : {$packagesAttributed}\n";
             }
             $message .= $this->formatRankRecalcImportMessage($rankRecalc, $period);
 
-            if (!empty($errors)) {
-                $message .= "\nErreurs: " . count($errors) . "\n";
+            if (! empty($errors)) {
+                $message .= "\nErreurs: ".count($errors)."\n";
                 Log::warning('Erreurs import CSV', $errors);
             }
 
@@ -229,7 +235,8 @@ class AdminPVImportController extends Controller
             Log::error('Erreur import CSV', [
                 'error' => $e->getMessage(),
             ]);
-            return back()->with('error', 'Erreur: ' . $e->getMessage());
+
+            return back()->with('error', 'Erreur: '.$e->getMessage());
         }
     }
 
@@ -237,14 +244,14 @@ class AdminPVImportController extends Controller
      * ═══════════════════════════════════════════════════════════════════
      * IMPORT HISTORIQUE PV — VERSION CORRIGÉE
      * ═══════════════════════════════════════════════════════════════════
-     * 
+     *
      * RÈGLE MÉTIER (NOUVELLE) :
      *   - Si un PVHistory existe déjà pour ce user + cette période :
      *     • Montant IDENTIQUE → IGNORER (pas de doublon)
      *     • Montant DIFFÉRENT → REMPLACER (écraser avec la nouvelle valeur)
      *   - Si pas de PVHistory → CRÉER + incrémenter pv_balance
      *   - Le pv_balance n'est JAMAIS incrémenté en double
-     * 
+     *
      * CORRECTIONS :
      *   - Recalcul SYNCHRONE pour petits imports (≤ 50 users)
      *   - Recalcul ASYNCHRONE (queue) pour gros imports (> 50 users)
@@ -276,7 +283,7 @@ class AdminPVImportController extends Controller
         try {
             $rows = $this->readSpreadsheet($file, $skipRows);
         } catch (\Exception $e) {
-            return back()->with('error', 'Erreur lecture fichier: ' . $e->getMessage());
+            return back()->with('error', 'Erreur lecture fichier: '.$e->getMessage());
         }
 
         if (empty($rows)) {
@@ -320,7 +327,7 @@ class AdminPVImportController extends Controller
                 ->keyBy('user_id');
 
             $allNamesLower = User::pluck('name')
-                ->map(fn($n) => strtolower(trim($n)))
+                ->map(fn ($n) => strtolower(trim($n)))
                 ->toArray();
             $allNamesSet = array_flip($allNamesLower);
 
@@ -338,16 +345,22 @@ class AdminPVImportController extends Controller
             foreach ($rows as $index => $row) {
                 $lineNum = $index + $skipRows + 1;
 
-                $memberId   = trim((string) ($row[$colId] ?? ''));
-                $rankValue  = $row[$colRank] ?? null;
+                $memberId = trim((string) ($row[$colId] ?? ''));
+                $rankValue = $row[$colRank] ?? null;
                 $memberName = trim((string) ($row[$colName] ?? ''));
-                $pvValue    = $row[$colPv] ?? null;
+                $pvValue = $row[$colPv] ?? null;
 
-                if ($memberId === '' && $memberName === '') continue;
-                if (stripos($memberId, '=SUM') !== false || stripos((string)$pvValue, '=SUM') !== false) continue;
+                if ($memberId === '' && $memberName === '') {
+                    continue;
+                }
+                if (stripos($memberId, '=SUM') !== false || stripos((string) $pvValue, '=SUM') !== false) {
+                    continue;
+                }
 
                 $upperId = strtoupper($memberId);
-                if (in_array($upperId, ['ID']) || stripos($memberId, 'BONUS LIST') !== false) continue;
+                if (in_array($upperId, ['ID']) || stripos($memberId, 'BONUS LIST') !== false) {
+                    continue;
+                }
 
                 if (strpos($memberId, ' ') !== false) {
                     $parts = preg_split('/\s+/', $memberId);
@@ -357,13 +370,14 @@ class AdminPVImportController extends Controller
                     }
                 }
 
-                if (!is_numeric($memberId)) {
+                if (! is_numeric($memberId)) {
                     if ($memberName !== '') {
                         $warnings[] = "Ligne {$lineNum}: ID vide pour '{$memberName}' → ligne ignorée";
                     } else {
                         $errors[] = "Ligne {$lineNum}: ID invalide '{$memberId}'";
                     }
                     $skipped++;
+
                     continue;
                 }
 
@@ -371,20 +385,25 @@ class AdminPVImportController extends Controller
                 if ($pv === null) {
                     $warnings[] = "Ligne {$lineNum}: PV ignoré pour ID {$memberId}";
                     $skipped++;
+
                     continue;
                 }
 
-                if ($pv <= 0) { $skipped++; continue; }
+                if ($pv <= 0) {
+                    $skipped++;
+
+                    continue;
+                }
 
                 $cleanId = trim((string) $memberId);
 
                 $user = $usersBySponsorId[$cleanId] ?? null;
 
-                if (!$user && is_numeric($cleanId)) {
+                if (! $user && is_numeric($cleanId)) {
                     $user = $usersById[(int) $cleanId] ?? null;
                 }
 
-                if (!$user) {
+                if (! $user) {
                     $withoutLeadingZeros = ltrim($cleanId, '0');
                     if ($withoutLeadingZeros !== $cleanId && $withoutLeadingZeros !== '') {
                         $user = $usersBySponsorId[$withoutLeadingZeros] ?? null;
@@ -402,7 +421,7 @@ class AdminPVImportController extends Controller
                 // ✅ Flag pour éviter le double-incrément
                 $skipIncrement = false;
 
-                if (!$user) {
+                if (! $user) {
                     if ($memberName === '') {
                         $memberName = "MEMBRE {$memberId}";
                         $warnings[] = "Ligne {$lineNum}: Nom vide pour ID {$memberId} → création avec nom générique";
@@ -422,12 +441,14 @@ class AdminPVImportController extends Controller
                         if ($dryRun) {
                             $totalPV += $pv;
                             $imported++;
+
                             continue;
                         }
 
                         $user = $usersBySponsorId[$cleanId] ?? null;
-                        if (!$user) {
+                        if (! $user) {
                             $skipped++;
+
                             continue;
                         }
                     } else {
@@ -451,6 +472,7 @@ class AdminPVImportController extends Controller
 
                             $totalPV += $pv;
                             $imported++;
+
                             continue;
                         }
 
@@ -463,8 +485,9 @@ class AdminPVImportController extends Controller
                             $allNamesSet
                         );
 
-                        if (!$user) {
+                        if (! $user) {
                             $skipped++;
+
                             continue;
                         }
 
@@ -488,13 +511,13 @@ class AdminPVImportController extends Controller
                         // ✅ Montant IDENTIQUE → ne rien faire
                         $warnings[] = "Ligne {$lineNum}: PV déjà importé pour {$user->name} ({$existingAmount} PV) → ignoré";
                         $skipIncrement = true;
-                        if (!$dryRun) {
+                        if (! $dryRun) {
                             $usersRankRecalc[$user->id] = true;
                         }
 
                     } else {
                         // ✅ Montant DIFFÉRENT → remplacer
-                        if (!$dryRun) {
+                        if (! $dryRun) {
                             $oldAmount = $existingAmount;
 
                             $existingHistory->amount = $newAmount;
@@ -528,14 +551,14 @@ class AdminPVImportController extends Controller
                     }
                 } else {
                     // ✅ Nouveau PV → créer
-                    if (!$dryRun) {
+                    if (! $dryRun) {
                         $newHistory = PVHistory::create([
-                            'user_id'    => $user->id,
-                            'amount'     => $pv,
-                            'date'       => $period . '-01',
-                            'period'     => $period,
-                            'type'       => 'personal',
-                            'notes'      => "Import historique {$period} - {$memberName}",
+                            'user_id' => $user->id,
+                            'amount' => $pv,
+                            'date' => $period.'-01',
+                            'period' => $period,
+                            'type' => 'personal',
+                            'notes' => "Import historique {$period} - {$memberName}",
                             'created_by' => auth()->id(),
                         ]);
 
@@ -547,7 +570,7 @@ class AdminPVImportController extends Controller
                 // ═══════════════════════════════════════════════════════════
                 // Incrémentation SEULEMENT si pas déjà ajusté
                 // ═══════════════════════════════════════════════════════════
-                if (!$dryRun && !$skipIncrement) {
+                if (! $dryRun && ! $skipIncrement) {
                     $user->pv_balance = ($user->pv_balance ?? 0) + $pv;
                     $user->bv_balance = ($user->bv_balance ?? 0) + ($pv * 0.8);
 
@@ -573,7 +596,7 @@ class AdminPVImportController extends Controller
 
                     $user->saveQuietly();
 
-                    if (!in_array($user->id, $usersUpdated)) {
+                    if (! in_array($user->id, $usersUpdated)) {
                         $usersUpdated[] = $user->id;
                     }
                     $usersRankRecalc[$user->id] = true;
@@ -583,7 +606,7 @@ class AdminPVImportController extends Controller
                 $imported++;
             }
 
-            if (!$dryRun) {
+            if (! $dryRun) {
                 DB::commit();
             } else {
                 DB::rollBack();
@@ -595,43 +618,44 @@ class AdminPVImportController extends Controller
                 'error' => $e->getMessage(),
                 'trace' => $e->getTraceAsString(),
             ]);
-            return back()->with('error', 'Erreur: ' . $e->getMessage());
+
+            return back()->with('error', 'Erreur: '.$e->getMessage());
         }
 
         $rankRecalc = ['count' => 0, 'mode' => 'none'];
-        if (!$dryRun && $imported > 0) {
+        if (! $dryRun && $imported > 0) {
             // Recalcul team_pv + grades pour TOUS les membres actifs (pas seulement le fichier).
             $rankRecalc = $this->dispatchRankRecalculationAfterImport([], $period, true);
         }
 
         $duration = round(microtime(true) - $startTime, 2);
 
-        $message  = ($dryRun ? "SIMULATION (dry-run)\n" : "Import terminé !\n");
+        $message = ($dryRun ? "SIMULATION (dry-run)\n" : "Import terminé !\n");
         $message .= "Période : {$period}\n";
-        $message .= "Mois en cours ? " . ($isCurrentMonth ? "OUI" : "NON") . "\n";
-        $message .= "Lignes traitées : " . count($rows) . "\n";
+        $message .= 'Mois en cours ? '.($isCurrentMonth ? 'OUI' : 'NON')."\n";
+        $message .= 'Lignes traitées : '.count($rows)."\n";
         $message .= "PV importés : {$imported}\n";
-        $message .= "Total PV : " . number_format($totalPV, 1, ',', ' ') . "\n";
-        $message .= "Utilisateurs mis à jour : " . count($usersUpdated) . "\n";
+        $message .= 'Total PV : '.number_format($totalPV, 1, ',', ' ')."\n";
+        $message .= 'Utilisateurs mis à jour : '.count($usersUpdated)."\n";
         $message .= "Durée : {$duration} sec\n";
 
         if ($packagesAttributed > 0) {
             $message .= "\nPackages attribués (id=1) : {$packagesAttributed}\n";
         }
 
-        if (!empty($createdMembers)) {
-            $message .= "\n" . ($dryRun ? "Membres à créer" : "Membres créés") . " : " . count($createdMembers) . "\n";
+        if (! empty($createdMembers)) {
+            $message .= "\n".($dryRun ? 'Membres à créer' : 'Membres créés').' : '.count($createdMembers)."\n";
             $message .= "Liste :\n";
             foreach (array_slice($createdMembers, 0, 20) as $m) {
                 $message .= "   {$m['sponsor_id']} : {$m['name']}\n";
             }
             if (count($createdMembers) > 20) {
-                $message .= "  ... et " . (count($createdMembers) - 20) . " autres\n";
+                $message .= '  ... et '.(count($createdMembers) - 20)." autres\n";
             }
         }
 
-        if (!empty($rejectedMembers)) {
-            $message .= "\n Membres refusés : " . count($rejectedMembers) . "\n";
+        if (! empty($rejectedMembers)) {
+            $message .= "\n Membres refusés : ".count($rejectedMembers)."\n";
             $message .= "Liste :\n";
             foreach (array_slice($rejectedMembers, 0, 15) as $m) {
                 $message .= "   {$m['sponsor_id']} : {$m['name']}\n";
@@ -641,21 +665,21 @@ class AdminPVImportController extends Controller
                 }
             }
             if (count($rejectedMembers) > 15) {
-                $message .= "  ... et " . (count($rejectedMembers) - 15) . " autres\n";
+                $message .= '  ... et '.(count($rejectedMembers) - 15)." autres\n";
             }
         }
 
         $message .= "\nIgnorés : {$skipped}\n";
 
-        if (!$dryRun) {
+        if (! $dryRun) {
             $message .= $this->formatRankRecalcImportMessage($rankRecalc, $period, $isCurrentMonth);
         }
 
-        if (!empty($errors)) {
-            $message .= "\nErreurs (" . count($errors) . "):\n" . implode("\n", array_slice($errors, 0, 20));
+        if (! empty($errors)) {
+            $message .= "\nErreurs (".count($errors)."):\n".implode("\n", array_slice($errors, 0, 20));
         }
-        if (!empty($warnings)) {
-            $message .= "\nAvertissements (" . count($warnings) . "):\n" . implode("\n", array_slice($warnings, 0, 20));
+        if (! empty($warnings)) {
+            $message .= "\nAvertissements (".count($warnings)."):\n".implode("\n", array_slice($warnings, 0, 20));
         }
 
         return back()->with($dryRun ? 'info' : 'success', $message);
@@ -673,20 +697,15 @@ class AdminPVImportController extends Controller
     protected function dispatchRankRecalculationAfterImport(array $userIds, string $period, bool $entireNetwork = false): array
     {
         if ($entireNetwork) {
-            $userIds = User::query()
-                ->where('is_active', true)
-                ->orderBy('id')
-                ->pluck('id')
-                ->all();
-        } else {
-            $userIds = array_values(array_unique(array_filter($userIds)));
+            return app(NetworkRankRecalculationService::class)->start($period);
         }
+
+        $userIds = array_values(array_unique(array_filter($userIds)));
 
         if ($userIds === []) {
             return ['count' => 0, 'mode' => 'none'];
         }
 
-        // Toujours en synchrone pour éviter la file rank-recalculation (souvent sans worker).
         $this->recalculateSync($userIds, $period);
 
         return ['count' => count($userIds), 'mode' => 'sync'];
@@ -698,7 +717,12 @@ class AdminPVImportController extends Controller
             return '';
         }
 
-        $line = "\n Grades recalculés automatiquement pour {$rankRecalc['count']} membre(s) actifs (immédiat).";
+        if (($rankRecalc['mode'] ?? '') === 'queue') {
+            $line = "\n Recalcul automatique des grades lancé pour {$rankRecalc['count']} membre(s) actifs.";
+            $line .= "\n Les grades se mettent à jour en arrière-plan, sans action manuelle.";
+        } else {
+            $line = "\n Grades recalculés automatiquement pour {$rankRecalc['count']} membre(s) (immédiat).";
+        }
 
         if ($isCurrentMonth === false) {
             $line .= "\n Période {$period} : qualification grade via PVHistory (monthly_pv profil inchangé si mois passé).";
@@ -743,7 +767,7 @@ class AdminPVImportController extends Controller
         string $memberId,
         array &$warnings
     ): void {
-        if (!$updateRank || !is_numeric($rankValue) || $rankValue <= 0 || $rankValue > 20) {
+        if (! $updateRank || ! is_numeric($rankValue) || $rankValue <= 0 || $rankValue > 20) {
             return;
         }
 
@@ -764,11 +788,11 @@ class AdminPVImportController extends Controller
         $rows = [];
 
         if (in_array($extension, ['xlsx', 'xls'])) {
-            if (!class_exists(\PhpOffice\PhpSpreadsheet\IOFactory::class)) {
+            if (! class_exists(IOFactory::class)) {
                 throw new \Exception('PhpSpreadsheet non installé.');
             }
 
-            $spreadsheet = \PhpOffice\PhpSpreadsheet\IOFactory::load($file->getPathname());
+            $spreadsheet = IOFactory::load($file->getPathname());
             $worksheet = $spreadsheet->getActiveSheet();
             $data = $worksheet->toArray(null, true, true, false);
 
@@ -777,19 +801,27 @@ class AdminPVImportController extends Controller
             }
 
             foreach ($data as $row) {
-                if (empty(array_filter($row, fn($v) => $v !== null && $v !== ''))) continue;
+                if (empty(array_filter($row, fn ($v) => $v !== null && $v !== ''))) {
+                    continue;
+                }
                 $rows[] = array_values($row);
             }
         } else {
             $handle = fopen($file->getPathname(), 'r');
-            if (!$handle) throw new \Exception('Impossible d\'ouvrir le fichier');
+            if (! $handle) {
+                throw new \Exception('Impossible d\'ouvrir le fichier');
+            }
 
             $lineNum = 0;
 
             while (($row = fgetcsv($handle, 0, ',')) !== false) {
                 $lineNum++;
-                if ($lineNum <= $skipRows) continue;
-                if (empty(array_filter($row, fn($v) => $v !== null && $v !== ''))) continue;
+                if ($lineNum <= $skipRows) {
+                    continue;
+                }
+                if (empty(array_filter($row, fn ($v) => $v !== null && $v !== ''))) {
+                    continue;
+                }
                 $rows[] = array_values($row);
             }
             fclose($handle);
@@ -803,7 +835,7 @@ class AdminPVImportController extends Controller
         $name = trim($name);
 
         if (empty($name)) {
-            return ['can_create' => false, 'reason' => "Nom vide"];
+            return ['can_create' => false, 'reason' => 'Nom vide'];
         }
 
         if (preg_match('/^MEMBRE \d+$/i', $name)) {
@@ -815,14 +847,14 @@ class AdminPVImportController extends Controller
         }
 
         if (strlen($name) < 5 || str_word_count($name) < 2) {
-            return ['can_create' => false, 'reason' => "Nom invalide (trop court)"];
+            return ['can_create' => false, 'reason' => 'Nom invalide (trop court)'];
         }
 
         $nameLower = strtolower($name);
         if (isset($allNamesSet[$nameLower])) {
             return [
                 'can_create' => false,
-                'reason' => "Nom similaire existe déjà",
+                'reason' => 'Nom similaire existe déjà',
                 'existing' => [
                     'name' => $name,
                     'sponsor_id' => 'N/A',
@@ -848,13 +880,14 @@ class AdminPVImportController extends Controller
 
         $check = $this->canCreateMemberOptimized($sponsorId, $name, $allNamesSet);
 
-        if (!$check['can_create']) {
+        if (! $check['can_create']) {
             $rejectedMembers[] = [
                 'sponsor_id' => $sponsorId,
                 'name' => $name,
                 'reason' => $check['reason'],
                 'existing' => $check['existing'] ?? null,
             ];
+
             return null;
         }
 
@@ -891,7 +924,8 @@ class AdminPVImportController extends Controller
             return $user;
 
         } catch (\Exception $e) {
-            $warnings[] = "Erreur création membre '{$name}' (ID: {$sponsorId}) : " . $e->getMessage();
+            $warnings[] = "Erreur création membre '{$name}' (ID: {$sponsorId}) : ".$e->getMessage();
+
             return null;
         }
     }
@@ -901,10 +935,10 @@ class AdminPVImportController extends Controller
         $base = strtolower(trim($name));
 
         $base = str_replace(
-            ['à','â','ä','á','ã','å','ç','è','é','ê','ë','ì','í','î','ï','ñ','ò','ó','ô','ö','õ','ù','ú','û','ü','ý','ÿ','œ','æ',
-             'À','Â','Ä','Á','Ã','Å','Ç','È','É','Ê','Ë','Ì','Í','Î','Ï','Ñ','Ò','Ó','Ô','Ö','Õ','Ù','Ú','Û','Ü','Ý','Ÿ','Œ','Æ'],
-            ['a','a','a','a','a','a','c','e','e','e','e','i','i','i','i','n','o','o','o','o','o','u','u','u','u','y','y','oe','ae',
-             'a','a','a','a','a','a','c','e','e','e','e','i','i','i','i','n','o','o','o','o','o','u','u','u','u','y','y','oe','ae'],
+            ['à', 'â', 'ä', 'á', 'ã', 'å', 'ç', 'è', 'é', 'ê', 'ë', 'ì', 'í', 'î', 'ï', 'ñ', 'ò', 'ó', 'ô', 'ö', 'õ', 'ù', 'ú', 'û', 'ü', 'ý', 'ÿ', 'œ', 'æ',
+                'À', 'Â', 'Ä', 'Á', 'Ã', 'Å', 'Ç', 'È', 'É', 'Ê', 'Ë', 'Ì', 'Í', 'Î', 'Ï', 'Ñ', 'Ò', 'Ó', 'Ô', 'Ö', 'Õ', 'Ù', 'Ú', 'Û', 'Ü', 'Ý', 'Ÿ', 'Œ', 'Æ'],
+            ['a', 'a', 'a', 'a', 'a', 'a', 'c', 'e', 'e', 'e', 'e', 'i', 'i', 'i', 'i', 'n', 'o', 'o', 'o', 'o', 'o', 'u', 'u', 'u', 'u', 'y', 'y', 'oe', 'ae',
+                'a', 'a', 'a', 'a', 'a', 'a', 'c', 'e', 'e', 'e', 'e', 'i', 'i', 'i', 'i', 'n', 'o', 'o', 'o', 'o', 'o', 'u', 'u', 'u', 'u', 'y', 'y', 'oe', 'ae'],
             $base
         );
 
@@ -915,16 +949,16 @@ class AdminPVImportController extends Controller
         }
 
         if (empty($base)) {
-            $base = 'user' . $sponsorId;
+            $base = 'user'.$sponsorId;
         }
 
-        $email = $base . '@salanggroup.com';
+        $email = $base.'@salanggroup.com';
         $original = $email;
         $counter = 1;
 
         while (User::where('email', $email)->exists()) {
             $parts = explode('@', $original);
-            $email = $parts[0] . $counter . '@' . $parts[1];
+            $email = $parts[0].$counter.'@'.$parts[1];
             $counter++;
         }
 
@@ -936,23 +970,33 @@ class AdminPVImportController extends Controller
         $cleanId = trim((string) $memberId);
         $cleanId = preg_replace('/\s+/', '', $cleanId);
 
-        if ($cleanId === '') return null;
+        if ($cleanId === '') {
+            return null;
+        }
 
         $user = User::where('sponsor_id', $cleanId)->first();
-        if ($user) return $user;
+        if ($user) {
+            return $user;
+        }
 
         if (is_numeric($cleanId)) {
             $user = User::where('id', (int) $cleanId)->first();
-            if ($user) return $user;
+            if ($user) {
+                return $user;
+            }
         }
 
         $user = User::where('sponsor_id', 'LIKE', "%{$cleanId}%")->first();
-        if ($user) return $user;
+        if ($user) {
+            return $user;
+        }
 
         $withoutLeadingZeros = ltrim($cleanId, '0');
         if ($withoutLeadingZeros !== $cleanId && $withoutLeadingZeros !== '') {
             $user = User::where('sponsor_id', $withoutLeadingZeros)->first();
-            if ($user) return $user;
+            if ($user) {
+                return $user;
+            }
         }
 
         return null;
@@ -960,12 +1004,19 @@ class AdminPVImportController extends Controller
 
     private function parsePV($value): ?float
     {
-        if ($value === null || $value === '') return null;
-        if (is_numeric($value)) return (float) $value;
+        if ($value === null || $value === '') {
+            return null;
+        }
+        if (is_numeric($value)) {
+            return (float) $value;
+        }
         $str = trim((string) $value);
         $str = str_replace(',', '.', $str);
         $str = preg_replace('/\s+/', '', $str);
-        if (!is_numeric($str)) return null;
+        if (! is_numeric($str)) {
+            return null;
+        }
+
         return (float) $str;
     }
 
@@ -993,7 +1044,7 @@ class AdminPVImportController extends Controller
 
         DB::beginTransaction();
         try {
-            $date = $period . '-01';
+            $date = $period.'-01';
 
             PVHistory::create([
                 'user_id' => $user->id,
@@ -1032,7 +1083,8 @@ class AdminPVImportController extends Controller
                 'user_id' => $user->id,
                 'error' => $e->getMessage(),
             ]);
-            return back()->with('error', 'Erreur: ' . $e->getMessage());
+
+            return back()->with('error', 'Erreur: '.$e->getMessage());
         }
 
         $this->dispatchRankRecalculationAfterImport([$user->id], $period);
@@ -1040,9 +1092,9 @@ class AdminPVImportController extends Controller
         $user->refresh();
         $user = User::with(['rank', 'parrain'])->find($user->id);
 
-        $message  = "{$amount} PV ajoutés pour {$period} à {$user->name}.\n";
-        $message .= "Mois en cours ? " . ($isCurrentMonth ? "OUI" : "NON") . "\n";
-        $message .= "Grade: " . ($user->rank ?? 'Distributeur') . " (Niv. " . ($user->rank_level ?? 1) . ")";
+        $message = "{$amount} PV ajoutés pour {$period} à {$user->name}.\n";
+        $message .= 'Mois en cours ? '.($isCurrentMonth ? 'OUI' : 'NON')."\n";
+        $message .= 'Grade: '.($user->rank ?? 'Distributeur').' (Niv. '.($user->rank_level ?? 1).')';
         $message .= "\n\nRecalcul effectué immédiatement.";
 
         return redirect()->route('admin.pv.show', $user->id)

@@ -39,8 +39,7 @@ class OrderObserver
         }
 
         try {
-            RecalculateAfterPVImport::dispatch([$order->user_id], MlmPeriod::current())
-                ->onQueue('rank-recalculation');
+            RecalculateAfterPVImport::dispatch([$order->user_id], MlmPeriod::current());
 
             Log::info('Order completed, recalculation dispatched', [
                 'order_id' => $order->id,

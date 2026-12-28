@@ -23,4 +23,15 @@ return [
     |
     */
     'commissions_display_from' => env('MLM_COMMISSIONS_DISPLAY_FROM', '2026-01'),
+
+    /*
+    |--------------------------------------------------------------------------
+    | Recalcul des grades après import PV
+    |--------------------------------------------------------------------------
+    |
+    | Budget temps d'un lot (secondes). La file Flex Laravel Cloud coupe
+    | les jobs vers 90 s : chaque lot doit rester en dessous, puis enchaîner.
+    |
+    */
+    'rank_recalc_time_budget' => (int) env('MLM_RANK_RECALC_TIME_BUDGET', 70),
 ];

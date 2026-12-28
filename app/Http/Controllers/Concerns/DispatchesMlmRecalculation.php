@@ -2,8 +2,8 @@
 
 namespace App\Http\Controllers\Concerns;
 
-use App\Models\User;
 use App\Jobs\RecalculateAfterPVImport;
+use App\Models\User;
 use App\Support\MlmPeriod;
 
 trait DispatchesMlmRecalculation
@@ -15,7 +15,7 @@ trait DispatchesMlmRecalculation
         }
 
         $user = $user instanceof User ? $user : User::find($user);
-        if (!$user) {
+        if (! $user) {
             return;
         }
 
@@ -28,7 +28,6 @@ trait DispatchesMlmRecalculation
             return;
         }
 
-        RecalculateAfterPVImport::dispatch($userIds, MlmPeriod::current())
-            ->onQueue('rank-recalculation');
+        RecalculateAfterPVImport::dispatch($userIds, MlmPeriod::current());
     }
 }

@@ -47,37 +47,13 @@ class RecalculateAfterPVImport implements ShouldQueue
         $period ??= MlmPeriod::current();
 
         try {
-            static::dispatch($userIds, $period)->onQueue('rank-recalculation');
+            static::dispatch($userIds, $period);
         } catch (\Throwable $e) {
-            $missingNamedQueue = str_contains($e->getMessage(), 'Managed queue')
-                || str_contains($e->getMessage(), 'does not exist')
-                || str_contains($e->getMessage(), 'queue connection');
-
-            if (! $missingNamedQueue) {
-                Log::error('Échec dispatch recalcul rang/PV', [
-                    'user_ids' => $userIds,
-                    'period' => $period,
-                    'error' => $e->getMessage(),
-                ]);
-
-                return;
-            }
-
-            Log::warning('Queue rank-recalculation indisponible, repli file par défaut', [
+            Log::error('Échec dispatch recalcul rang/PV', [
                 'user_ids' => $userIds,
                 'period' => $period,
                 'error' => $e->getMessage(),
             ]);
-
-            try {
-                static::dispatch($userIds, $period);
-            } catch (\Throwable $fallback) {
-                Log::error('Échec dispatch recalcul rang/PV', [
-                    'user_ids' => $userIds,
-                    'period' => $period,
-                    'error' => $fallback->getMessage(),
-                ]);
-            }
         }
     }
 

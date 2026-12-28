@@ -523,7 +523,7 @@ class CommissionDistributor
             RecalculateAfterPVImport::dispatch(
                 array_values(array_unique($userIds)),
                 MlmPeriod::current()
-            )->onQueue('rank-recalculation');
+            );
         } catch (\Exception $e) {
             Log::error('Error triggering rank updates', [
                 'buyer_id' => $buyer->id,
