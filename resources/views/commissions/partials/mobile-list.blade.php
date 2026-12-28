@@ -23,10 +23,14 @@
             if ($desc === '') {
                 $desc = 'Commission MLM';
             }
-            $titleText = $showSource ? $sourceName : $typeLabel;
-            $metaSecondary = $showSource
-                ? $typeLabel.' · '.$commission->created_at->format('d/m/Y')
-                : $commission->created_at->format('d/m/Y').' · '.Str::limit($desc, 36);
+            $titleText = $typeKey === 'sponsor'
+                ? $commission->memberHistoryLabel()
+                : ($showSource ? $sourceName : $typeLabel);
+            $metaSecondary = $typeKey === 'sponsor'
+                ? $commission->created_at->format('d/m/Y').' · déjà payé'
+                : ($showSource
+                    ? $typeLabel.' · '.$commission->created_at->format('d/m/Y')
+                    : $commission->created_at->format('d/m/Y').' · '.Str::limit($desc, 36));
         @endphp
         <li>
             <a href="{{ route('commissions.show', $commission) }}"
@@ -45,7 +49,7 @@
                 <div class="commissions-mobile-row__aside">
                     <span class="member-fintech-tx__amount is-credit">+${{ number_format($commission->amount, 2) }}</span>
                     <span class="badge {{ $commission->status == 'paid' ? 'badge-success' : 'badge-warning' }} text-[10px]">
-                        {{ $commission->status == 'paid' ? 'En portefeuille' : 'En attente' }}
+                        {{ $commission->memberPaidStatusLabel() }}
                     </span>
                 </div>
             </a>

@@ -26,7 +26,7 @@
             <div class="flex items-center justify-between mb-3 sm:mb-4">
                 <h3 class="font-semibold text-[var(--text-primary)] text-sm sm:text-base">Informations</h3>
                 <span class="badge {{ $commission->status == 'paid' ? 'badge-success' : 'badge-warning' }} text-[10px] sm:text-xs">
-                    {{ $commission->status == 'paid' ? 'En portefeuille' : 'En attente' }}
+                    {{ $commission->memberPaidStatusLabel() }}
                 </span>
             </div>
 
@@ -130,7 +130,7 @@
         <div class="timeline-item">
             <div class="timeline-dot timeline-dot-success"></div>
             <div>
-                <p class="font-medium text-[var(--text-primary)] text-sm sm:text-base">Créditée en portefeuille</p>
+                <p class="font-medium text-[var(--text-primary)] text-sm sm:text-base">{{ $commission->isCashPaidSponsorship() ? 'Déjà payée' : 'Créditée en portefeuille' }}</p>
                 <p class="text-xs sm:text-sm text-[var(--text-secondary)]">{{ $commission->paid_at?->format('d/m/Y H:i') ?? 'N/A' }}</p>
             </div>
         </div>

@@ -2,11 +2,13 @@
 
 namespace Tests\Feature\MLM;
 
-use App\Models\User;
-use App\Models\Package;
-use App\Models\Order;
-use App\Models\PVHistory;
 use App\Models\CommissionPeriod;
+use App\Models\Order;
+use App\Models\Package;
+use App\Models\PVHistory;
+use App\Models\Transaction;
+use App\Models\User;
+use App\Models\Wallet;
 use App\Notifications\CommissionPaidNotification;
 use App\Services\MLM\CommissionDistributor;
 use App\Support\MlmPeriod;
@@ -52,7 +54,7 @@ class CommissionCalculationTest extends TestCase
         $order = Order::withoutEvents(function () use ($buyer, $package) {
             return Order::create([
                 'user_id' => $buyer->id,
-                'order_number' => 'ORD-' . uniqid(),
+                'order_number' => 'ORD-'.uniqid(),
                 'subtotal' => $package->price,
                 'total' => $package->price,
                 'status' => 'completed',
@@ -87,7 +89,7 @@ class CommissionCalculationTest extends TestCase
         $order = Order::withoutEvents(function () use ($buyer, $package) {
             return Order::create([
                 'user_id' => $buyer->id,
-                'order_number' => 'ORD-' . uniqid(),
+                'order_number' => 'ORD-'.uniqid(),
                 'subtotal' => $package->price,
                 'total' => $package->price,
                 'status' => 'completed',
@@ -158,7 +160,11 @@ class CommissionCalculationTest extends TestCase
             'user_id' => $sponsor->id,
             'from_user_id' => $buyer->id,
             'type' => 'sponsor',
+            'status' => 'paid',
         ]);
+        $wallet = Wallet::query()->where('user_id', $sponsor->id)->first();
+        $this->assertTrue($wallet === null || abs((float) $wallet->balance) < 0.01);
+        $this->assertSame(0, Transaction::query()->where('user_id', $sponsor->id)->where('type', 'commission')->count());
         $this->assertDatabaseMissing('commissions', [
             'from_user_id' => $buyer->id,
             'type' => 'cash_pos',

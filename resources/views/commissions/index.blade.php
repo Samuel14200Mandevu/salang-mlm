@@ -66,7 +66,7 @@
                             <span>Toutes</span>
                         </button>
                         <button type="button" class="users-filter-menu__item" data-commission-filter="paid">
-                            <span>En portefeuille</span>
+                            <span>Payées</span>
                         </button>
                     </div>
                 </div>
@@ -169,7 +169,9 @@
                                     </span>
                                 </td>
                                 <td class="text-[var(--text-secondary)] text-xs sm:text-sm hidden md:table-cell">
-                                    @if(in_array($commission->type, ['indirect', 'leadership', 'sponsor'], true) && $commission->fromUser)
+                                    @if($commission->type === 'sponsor')
+                                        <span class="text-xs font-medium text-[var(--text-primary)]">{{ $commission->memberHistoryLabel() }}</span>
+                                    @elseif(in_array($commission->type, ['indirect', 'leadership'], true) && $commission->fromUser)
                                         <span class="text-xs font-medium text-[var(--text-primary)]">{{ $commission->fromUser->name }}</span>
                                     @elseif($commission->package_id)
                                         <span class="item-badge item-badge-package">Package</span>
@@ -182,7 +184,9 @@
                                     @endif
                                 </td>
                                 <td class="text-[var(--text-secondary)] text-xs sm:text-sm hidden lg:table-cell">
-                                    @if(in_array($commission->type, ['indirect', 'leadership'], true) && $commission->fromUser)
+                                    @if($commission->type === 'sponsor')
+                                        Déjà payé · {{ $commission->fromUser?->name ?? 'filleul' }}
+                                    @elseif(in_array($commission->type, ['indirect', 'leadership'], true) && $commission->fromUser)
                                         Source : {{ Str::limit($commission->fromUser->name, 28) }}
                                     @else
                                         {{ Str::limit($commission->description ?? '-', 30) }}
@@ -193,7 +197,7 @@
                                 </td>
                                 <td>
                                     <span class="badge {{ $commission->status == 'paid' ? 'badge-success' : 'badge-warning' }} text-[10px] sm:text-xs">
-                                        {{ $commission->status == 'paid' ? 'En portefeuille' : 'En attente' }}
+                                        {{ $commission->memberPaidStatusLabel() }}
                                     </span>
                                 </td>
                             </tr>
@@ -352,6 +356,15 @@ const commissionTypes = {
     }
 };
 
+function escapeHtml(value) {
+    return String(value ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+}
+
 function openCommissionDetails(commissionId) {
     fetch('/commissions/' + commissionId + '/json')
         .then(function(response) {
@@ -376,7 +389,10 @@ function displayCommissionDetails(commission) {
     const typeInfo = commissionTypes[commission.type] || commissionTypes.direct;
     
     const statusClass = commission.status === 'paid' ? 'success' : 'warning';
-    const statusLabel = commission.status === 'paid' ? 'En portefeuille' : 'En attente';
+    const statusLabel = commission.status_label
+        || (commission.status === 'paid'
+            ? (commission.type === 'sponsor' ? 'Déjà payé' : 'En portefeuille')
+            : 'En attente');
     
     // Récupérer les informations de l'item (package ou produit)
     const itemType = commission.item_type || 'unknown';
@@ -439,13 +455,17 @@ function displayCommissionDetails(commission) {
     // Construire la formule de calcul avec les vraies valeurs
     let calculationHtml = '';
     if (commission.type === 'sponsor') {
+        const isFixed = Number(commission.percentage || 0) <= 0;
         const priceValue = itemPrice > 0 ? itemPrice : 'Prix';
+        const fromName = escapeHtml(commission.from_user || '');
+        const historyLabel = escapeHtml(commission.history_label || 'Commission de parrainage');
+        const amountLabel = escapeHtml(commission.amount || '');
         calculationHtml = `
             <div class="calculation-box">
-                <div class="calc-label">Calcul du Sponsor Bonus</div>
-                <div class="calc-formula">${priceValue}$ × 30%</div>
-                <div class="calc-result">= $${commission.amount}</div>
-                ${itemPrice > 0 ? `<div style="font-size:0.65rem;color:var(--text-tertiary);margin-top:0.25rem;">Basé sur le prix de l'item</div>` : ''}
+                <div class="calc-label">${historyLabel}</div>
+                <div class="calc-formula">${isFixed ? `Montant fixe ${amountLabel}$` : `${escapeHtml(priceValue)}$ × 30%`}</div>
+                <div class="calc-result">= $${amountLabel}</div>
+                <div style="font-size:0.65rem;color:var(--text-tertiary);margin-top:0.25rem;">Déjà payé${fromName ? ' · de ' + fromName : ''}</div>
             </div>
         `;
     } else if (commission.type === 'direct') {

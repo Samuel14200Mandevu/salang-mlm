@@ -1,11 +1,11 @@
 <?php
+
 // app/Http/Controllers/CommissionController.php
 
 namespace App\Http\Controllers;
 
+use App\Http\Controllers\Concerns\GeneratesPdfSafely;
 use App\Models\Commission;
-use App\Models\User;
-use App\Models\Package;
 use App\Models\CommissionPeriod;
 use App\Models\Withdrawal;
 use App\Services\MLM\MemberCommissionDetailedPdfService;
@@ -14,12 +14,10 @@ use App\Services\MLM\UserCommissionDisplayService;
 use App\Services\WalletCommissionBreakdown;
 use App\Support\CareerQualificationPrizes;
 use App\Support\MemberNavContext;
+use Barryvdh\DomPDF\Facade\Pdf as PDF;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Log;
-use App\Http\Controllers\Concerns\GeneratesPdfSafely;
-use Barryvdh\DomPDF\Facade\Pdf as PDF;
 
 class CommissionController extends Controller
 {
@@ -86,7 +84,7 @@ class CommissionController extends Controller
             $query->whereIn('type', $allowedTypes);
         }
 
-        // Les pending ne sont jamais exposés aux membres (uniquement après envoi portefeuille).
+        // Les pending restent masqués. Le parrainage cash déjà payé est visible dans l’historique.
 
         if ($bonusMonth !== '') {
             $query->where('period', $bonusMonth);
@@ -138,13 +136,14 @@ class CommissionController extends Controller
                     'global' => 'purple',
                     'consumer' => 'teal',
                 ];
+
                 return [
                     $item->type => [
                         'total' => (float) $item->total,
                         'count' => $item->count,
                         'label' => $labels[$item->type] ?? ucfirst($item->type),
                         'color' => $colors[$item->type] ?? 'secondary',
-                    ]
+                    ],
                 ];
             });
 
@@ -311,12 +310,12 @@ class CommissionController extends Controller
     public function getJsonDetails($id)
     {
         $user = Auth::user();
-        
+
         $commission = Commission::with(['fromUser', 'package', 'product', 'period', 'order'])
             ->where('user_id', $user->id)
             ->visibleToMember()
             ->findOrFail($id);
-        
+
         // PV / prix : bonus direct = PV perso de la période (pv_used) × taux grade
         $pv = 0;
         $price = 0;
@@ -333,7 +332,7 @@ class CommissionController extends Controller
             $price = $commission->package->price ?? 0;
             $itemName = $commission->package->name ?? 'N/A';
             $itemType = 'package';
-            
+
             if ($commission->order) {
                 $orderItem = $commission->order->items()
                     ->where('package_id', $commission->package_id)
@@ -347,7 +346,7 @@ class CommissionController extends Controller
             $price = $commission->product->price ?? 0;
             $itemName = $commission->product->name ?? 'N/A';
             $itemType = 'product';
-            
+
             if ($commission->order) {
                 $orderItem = $commission->order->items()
                     ->where('product_id', $commission->product_id)
@@ -359,7 +358,7 @@ class CommissionController extends Controller
         } elseif ((float) ($commission->pv_used ?? 0) > 0) {
             $pv = (float) $commission->pv_used;
         }
-        
+
         // Si le prix n'est pas trouvé, essayer de l'extraire de la description
         if ($price == 0 && $commission->description) {
             preg_match('/achat de ([^\(]+)\(?(\d+)?\)?/', $commission->description, $matches);
@@ -367,12 +366,12 @@ class CommissionController extends Controller
                 $price = (float) $matches[2];
             }
         }
-        
+
         // Si toujours pas de prix, estimer à partir du montant pour sponsor
         if ($price == 0 && $commission->type === 'sponsor' && $commission->percentage > 0) {
             $price = ($commission->amount / $commission->percentage) * 100;
         }
-        
+
         $isPersonalDirect = $commission->type === 'direct'
             && (
                 (int) ($commission->from_user_id ?? 0) === (int) $user->id
@@ -401,6 +400,8 @@ class CommissionController extends Controller
             'period' => $commission->period ?? 'N/A',
             'description' => $commission->description ?? '',
             'status' => $commission->status,
+            'status_label' => $commission->memberPaidStatusLabel(),
+            'history_label' => $commission->memberHistoryLabel(),
             'created_at' => $commission->created_at->format('d/m/Y H:i'),
             'formula' => $this->getFormulaForCommission($commission, $pv, $price),
         ]);
@@ -414,28 +415,32 @@ class CommissionController extends Controller
         switch ($commission->type) {
             case 'sponsor':
                 if ($price > 0) {
-                    return 'Prix de l\'item (' . $price . '$) × 30%';
+                    return 'Prix de l\'item ('.$price.'$) × 30%';
                 }
-                return 'Montant fixe : ' . $commission->amount . '$';
+
+                return 'Montant fixe : '.$commission->amount.'$';
             case 'direct':
                 if ($pv > 0 && $commission->percentage) {
                     return 'PV personnels du mois ('.$pv.' PV) × taux MLM du grade ('.($commission->percentage ?? 'N/A').'%)';
                 }
+
                 return 'PV personnels × taux MLM du grade = '.$commission->amount.'$';
             case 'indirect':
                 if ($pv > 0 && $commission->percentage) {
-                    return 'PV (' . $pv . ' PV) × Différence (' . ($commission->percentage ?? 'N/A') . '%)';
+                    return 'PV ('.$pv.' PV) × Différence ('.($commission->percentage ?? 'N/A').'%)';
                 }
-                return 'Montant : ' . $commission->amount . '$';
+
+                return 'Montant : '.$commission->amount.'$';
             case 'leadership':
                 if ($pv > 0 && $commission->percentage) {
-                    return 'PV (' . $pv . ' PV) × Leadership (' . ($commission->percentage ?? 'N/A') . '%)';
+                    return 'PV ('.$pv.' PV) × Leadership ('.($commission->percentage ?? 'N/A').'%)';
                 }
-                return 'Montant : ' . $commission->amount . '$';
+
+                return 'Montant : '.$commission->amount.'$';
             case 'retail':
                 return 'Vente × 25%';
             default:
-                return 'Montant : ' . $commission->amount . '$';
+                return 'Montant : '.$commission->amount.'$';
         }
     }
 
@@ -471,13 +476,14 @@ class CommissionController extends Controller
                     'global' => 'purple',
                     'consumer' => 'teal',
                 ];
+
                 return [
                     $item->type => [
                         'total' => (float) $item->total,
                         'count' => $item->count,
                         'label' => $labels[$item->type] ?? ucfirst($item->type),
                         'color' => $colors[$item->type] ?? 'secondary',
-                    ]
+                    ],
                 ];
             });
 
@@ -509,7 +515,7 @@ class CommissionController extends Controller
             ->orderBy('total', 'desc')
             ->limit(5)
             ->get()
-            ->map(function($item) {
+            ->map(function ($item) {
                 return [
                     'name' => $item->fromUser?->name ?? 'Unknown',
                     'total' => (float) $item->total,
@@ -550,20 +556,20 @@ class CommissionController extends Controller
             ->orderBy('created_at', 'desc')
             ->get();
 
-        $filename = 'commissions_' . date('Y-m-d') . '.csv';
+        $filename = 'commissions_'.date('Y-m-d').'.csv';
 
         $headers = [
             'Content-Type' => 'text/csv',
             'Content-Disposition' => "attachment; filename=\"$filename\"",
         ];
 
-        $callback = function() use ($commissions) {
+        $callback = function () use ($commissions) {
             $file = fopen('php://output', 'w');
             fprintf($file, chr(0xEF).chr(0xBB).chr(0xBF));
 
             fputcsv($file, [
                 'ID', 'Type', 'Amount', 'Rate (%)', 'Status',
-                'Period', 'Description', 'From', 'Item', 'PV', 'Price', 'Date'
+                'Period', 'Description', 'From', 'Item', 'PV', 'Price', 'Date',
             ]);
 
             foreach ($commissions as $commission) {
@@ -583,7 +589,7 @@ class CommissionController extends Controller
                     $itemName,
                     $itemPV,
                     $itemPrice,
-                    $commission->created_at->format('Y-m-d H:i:s')
+                    $commission->created_at->format('Y-m-d H:i:s'),
                 ]);
             }
 
@@ -677,13 +683,14 @@ class CommissionController extends Controller
                     'global' => 'purple',
                     'consumer' => 'teal',
                 ];
+
                 return [
                     $item->type => [
                         'total' => (float) $item->total,
                         'count' => $item->count,
                         'label' => $labels[$item->type] ?? ucfirst($item->type),
                         'color' => $colors[$item->type] ?? 'secondary',
-                    ]
+                    ],
                 ];
             });
 

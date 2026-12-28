@@ -1,19 +1,21 @@
 <?php
+
 // app/Services/MLM/CommissionDistributor.php
 
 namespace App\Services\MLM;
 
-use App\Models\User;
-use App\Models\Package;
-use App\Models\Product;
-use App\Models\PVHistory;
+use App\Jobs\RecalculateAfterPVImport;
 use App\Models\Commission;
 use App\Models\CommissionHistory;
 use App\Models\CommissionPeriod;
+use App\Models\Order;
+use App\Models\Package;
+use App\Models\Product;
+use App\Models\PVHistory;
+use App\Models\User;
 use App\Models\Wallet;
-use App\Jobs\RecalculateAfterPVImport;
+use App\Notifications\CommissionPaidNotification;
 use App\Support\MlmPeriod;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 
 /**
@@ -55,72 +57,110 @@ class CommissionDistributor
 
     private function getItemData($item)
     {
-        if ($item instanceof Package || $item instanceof Product) return $item;
+        if ($item instanceof Package || $item instanceof Product) {
+            return $item;
+        }
 
         if (is_array($item)) {
             $type = $item['type'] ?? null;
             $id = $item['id'] ?? null;
-            if ($type === 'package' && $id) return Package::find($id);
-            if ($type === 'product' && $id) return Product::find($id);
+            if ($type === 'package' && $id) {
+                return Package::find($id);
+            }
+            if ($type === 'product' && $id) {
+                return Product::find($id);
+            }
         }
+
         return null;
     }
 
     private function getItemPV($item): int
     {
-        if ($item instanceof Package || $item instanceof Product) return $item->pv_value ?? 0;
-        if (is_array($item)) return $item['pv_value'] ?? 0;
+        if ($item instanceof Package || $item instanceof Product) {
+            return $item->pv_value ?? 0;
+        }
+        if (is_array($item)) {
+            return $item['pv_value'] ?? 0;
+        }
+
         return 0;
     }
 
     private function getItemPrice($item): float
     {
-        if ($item instanceof Package || $item instanceof Product) return $item->price ?? 0;
-        if (is_array($item)) return $item['price'] ?? 0;
+        if ($item instanceof Package || $item instanceof Product) {
+            return $item->price ?? 0;
+        }
+        if (is_array($item)) {
+            return $item['price'] ?? 0;
+        }
+
         return 0;
     }
 
     private function getItemName($item): string
     {
-        if ($item instanceof Package || $item instanceof Product) return $item->name ?? 'Item';
-        if (is_array($item)) return $item['name'] ?? 'Item';
+        if ($item instanceof Package || $item instanceof Product) {
+            return $item->name ?? 'Item';
+        }
+        if (is_array($item)) {
+            return $item['name'] ?? 'Item';
+        }
+
         return 'Item';
     }
 
     private function getItemType($item): string
     {
-        if ($item instanceof Package) return 'package';
-        if ($item instanceof Product) return 'product';
-        if (is_array($item)) return $item['type'] ?? 'unknown';
+        if ($item instanceof Package) {
+            return 'package';
+        }
+        if ($item instanceof Product) {
+            return 'product';
+        }
+        if (is_array($item)) {
+            return $item['type'] ?? 'unknown';
+        }
+
         return 'unknown';
     }
 
     private function getItemId($item): ?int
     {
-        if ($item instanceof Package || $item instanceof Product) return $item->id;
-        if (is_array($item)) return $item['id'] ?? null;
+        if ($item instanceof Package || $item instanceof Product) {
+            return $item->id;
+        }
+        if (is_array($item)) {
+            return $item['id'] ?? null;
+        }
+
         return null;
     }
 
     private function getSourceFromOrder(int $orderId): string
     {
-        $order = \App\Models\Order::find($orderId);
+        $order = Order::find($orderId);
+
         return $order ? $order->source : 'unknown';
     }
 
     private function getCommissionAmountFromOrder(int $orderId): float
     {
-        $order = \App\Models\Order::find($orderId);
-        if (!$order) return 0;
+        $order = Order::find($orderId);
+        if (! $order) {
+            return 0;
+        }
         if (isset($order->metadata['commission_amount'])) {
             return (float) $order->metadata['commission_amount'];
         }
+
         return 0;
     }
 
     private function isCashierAdhesionOrder(int $orderId): bool
     {
-        $order = \App\Models\Order::find($orderId);
+        $order = Order::find($orderId);
 
         return $order && ! empty($order->metadata['cashier_registration']);
     }
@@ -136,7 +176,9 @@ class CommissionDistributor
             ->where('type', 'sponsor')
             ->exists();
 
-        if ($inCommissions) return true;
+        if ($inCommissions) {
+            return true;
+        }
 
         return CommissionHistory::where('user_id', $sponsor->id)
             ->where('from_user_id', $buyer->id)
@@ -159,8 +201,12 @@ class CommissionDistributor
         ];
         $req = $requirements[$rankLevel] ?? ['personal' => 0, 'group' => 0];
 
-        if (($user->monthly_pv ?? 0) < $req['personal']) return false;
-        if ($req['group'] > 0 && ($user->team_pv ?? 0) < $req['group']) return false;
+        if (($user->monthly_pv ?? 0) < $req['personal']) {
+            return false;
+        }
+        if ($req['group'] > 0 && ($user->team_pv ?? 0) < $req['group']) {
+            return false;
+        }
 
         return true;
     }
@@ -192,17 +238,19 @@ class CommissionDistributor
         $commissions = [];
 
         $itemData = $this->getItemData($item);
-        if (!$itemData) return $commissions;
+        if (! $itemData) {
+            return $commissions;
+        }
 
-        $itemType   = $this->getItemType($item);
-        $isPackage  = ($itemType === 'package');
-        $itemPV     = $this->getItemPV($item);
-        $sponsor    = $buyer->parrain;
+        $itemType = $this->getItemType($item);
+        $isPackage = ($itemType === 'package');
+        $itemPV = $this->getItemPV($item);
+        $sponsor = $buyer->parrain;
 
-        $source       = $this->getSourceFromOrder($orderId);
+        $source = $this->getSourceFromOrder($orderId);
         $isCashierAdhesion = $this->isCashierAdhesionOrder($orderId);
-        $isPosSource  = ($source === 'pos') && ! $isCashierAdhesion;
-        $isMlmSource  = in_array($source, ['mlm', 'web', 'online', 'membership'], true)
+        $isPosSource = ($source === 'pos') && ! $isCashierAdhesion;
+        $isMlmSource = in_array($source, ['mlm', 'web', 'online', 'membership'], true)
             || $isCashierAdhesion;
 
         // ══════════════════════════════════════════════════════════
@@ -241,22 +289,22 @@ class CommissionDistributor
             if ($commissionAmount > 0
                 && ! Commission::where('order_id', $orderId)->where('type', 'cash_pos')->exists()) {
                 $commission = Commission::create([
-                    'user_id'              => $sponsor->id,
-                    'from_user_id'         => $buyer->id,
+                    'user_id' => $sponsor->id,
+                    'from_user_id' => $buyer->id,
                     'commission_period_id' => $period->id,
-                    'period'               => $period->period,
-                    'type'                 => 'cash_pos',
-                    'source'               => 'pos',
-                    'amount'               => $commissionAmount,
-                    'percentage'           => 0,
-                    'description'          => "Commission CASH POS (\${$commissionAmount}) - Achat POS par {$buyer->name}",
-                    'order_id'             => $orderId,
-                    'package_id'           => $isPackage ? $this->getItemId($item) : null,
-                    'product_id'           => !$isPackage ? $this->getItemId($item) : null,
-                    'generation'           => 0,
-                    'calculation_type'     => 'automatic',
-                    'status'               => 'paid',
-                    'paid_at'              => now(),
+                    'period' => $period->period,
+                    'type' => 'cash_pos',
+                    'source' => 'pos',
+                    'amount' => $commissionAmount,
+                    'percentage' => 0,
+                    'description' => "Commission CASH POS (\${$commissionAmount}) - Achat POS par {$buyer->name}",
+                    'order_id' => $orderId,
+                    'package_id' => $isPackage ? $this->getItemId($item) : null,
+                    'product_id' => ! $isPackage ? $this->getItemId($item) : null,
+                    'generation' => 0,
+                    'calculation_type' => 'automatic',
+                    'status' => 'paid',
+                    'paid_at' => now(),
                 ]);
                 $this->creditPaidCommission($commission);
                 $commissions[] = $commission;
@@ -270,15 +318,17 @@ class CommissionDistributor
 
             // --- Sponsor Bonus (1 seule fois par filleul) ---
             if ($isPackage && $sponsor->is_active
-                && !$this->hasReceivedSponsorBonus($sponsor, $buyer)) {
+                && ! $this->hasReceivedSponsorBonus($sponsor, $buyer)) {
                 $sponsorBonus = $this->calculateSponsorBonus($buyer, $itemData, $orderId, $period);
-                if ($sponsorBonus) $commissions[] = $sponsorBonus;
+                if ($sponsorBonus) {
+                    $commissions[] = $sponsorBonus;
+                }
             }
 
             // ❌ Direct / Indirect / Leadership : RETIRÉS
             //    → Calculés en fin de période par PeriodCommissionCalculator
 
-            if (!$commissionsOnly) {
+            if (! $commissionsOnly) {
                 $this->triggerRankUpdates($buyer);
             }
         }
@@ -309,12 +359,12 @@ class CommissionDistributor
             }
 
             $history = PVHistory::create([
-                'user_id'    => $buyer->id,
-                'amount'     => $itemPV,
-                'date'       => now()->toDateString(),
-                'period'     => $period->period,
-                'type'       => 'personal',
-                'notes'      => "Commande #{$orderId} - " . $this->getItemName($item) . " (source: {$source})",
+                'user_id' => $buyer->id,
+                'amount' => $itemPV,
+                'date' => now()->toDateString(),
+                'period' => $period->period,
+                'type' => 'personal',
+                'notes' => "Commande #{$orderId} - ".$this->getItemName($item)." (source: {$source})",
                 'created_by' => auth()->id() ?? $buyer->id,
             ]);
             $history->order_id = $orderId;
@@ -322,9 +372,9 @@ class CommissionDistributor
             $history->saveQuietly();
         } catch (\Exception $e) {
             Log::error('Erreur enregistrement PVHistory', [
-                'user_id'  => $buyer->id,
+                'user_id' => $buyer->id,
                 'order_id' => $orderId,
-                'error'    => $e->getMessage(),
+                'error' => $e->getMessage(),
             ]);
         }
     }
@@ -336,10 +386,16 @@ class CommissionDistributor
     private function calculateSponsorBonus(User $buyer, $item, $orderId, CommissionPeriod $period): ?Commission
     {
         $sponsor = $buyer->parrain;
-        if (!$sponsor || !$sponsor->is_active) return null;
+        if (! $sponsor || ! $sponsor->is_active) {
+            return null;
+        }
 
-        if ($this->getItemType($item) !== 'package') return null;
-        if ($this->hasReceivedSponsorBonus($sponsor, $buyer)) return null;
+        if ($this->getItemType($item) !== 'package') {
+            return null;
+        }
+        if ($this->hasReceivedSponsorBonus($sponsor, $buyer)) {
+            return null;
+        }
 
         // rank_level colonne / accessor — ne pas dépendre seul de rank_id (sinon défaut = 1 → $10)
         $rankLevel = (int) ($sponsor->rank_level ?: 1);
@@ -347,47 +403,56 @@ class CommissionDistributor
             $rankLevel = 1;
         }
 
-        if (!$this->checkPVConditions($sponsor, $rankLevel)) return null;
+        if (! $this->checkPVConditions($sponsor, $rankLevel)) {
+            return null;
+        }
 
-        $itemName  = $this->getItemName($item);
         $itemPrice = $this->getItemPrice($item);
-        $itemId    = $this->getItemId($item);
-        $itemData  = $item instanceof Package ? $item : $this->getItemData($item);
-        $package   = $itemData instanceof Package ? $itemData : null;
+        $itemId = $this->getItemId($item);
+        $itemData = $item instanceof Package ? $item : $this->getItemData($item);
+        $package = $itemData instanceof Package ? $itemData : null;
 
         // Starter $30 → $10 fixe ; tout autre package → 30 % (indépendant du grade)
         if ($package instanceof Package && $package->isFixedSponsorBonusPackage()) {
             $amount = 10;
             $percentage = 0;
-            $description = "Sponsor bonus (10\$ fixe) pour activation de {$buyer->name} avec {$itemName}";
         } else {
             $amount = $itemPrice * 0.30;
             $percentage = 30;
-            $description = "Sponsor bonus (30%) pour activation de {$buyer->name} avec {$itemName}";
         }
 
+        $description = "Commission de parrainage de {$buyer->name}";
+
         $commission = Commission::create([
-            'user_id'              => $sponsor->id,
-            'from_user_id'         => $buyer->id,
+            'user_id' => $sponsor->id,
+            'from_user_id' => $buyer->id,
             'commission_period_id' => $period->id,
-            'period'               => $period->period,
-            'type'                 => 'sponsor',
-            'source'               => 'mlm',
-            'amount'               => $amount,
-            'percentage'           => $percentage,
-            'description'          => $description,
-            'order_id'             => $orderId,
-            'package_id'           => $itemId,
-            'product_id'           => null,
-            'generation'           => 1,
-            'calculation_type'     => 'automatic',
-            'status'               => 'paid',
-            'paid_at'              => now(),
+            'period' => $period->period,
+            'type' => 'sponsor',
+            'source' => 'mlm',
+            'amount' => $amount,
+            'percentage' => $percentage,
+            'description' => $description,
+            'order_id' => $orderId,
+            'package_id' => $itemId,
+            'product_id' => null,
+            'generation' => 1,
+            'calculation_type' => 'automatic',
+            'status' => 'paid',
+            'paid_at' => now(),
         ]);
 
-        $this->creditPaidCommission($commission);
+        $this->settleSponsorCash($commission);
 
         return $commission;
+    }
+
+    /**
+     * Parrainage déjà versé en cash : historique payé, sans crédit portefeuille.
+     */
+    private function settleSponsorCash(Commission $commission): void
+    {
+        $this->notifyCommissionCredited($commission);
     }
 
     private function creditPaidCommission(Commission $commission): void
@@ -422,7 +487,7 @@ class CommissionDistributor
                 return;
             }
 
-            $beneficiary->notifyNow(new \App\Notifications\CommissionPaidNotification(
+            $beneficiary->notifyNow(new CommissionPaidNotification(
                 (float) $commission->amount,
                 (string) $commission->type,
                 (int) $commission->id
@@ -448,7 +513,7 @@ class CommissionDistributor
             $depth = 0;
             $processed = [];
 
-            while ($current && $depth < 13 && !in_array($current->id, $processed)) {
+            while ($current && $depth < 13 && ! in_array($current->id, $processed)) {
                 $processed[] = $current->id;
                 $userIds[] = $current->id;
                 $current = $current->parrain;
@@ -462,7 +527,7 @@ class CommissionDistributor
         } catch (\Exception $e) {
             Log::error('Error triggering rank updates', [
                 'buyer_id' => $buyer->id,
-                'error'    => $e->getMessage(),
+                'error' => $e->getMessage(),
             ]);
         }
     }
@@ -483,8 +548,9 @@ class CommissionDistributor
         }
 
         $period = CommissionPeriod::getCurrentPeriod();
-        if (!$period) {
+        if (! $period) {
             Log::error('Aucune période de commission trouvée');
+
             return [];
         }
 
