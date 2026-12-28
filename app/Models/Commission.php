@@ -1,8 +1,10 @@
 <?php
+
 // app/Models/Commission.php
 
 namespace App\Models;
 
+use App\Support\MlmPeriod;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 
@@ -17,7 +19,7 @@ class Commission extends Model
         'commission_period_id',
         'period',
         'type',
-        'source', 
+        'source',
         'amount',
         'percentage',
         'pv_used',
@@ -99,8 +101,9 @@ class Commission extends Model
     }
 
     /**
-     * Bonus visibles côté membre : période non masquée + déjà crédités au portefeuille.
+     * Bonus visibles côté membre : période non masquée + déjà payés.
      * Les lignes pending (calculées mais pas encore envoyées) restent réservées à la caisse.
+     * Parrainage d’adhésion : déjà payé en cash, visible dans l’historique sans crédit portefeuille.
      * Profit POS cash (payé au guichet) : visible même sans FK commission_period_id.
      */
     public function scopeVisibleToMember($query)
@@ -121,7 +124,7 @@ class Commission extends Model
      */
     public function scopeDisplayablePeriod($query)
     {
-        $from = \App\Support\MlmPeriod::displayFrom();
+        $from = MlmPeriod::displayFrom();
 
         return $query->where(function ($q) use ($from) {
             $q->whereNull('period')
@@ -272,6 +275,7 @@ class Commission extends Model
             'global' => 'Bonus global',
             'consumer' => 'Bonus consommateur',
         ];
+
         return $labels[$this->type] ?? ucfirst($this->type);
     }
 
@@ -283,7 +287,38 @@ class Commission extends Model
             'approved' => 'Approuvé',
             'cancelled' => 'Annulé',
         ];
+
         return $labels[$this->status] ?? ucfirst($this->status);
+    }
+
+    /**
+     * Parrainage d’adhésion : déjà payé en cash, hors portefeuille.
+     */
+    public function isCashPaidSponsorship(): bool
+    {
+        return $this->type === 'sponsor' && $this->status === 'paid';
+    }
+
+    public function memberPaidStatusLabel(): string
+    {
+        if ($this->status !== 'paid') {
+            return $this->status === 'pending' ? 'En attente' : (string) $this->status_label;
+        }
+
+        return $this->isCashPaidSponsorship() ? 'Déjà payé' : 'En portefeuille';
+    }
+
+    public function memberHistoryLabel(): string
+    {
+        if ($this->type === 'sponsor') {
+            $name = trim((string) ($this->fromUser?->name ?? ''));
+
+            return $name !== ''
+                ? 'Commission de parrainage de '.$name
+                : 'Commission de parrainage';
+        }
+
+        return (string) ($this->type_label ?: 'Commission');
     }
 
     public function getStatusColorAttribute()
@@ -294,6 +329,7 @@ class Commission extends Model
             'approved' => 'success',
             'cancelled' => 'danger',
         ];
+
         return $colors[$this->status] ?? 'neutral';
     }
 
@@ -308,6 +344,7 @@ class Commission extends Model
             'global' => 'gold',
             'consumer' => 'teal',
         ];
+
         return $colors[$this->type] ?? 'gray';
     }
 
@@ -322,6 +359,7 @@ class Commission extends Model
             'global' => '',
             'consumer' => '',
         ];
+
         return $icons[$this->type] ?? '';
     }
 
@@ -332,6 +370,7 @@ class Commission extends Model
             'mlm' => 'Réseau MLM',
             'pos' => 'Vente POS (CASH)',
         ];
+
         return $labels[$this->source] ?? ucfirst($this->source);
     }
 
@@ -342,12 +381,13 @@ class Commission extends Model
             'pos' => 'badge-success',
         ];
         $color = $colors[$this->source] ?? 'badge-neutral';
-        return '<span class="badge ' . $color . '">' . $this->source_label . '</span>';
+
+        return '<span class="badge '.$color.'">'.$this->source_label.'</span>';
     }
 
     public function getFormattedAmountAttribute()
     {
-        return '$' . number_format($this->amount, 2);
+        return '$'.number_format($this->amount, 2);
     }
 
     public function getItemNameAttribute()
@@ -355,11 +395,11 @@ class Commission extends Model
         if ($this->package_id && $this->package) {
             return $this->package->name;
         }
-        
+
         if ($this->product_id && $this->product) {
             return $this->product->name;
         }
-        
+
         return 'N/A';
     }
 
@@ -368,11 +408,11 @@ class Commission extends Model
         if ($this->package_id) {
             return 'package';
         }
-        
+
         if ($this->product_id) {
             return 'product';
         }
-        
+
         return 'unknown';
     }
 
@@ -381,34 +421,34 @@ class Commission extends Model
         if ($this->package_id) {
             return 'Package';
         }
-        
+
         if ($this->product_id) {
             return 'Produit';
         }
-        
+
         return 'N/A';
     }
 
     public function getDescriptionWithDetailsAttribute()
     {
         $desc = $this->description;
-        
+
         if ($this->fromUser) {
-            $desc .= " (de " . $this->fromUser->name . ")";
+            $desc .= ' (de '.$this->fromUser->name.')';
         }
-        
+
         if ($this->generation) {
-            $desc .= " - Génération " . $this->generation;
+            $desc .= ' - Génération '.$this->generation;
         }
-        
+
         if ($this->package_id && $this->package) {
-            $desc .= " - Package: " . $this->package->name;
+            $desc .= ' - Package: '.$this->package->name;
         }
-        
+
         if ($this->product_id && $this->product) {
-            $desc .= " - Produit: " . $this->product->name;
+            $desc .= ' - Produit: '.$this->product->name;
         }
-        
+
         return $desc;
     }
 
@@ -461,12 +501,12 @@ class Commission extends Model
 
     public function isForPackage()
     {
-        return !is_null($this->package_id);
+        return ! is_null($this->package_id);
     }
 
     public function isForProduct()
     {
-        return !is_null($this->product_id);
+        return ! is_null($this->product_id);
     }
 
     public function isSponsor()
@@ -527,12 +567,12 @@ class Commission extends Model
 
     public function getAmountFormattedAttribute()
     {
-        return '$' . number_format($this->amount, 2);
+        return '$'.number_format($this->amount, 2);
     }
 
     public function getPercentageFormattedAttribute()
     {
-        return $this->percentage ? $this->percentage . '%' : 'N/A';
+        return $this->percentage ? $this->percentage.'%' : 'N/A';
     }
 
     public function getCreatedAtFormattedAttribute()
@@ -554,14 +594,15 @@ class Commission extends Model
             'cancelled' => 'danger',
         ];
         $color = $colors[$this->status] ?? 'secondary';
-        
-        return '<span class="badge badge-' . $color . '">' . $this->status_label . '</span>';
+
+        return '<span class="badge badge-'.$color.'">'.$this->status_label.'</span>';
     }
 
     public function getTypeBadgeAttribute()
     {
         $color = $this->type_color;
-        return '<span class="badge badge-' . $color . '">' . $this->type_icon . ' ' . $this->type_label . '</span>';
+
+        return '<span class="badge badge-'.$color.'">'.$this->type_icon.' '.$this->type_label.'</span>';
     }
 
     public function getDetailsAttribute()

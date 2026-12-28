@@ -52,9 +52,11 @@
                         'count' => 0,
                     ];
                     $row['value_text'] = '$'.number_format((float) ($row['total'] ?? 0), 2);
-                    $row['meta'] = $key === 'cash_pos'
-                        ? ((int) ($row['count'] ?? 0)).' ligne(s) · cash inclus'
-                        : ((int) ($row['count'] ?? 0)).' ligne(s)';
+                    $row['meta'] = match ($key) {
+                        'cash_pos' => ((int) ($row['count'] ?? 0)).' ligne(s) · cash inclus',
+                        'sponsor' => ((int) ($row['count'] ?? 0)).' ligne(s) · déjà payé',
+                        default => ((int) ($row['count'] ?? 0)).' ligne(s)',
+                    };
                 }
                 $isActive = ! $isCareer && $selectedType === $key;
             @endphp

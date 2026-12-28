@@ -2,27 +2,27 @@
 
 namespace App\Models;
 
-
-use App\Models\UserPvBalance;
+use App\Jobs\RecalculateAfterPVImport;
 use App\Notifications\VerifyEmail;
+use App\Services\MLM\AdvancedRankCalculator;
+use App\Services\MLM\TeamPVCalculator;
 use App\Support\MlmPeriod;
 use Illuminate\Contracts\Auth\MustVerifyEmail;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
-use Laravel\Sanctum\HasApiTokens;
-use Spatie\Permission\Traits\HasRoles;
+use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
-use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Schema;
-use App\Services\MLM\AdvancedRankCalculator;
-use App\Services\MLM\TeamPVCalculator;
-use App\Jobs\RecalculateAfterPVImport;
+use Laravel\Sanctum\HasApiTokens;
+use Spatie\Permission\Traits\HasRoles;
 
 class User extends Authenticatable implements MustVerifyEmail
 {
-    use HasApiTokens, HasFactory, Notifiable, HasRoles;
+    use HasApiTokens, HasFactory, HasRoles, Notifiable;
 
     protected $table = 'users';
 
@@ -138,7 +138,7 @@ class User extends Authenticatable implements MustVerifyEmail
                     }
                 }
 
-                if (!$hasChange) {
+                if (! $hasChange) {
                     return;
                 }
 
@@ -222,7 +222,7 @@ class User extends Authenticatable implements MustVerifyEmail
 
     public function pvBalance()
     {
-        return $this->hasOne(\App\Models\UserPvBalance::class);
+        return $this->hasOne(UserPvBalance::class);
     }
 
     /**
@@ -326,8 +326,8 @@ class User extends Authenticatable implements MustVerifyEmail
     public function higherRanks()
     {
         return $this->belongsToMany(HigherRank::class, 'user_higher_ranks')
-                    ->withPivot('achieved_at', 'period')
-                    ->withTimestamps();
+            ->withPivot('achieved_at', 'period')
+            ->withTimestamps();
     }
 
     public function wishlist()
@@ -385,7 +385,7 @@ class User extends Authenticatable implements MustVerifyEmail
 
     public function getRankNameAttribute()
     {
-        if (!empty($this->rank)) {
+        if (! empty($this->rank)) {
             return $this->rank;
         }
         if ($this->relationLoaded('rank') && $this->rank) {
@@ -397,6 +397,7 @@ class User extends Authenticatable implements MustVerifyEmail
                 return $rank->name;
             }
         }
+
         return 'Distributeur';
     }
 
@@ -414,6 +415,7 @@ class User extends Authenticatable implements MustVerifyEmail
                 return (int) ($rank->level ?? 1);
             }
         }
+
         return 1;
     }
 
@@ -422,9 +424,10 @@ class User extends Authenticatable implements MustVerifyEmail
         if ($this->rank_id) {
             return Rank::find($this->rank_id);
         }
-        if (!empty($this->rank)) {
+        if (! empty($this->rank)) {
             return Rank::where('name', $this->rank)->first();
         }
+
         return null;
     }
 
@@ -605,6 +608,7 @@ class User extends Authenticatable implements MustVerifyEmail
                 'user_id' => $this->id,
                 'error' => $e->getMessage(),
             ]);
+
             return false;
         }
     }
@@ -623,6 +627,7 @@ class User extends Authenticatable implements MustVerifyEmail
                 'user_id' => $this->id,
                 'error' => $e->getMessage(),
             ]);
+
             return false;
         }
     }
@@ -643,6 +648,7 @@ class User extends Authenticatable implements MustVerifyEmail
     public function forceRankUpdate(): bool
     {
         $this->updateRankAfterPVChange('forced');
+
         return true;
     }
 
@@ -654,8 +660,7 @@ class User extends Authenticatable implements MustVerifyEmail
 
     public function updateMonthlyPV(): void
     {
-        RecalculateAfterPVImport::dispatch([$this->id], MlmPeriod::current())
-            ->onQueue('rank-recalculation');
+        RecalculateAfterPVImport::dispatchSafe([$this->id], MlmPeriod::current());
     }
 
     // ══════════════════════════════════════════════════════════════
@@ -701,7 +706,7 @@ class User extends Authenticatable implements MustVerifyEmail
 
             $order = Order::create([
                 'user_id' => $this->id,
-                'order_number' => $orderData['order_number'] ?? 'ORD-' . time(),
+                'order_number' => $orderData['order_number'] ?? 'ORD-'.time(),
                 'total_pv' => 0,
                 'total_bv' => 0,
                 'total_amount' => $orderData['total_amount'] ?? 0,
@@ -734,7 +739,7 @@ class User extends Authenticatable implements MustVerifyEmail
                     'date' => $orderData['order_date'] ?? now(),
                     'period' => $orderData['period'] ?? MlmPeriod::current(),
                     'type' => 'personal',
-                    'notes' => $product['code'] . ' - ' . $product['name'] . ' x ' . $product['quantity'],
+                    'notes' => $product['code'].' - '.$product['name'].' x '.$product['quantity'],
                     'created_by' => $orderData['created_by'] ?? null,
                 ]);
             }
@@ -768,9 +773,10 @@ class User extends Authenticatable implements MustVerifyEmail
     // DESCENDANTS / CACHE
     // ══════════════════════════════════════════════════════════════
 
-    public function getAllDescendants(): \Illuminate\Support\Collection
+    public function getAllDescendants(): Collection
     {
         $cacheKey = "descendants_{$this->id}";
+
         return Cache::remember($cacheKey, 3600, function () {
             $descendants = collect();
             $stack = collect([$this]);
@@ -803,6 +809,7 @@ class User extends Authenticatable implements MustVerifyEmail
         if ($this->total_team > 0) {
             return $this->total_team;
         }
+
         return $this->getAllDescendants()->count();
     }
 
@@ -838,6 +845,7 @@ class User extends Authenticatable implements MustVerifyEmail
                 'user_id' => $this->id,
                 'error' => $e->getMessage(),
             ]);
+
             return 0;
         }
     }
@@ -868,10 +876,11 @@ class User extends Authenticatable implements MustVerifyEmail
 
     public function isQualifiedForPayment(): bool
     {
-        if (!$this->rank) {
+        if (! $this->rank) {
             return false;
         }
         $monthlyPvRequired = $this->rank->monthly_pv_required ?? 0;
+
         return $this->monthly_pv >= $monthlyPvRequired;
     }
 
@@ -937,10 +946,11 @@ class User extends Authenticatable implements MustVerifyEmail
         if ($type) {
             $query->where('type', $type);
         }
+
         return $query;
     }
 
-    public function questionConversation(): \Illuminate\Database\Eloquent\Relations\HasOne
+    public function questionConversation(): HasOne
     {
         return $this->hasOne(QuestionConversation::class);
     }

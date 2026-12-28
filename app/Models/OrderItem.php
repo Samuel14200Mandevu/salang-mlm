@@ -1,4 +1,5 @@
 <?php
+
 // app/Models/OrderItem.php
 
 namespace App\Models;
@@ -41,20 +42,26 @@ class OrderItem extends Model
         // Après la création d'un OrderItem
         static::created(function ($orderItem) {
             if ($orderItem->order && $orderItem->order->user_id) {
-                // Mettre à jour les PV de l'utilisateur
                 $user = $orderItem->order->user;
                 if ($user) {
-                    // Mettre à jour le PV mensuel
-                    $user->updateMonthlyPV();
-                    
-                    // Mettre à jour le grade
-                    $user->calculateAndUpdateRank();
-                    
-                    Log::info('OrderItem créé - Grade mis à jour', [
-                        'user_id' => $user->id,
-                        'order_item_id' => $orderItem->id,
-                        'pv_value' => $orderItem->pv_value,
-                    ]);
+                    try {
+                        $user->updateMonthlyPV();
+                        $user->calculateAndUpdateRank();
+
+                        Log::info('OrderItem créé - Grade mis à jour', [
+                            'user_id' => $user->id,
+                            'order_item_id' => $orderItem->id,
+                            'pv_value' => $orderItem->pv_value,
+                        ]);
+                    } catch (\Throwable $e) {
+                        Log::warning('OrderItem créé - recalcul rang/PV ignoré', [
+                            'user_id' => $user->id,
+                            'order_item_id' => $orderItem->id,
+                            'error' => $e->getMessage(),
+                            'file' => $e->getFile(),
+                            'line' => $e->getLine(),
+                        ]);
+                    }
                 }
             }
         });
@@ -65,8 +72,16 @@ class OrderItem extends Model
                 if ($orderItem->order && $orderItem->order->user_id) {
                     $user = $orderItem->order->user;
                     if ($user) {
-                        $user->updateMonthlyPV();
-                        $user->calculateAndUpdateRank();
+                        try {
+                            $user->updateMonthlyPV();
+                            $user->calculateAndUpdateRank();
+                        } catch (\Throwable $e) {
+                            Log::warning('OrderItem mis à jour - recalcul rang/PV ignoré', [
+                                'user_id' => $user->id,
+                                'order_item_id' => $orderItem->id,
+                                'error' => $e->getMessage(),
+                            ]);
+                        }
                     }
                 }
             }
@@ -77,8 +92,16 @@ class OrderItem extends Model
             if ($orderItem->order && $orderItem->order->user_id) {
                 $user = $orderItem->order->user;
                 if ($user) {
-                    $user->updateMonthlyPV();
-                    $user->calculateAndUpdateRank();
+                    try {
+                        $user->updateMonthlyPV();
+                        $user->calculateAndUpdateRank();
+                    } catch (\Throwable $e) {
+                        Log::warning('OrderItem supprimé - recalcul rang/PV ignoré', [
+                            'user_id' => $user->id,
+                            'order_item_id' => $orderItem->id,
+                            'error' => $e->getMessage(),
+                        ]);
+                    }
                 }
             }
         });
@@ -109,12 +132,12 @@ class OrderItem extends Model
 
     public function getFormattedPriceAttribute()
     {
-        return '$' . number_format($this->price, 2);
+        return '$'.number_format($this->price, 2);
     }
 
     public function getFormattedTotalAttribute()
     {
-        return '$' . number_format($this->total, 2);
+        return '$'.number_format($this->total, 2);
     }
 
     public function getTotalPVAttribute(): int
@@ -133,12 +156,12 @@ class OrderItem extends Model
 
     public function isProduct()
     {
-        return !is_null($this->product_id);
+        return ! is_null($this->product_id);
     }
 
     public function isPackage()
     {
-        return !is_null($this->package_id);
+        return ! is_null($this->package_id);
     }
 
     /**
@@ -149,9 +172,7 @@ class OrderItem extends Model
         if ($this->order && $this->order->user_id) {
             $user = $this->order->user;
             if ($user) {
-                RecalculateAfterPVImport::dispatch([$user->id], MlmPeriod::current())
-                    ->onQueue('rank-recalculation')
-                    ->delay(now()->addSeconds(1));
+                RecalculateAfterPVImport::dispatchSafe([$user->id], MlmPeriod::current());
             }
         }
     }

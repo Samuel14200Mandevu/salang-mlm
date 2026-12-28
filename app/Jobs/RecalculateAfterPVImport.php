@@ -2,11 +2,10 @@
 
 namespace App\Jobs;
 
-
-use App\Support\MlmPeriod;
 use App\Models\User;
 use App\Services\MLM\AdvancedRankCalculator;
 use App\Services\MLM\TeamPVCalculator;
+use App\Support\MlmPeriod;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Bus\Dispatchable;
@@ -21,15 +20,65 @@ class RecalculateAfterPVImport implements ShouldQueue
     use Dispatchable, InteractsWithQueue, Queueable, SerializesModels;
 
     public int $timeout = 3600;
+
     public int $tries = 1;
 
     protected array $userIds;
+
     protected string $period;
 
     public function __construct(array $userIds, string $period)
     {
         $this->userIds = array_values(array_unique($userIds));
         $this->period = $period;
+    }
+
+    /**
+     * Dispatch rank/PV recalculation without aborting the caller.
+     * Laravel Cloud throws if the named queue is missing; fall back to the default queue.
+     */
+    public static function dispatchSafe(array $userIds, ?string $period = null): void
+    {
+        $userIds = array_values(array_unique(array_filter($userIds)));
+        if ($userIds === []) {
+            return;
+        }
+
+        $period ??= MlmPeriod::current();
+
+        try {
+            static::dispatch($userIds, $period)->onQueue('rank-recalculation');
+        } catch (\Throwable $e) {
+            $missingNamedQueue = str_contains($e->getMessage(), 'Managed queue')
+                || str_contains($e->getMessage(), 'does not exist')
+                || str_contains($e->getMessage(), 'queue connection');
+
+            if (! $missingNamedQueue) {
+                Log::error('Échec dispatch recalcul rang/PV', [
+                    'user_ids' => $userIds,
+                    'period' => $period,
+                    'error' => $e->getMessage(),
+                ]);
+
+                return;
+            }
+
+            Log::warning('Queue rank-recalculation indisponible, repli file par défaut', [
+                'user_ids' => $userIds,
+                'period' => $period,
+                'error' => $e->getMessage(),
+            ]);
+
+            try {
+                static::dispatch($userIds, $period);
+            } catch (\Throwable $fallback) {
+                Log::error('Échec dispatch recalcul rang/PV', [
+                    'user_ids' => $userIds,
+                    'period' => $period,
+                    'error' => $fallback->getMessage(),
+                ]);
+            }
+        }
     }
 
     public function handle(
@@ -59,7 +108,7 @@ class RecalculateAfterPVImport implements ShouldQueue
             $allUserIds[$userId] = true;
 
             $user = User::find($userId);
-            if (!$user) {
+            if (! $user) {
                 continue;
             }
 
@@ -73,7 +122,7 @@ class RecalculateAfterPVImport implements ShouldQueue
         $processedAncestors = [];
         $queue = array_keys($allUserIds);
 
-        while (!empty($queue)) {
+        while (! empty($queue)) {
             $currentId = array_shift($queue);
 
             if (isset($processedAncestors[$currentId])) {
@@ -82,10 +131,12 @@ class RecalculateAfterPVImport implements ShouldQueue
             $processedAncestors[$currentId] = true;
 
             $current = User::find($currentId);
-            if (!$current) continue;
+            if (! $current) {
+                continue;
+            }
 
             foreach ($teamPVCalculator->getAncestorIds($current) as $ancestorId) {
-                if (!isset($allUserIds[$ancestorId])) {
+                if (! isset($allUserIds[$ancestorId])) {
                     $allUserIds[$ancestorId] = true;
                     $queue[] = $ancestorId;
                 }
@@ -176,7 +227,7 @@ class RecalculateAfterPVImport implements ShouldQueue
     /**
      * ═══════════════════════════════════════════════════════════════════
      * Recalcul de monthly_pv depuis pv_history
-     * 
+     *
      * RÈGLE : Ne recalculer monthly_pv QUE pour le mois EN COURS
      *         Pour les mois passés, monthly_pv reste à 0.
      * ═══════════════════════════════════════════════════════════════════
@@ -192,6 +243,7 @@ class RecalculateAfterPVImport implements ShouldQueue
                 'current_period' => $currentPeriod,
                 'users_count' => count($this->userIds),
             ]);
+
             return;
         }
 
@@ -218,7 +270,7 @@ class RecalculateAfterPVImport implements ShouldQueue
             $usersWithPV = $totals->pluck('user_id')->toArray();
             $usersWithoutPV = array_diff($this->userIds, $usersWithPV);
 
-            if (!empty($usersWithoutPV)) {
+            if (! empty($usersWithoutPV)) {
                 DB::table('users')
                     ->whereIn('id', $usersWithoutPV)
                     ->update([
