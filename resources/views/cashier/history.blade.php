@@ -588,7 +588,6 @@
                                 $totalPV = $order->items->sum(function ($item) {
                                     return ($item->pv_value ?? 0) * $item->quantity;
                                 });
-                                $teamPV = $parrain->team_pv ?? 0;
                                 $detailUrl = route('cashier.orders.show', ['id' => $order->id, 'from' => 'history']);
                             @endphp
                             <tr class="history-row"
@@ -620,14 +619,7 @@
                                     @endif
                                 </td>
                                 <td class="text-right">
-                                    <div>
-                                        <span class="total-pv">{{ number_format($totalPV) }} PV</span>
-                                    </div>
-                                    @if($teamPV > 0)
-                                        <div class="text-xs text-[var(--text-secondary)]">
-                                            Sponsor: {{ number_format($teamPV) }} PV
-                                        </div>
-                                    @endif
+                                    <span class="total-pv">{{ number_format($totalPV) }} PV</span>
                                 </td>
                             </tr>
                         @empty

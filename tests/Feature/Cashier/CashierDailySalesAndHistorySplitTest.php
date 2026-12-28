@@ -52,6 +52,7 @@ class CashierDailySalesAndHistorySplitTest extends TestCase
             'user_type' => 'member',
             'is_active' => true,
             'phone' => 'parrain-'.Str::random(8),
+            'team_pv' => 2695,
         ]);
 
         $saleMember = User::factory()->create([
@@ -188,6 +189,7 @@ class CashierDailySalesAndHistorySplitTest extends TestCase
         $page->assertSee('NEW001 : Nouveau Membre Test', false);
         $page->assertSee('PAR001 : Parrain Adhesion Test', false);
         $page->assertDontSee('>Client<', false);
+        $page->assertDontSee('Sponsor:', false);
 
         if (Schema::hasTable('pharmacy_sales')) {
             $page->assertSee('Jean Patient Pharmacie', false);
