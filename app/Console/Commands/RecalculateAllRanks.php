@@ -2,10 +2,10 @@
 
 namespace App\Console\Commands;
 
-
-use App\Support\MlmPeriod;
-use App\Models\User;
 use App\Jobs\RecalculateAfterPVImport;
+use App\Models\User;
+use App\Services\MLM\AdvancedRankCalculator;
+use App\Support\MlmPeriod;
 use Illuminate\Console\Command;
 
 class RecalculateAllRanks extends Command
@@ -38,15 +38,14 @@ class RecalculateAllRanks extends Command
                     foreach ($userIds as $userId) {
                         $user = User::find($userId);
                         if ($user) {
-                            app(\App\Services\MLM\AdvancedRankCalculator::class)
+                            app(AdvancedRankCalculator::class)
                                 ->recalculateUserRank($user, 'Bulk recalculate');
                         }
                         $bar->advance();
                         $processed++;
                     }
                 } else {
-                    RecalculateAfterPVImport::dispatch($userIds, MlmPeriod::current())
-                        ->onQueue('rank-recalculation');
+                    RecalculateAfterPVImport::dispatch($userIds, MlmPeriod::current());
                     $bar->advance($userIds ? count($userIds) : 0);
                     $processed += count($userIds);
                 }
@@ -57,9 +56,9 @@ class RecalculateAllRanks extends Command
 
         $this->info("✅ {$processed} utilisateurs traités.");
 
-        if (!$sync) {
+        if (! $sync) {
             $this->warn("⚠️  Les jobs sont en queue. Assurez-vous qu'un worker tourne :");
-            $this->line("   php artisan queue:work --queue=rank-recalculation,default");
+            $this->line('   php artisan queue:work --queue=default');
         }
 
         return self::SUCCESS;

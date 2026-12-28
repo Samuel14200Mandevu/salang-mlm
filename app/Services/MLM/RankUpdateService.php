@@ -2,13 +2,12 @@
 
 namespace App\Services\MLM;
 
-
-use App\Support\MlmPeriod;
-use App\Models\User;
 use App\Jobs\RecalculateAfterPVImport;
+use App\Models\User;
+use App\Support\MlmPeriod;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
-use Illuminate\Support\Facades\Cache;
 
 /**
  * ══════════════════════════════════════════════════════════════════════
@@ -22,6 +21,7 @@ use Illuminate\Support\Facades\Cache;
 class RankUpdateService
 {
     protected AdvancedRankCalculator $rankCalculator;
+
     protected TeamPVCalculator $teamPVCalculator;
 
     public function __construct(
@@ -38,6 +38,7 @@ class RankUpdateService
 
         if (Cache::get($lockKey, false)) {
             Log::debug('Rank update already in progress', ['user_id' => $user->id]);
+
             return;
         }
 
@@ -88,14 +89,14 @@ class RankUpdateService
                 'user_id' => $user->id,
                 'error' => $e->getMessage(),
             ]);
+
             return false;
         }
     }
 
     public function triggerRankUpdateAsync(User $user, string $reason = 'bulk_import'): void
     {
-        RecalculateAfterPVImport::dispatch([$user->id], MlmPeriod::current())
-            ->onQueue('rank-recalculation');
+        RecalculateAfterPVImport::dispatch([$user->id], MlmPeriod::current());
 
         $this->clearCache($user);
 

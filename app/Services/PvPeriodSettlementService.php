@@ -137,8 +137,7 @@ class PvPeriodSettlementService
         $stats['user_ids'] = array_values(array_unique($stats['user_ids']));
 
         if (! $dryRun && $stats['user_ids'] !== []) {
-            RecalculateAfterPVImport::dispatch($stats['user_ids'], $periodValue)
-                ->onQueue('rank-recalculation');
+            RecalculateAfterPVImport::dispatch($stats['user_ids'], $periodValue);
 
             Log::info('Clôture PV période MLM terminée', $stats);
         }

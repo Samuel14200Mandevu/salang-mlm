@@ -406,7 +406,7 @@ body { background: var(--bg-page); color: var(--text-primary); }
     <p class="text-sm text-secondary mb-4">
         Importez un fichier contenant les colonnes <strong>ID</strong> (sponsor_id), <strong>NOMS</strong>, <strong>RANK</strong>, <strong>PV</strong>.
         Les PV seront ajoutés à l'historique et aux soldes des membres concernés.
-        <strong>Les grades sont recalculés automatiquement</strong> après chaque import (règles MLM + PVHistory).
+        <strong>Les grades de tout le réseau sont recalculés automatiquement</strong> après chaque import (règles MLM + PVHistory), sans mise à jour manuelle membre par membre.
     </p>
 
     <form id="historicalForm" method="POST" action="{{ route('admin.pv.import.historical') }}" enctype="multipart/form-data">

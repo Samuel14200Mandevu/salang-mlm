@@ -883,7 +883,7 @@ class UserController extends Controller
                 RecalculateAfterPVImport::dispatch(
                     array_unique($affectedUserIds),
                     MlmPeriod::current()
-                )->onQueue('rank-recalculation');
+                );
             }
         } catch (\Exception $e) {
             Log::error('Recalcul après suppression utilisateur échoué', [

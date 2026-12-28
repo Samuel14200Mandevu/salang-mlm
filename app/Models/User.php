@@ -113,8 +113,7 @@ class User extends Authenticatable implements MustVerifyEmail
 
         static::created(function ($user) {
             try {
-                RecalculateAfterPVImport::dispatch([$user->id], MlmPeriod::current())
-                    ->onQueue('rank-recalculation');
+                RecalculateAfterPVImport::dispatch([$user->id], MlmPeriod::current());
             } catch (\Exception $e) {
                 Log::error('Error in User::created', [
                     'user_id' => $user->id,
@@ -151,8 +150,7 @@ class User extends Authenticatable implements MustVerifyEmail
                     }
                 }
 
-                RecalculateAfterPVImport::dispatch($userIds, MlmPeriod::current())
-                    ->onQueue('rank-recalculation');
+                RecalculateAfterPVImport::dispatch($userIds, MlmPeriod::current());
 
             } catch (\Exception $e) {
                 Log::error('Error in User::updated', [
@@ -165,8 +163,7 @@ class User extends Authenticatable implements MustVerifyEmail
         static::deleted(function ($user) {
             try {
                 if ($user->parrain_id) {
-                    RecalculateAfterPVImport::dispatch([$user->parrain_id], MlmPeriod::current())
-                        ->onQueue('rank-recalculation');
+                    RecalculateAfterPVImport::dispatch([$user->parrain_id], MlmPeriod::current());
                 }
 
                 Cache::forget("user_rank_{$user->id}");
@@ -654,8 +651,7 @@ class User extends Authenticatable implements MustVerifyEmail
 
     public function updateRankAsync(string $reason = 'bulk_import'): void
     {
-        RecalculateAfterPVImport::dispatch([$this->id], MlmPeriod::current())
-            ->onQueue('rank-recalculation');
+        RecalculateAfterPVImport::dispatch([$this->id], MlmPeriod::current());
     }
 
     public function updateMonthlyPV(): void

@@ -1,9 +1,15 @@
 <?php
+
 // routes/console.php
 
+use App\Models\CommissionPeriod;
+use App\Models\RankHistory;
+use App\Models\User;
+use App\Support\MlmPeriod;
 use Illuminate\Foundation\Inspiring;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Schedule;
+use Symfony\Component\Console\Input\InputOption;
 
 // ============================================================
 // COMMANDES ARTISAN PERSONNALISÉES
@@ -19,16 +25,19 @@ Artisan::command('inspire', function () {
 
 Artisan::command('commissions:remind', function () {
     $this->info('Sending commission reminders...');
+
     return 0;
 })->purpose('Send reminders for pending commissions');
 
 Artisan::command('db:backup', function () {
     $path = $this->option('path') ?? storage_path('backups');
-    $filename = 'backup_' . date('Y-m-d_H-i-s') . '.sql';
+    $filename = 'backup_'.date('Y-m-d_H-i-s').'.sql';
     try {
-        if (!is_dir($path)) mkdir($path, 0755, true);
-        $fullPath = $path . '/' . $filename;
-        $cnfPath = $path . '/.my.cnf.' . getmypid();
+        if (! is_dir($path)) {
+            mkdir($path, 0755, true);
+        }
+        $fullPath = $path.'/'.$filename;
+        $cnfPath = $path.'/.my.cnf.'.getmypid();
         file_put_contents($cnfPath, sprintf(
             "[client]\nuser=%s\npassword=%s\nhost=%s\n",
             env('DB_USERNAME'),
@@ -45,111 +54,130 @@ Artisan::command('db:backup', function () {
         );
         exec($command, $output, $returnCode);
         @unlink($cnfPath);
-        if ($returnCode !== 0) throw new \Exception('Backup failed: ' . $returnCode);
-        $this->info('Backup created: ' . $fullPath);
-    } catch (\Exception $e) {
-        $this->error('Error: ' . $e->getMessage());
+        if ($returnCode !== 0) {
+            throw new Exception('Backup failed: '.$returnCode);
+        }
+        $this->info('Backup created: '.$fullPath);
+    } catch (Exception $e) {
+        $this->error('Error: '.$e->getMessage());
+
         return 1;
     }
+
     return 0;
 })->purpose('Backup database')
-    ->addOption('path', null, \Symfony\Component\Console\Input\InputOption::VALUE_OPTIONAL, 'Backup path', storage_path('backups'));
+    ->addOption('path', null, InputOption::VALUE_OPTIONAL, 'Backup path', storage_path('backups'));
 
 Artisan::command('db:optimize', function () {
     try {
-        $tables = \DB::select('SHOW TABLES');
+        $tables = DB::select('SHOW TABLES');
         foreach ($tables as $table) {
-            \DB::statement('OPTIMIZE TABLE ' . reset($table));
+            DB::statement('OPTIMIZE TABLE '.reset($table));
         }
         $this->info('Database optimized!');
-    } catch (\Exception $e) {
-        $this->error('Error: ' . $e->getMessage());
+    } catch (Exception $e) {
+        $this->error('Error: '.$e->getMessage());
+
         return 1;
     }
+
     return 0;
 })->purpose('Optimize database tables');
 
 Artisan::command('log:clear', function () {
     try {
-        $files = glob(storage_path('logs') . '/*.log');
-        foreach ($files as $file) unlink($file);
+        $files = glob(storage_path('logs').'/*.log');
+        foreach ($files as $file) {
+            unlink($file);
+        }
         $this->info('Log files cleared!');
-    } catch (\Exception $e) {
-        $this->error('Error: ' . $e->getMessage());
+    } catch (Exception $e) {
+        $this->error('Error: '.$e->getMessage());
+
         return 1;
     }
+
     return 0;
 })->purpose('Clear log files');
 
 Artisan::command('commissions:status', function () {
-    $period = $this->option('period') ?? \App\Support\MlmPeriod::current();
-    $periodObj = \App\Models\CommissionPeriod::where('period', $period)->first();
-    if (!$periodObj) {
-        $this->warn('Period not found: ' . $period);
+    $period = $this->option('period') ?? MlmPeriod::current();
+    $periodObj = CommissionPeriod::where('period', $period)->first();
+    if (! $periodObj) {
+        $this->warn('Period not found: '.$period);
+
         return 1;
     }
     $stats = [
-        'Period'      => $periodObj->period,
-        'Status'      => $periodObj->status_label,
-        'Start'       => $periodObj->start_date,
-        'End'         => $periodObj->end_date,
-        'Payment'     => $periodObj->payment_date,
-        'Total Comm.' => '$' . number_format($periodObj->total_commissions, 2),
-        'Total Paid'  => '$' . number_format($periodObj->total_paid, 2),
-        'Progress'    => number_format($periodObj->progress, 1) . '%',
+        'Period' => $periodObj->period,
+        'Status' => $periodObj->status_label,
+        'Start' => $periodObj->start_date,
+        'End' => $periodObj->end_date,
+        'Payment' => $periodObj->payment_date,
+        'Total Comm.' => '$'.number_format($periodObj->total_commissions, 2),
+        'Total Paid' => '$'.number_format($periodObj->total_paid, 2),
+        'Progress' => number_format($periodObj->progress, 1).'%',
     ];
     $this->table(array_keys($stats), [$stats]);
+
     return 0;
 })->purpose('Show commission status')
-    ->addOption('period', null, \Symfony\Component\Console\Input\InputOption::VALUE_OPTIONAL, 'Period (YYYY-MM)');
+    ->addOption('period', null, InputOption::VALUE_OPTIONAL, 'Period (YYYY-MM)');
 
 Artisan::command('user:find-sponsor', function () {
     $value = $this->option('value');
-    if (!$value) {
+    if (! $value) {
         $this->error('Provide --value');
+
         return 1;
     }
-    $user = \App\Models\User::where('sponsor_id', $value)
+    $user = User::where('sponsor_id', $value)
         ->orWhere('email', $value)
         ->orWhere('id', $value)
         ->first();
-    if (!$user) {
-        $this->warn('Not found: ' . $value);
+    if (! $user) {
+        $this->warn('Not found: '.$value);
+
         return 1;
     }
     $this->table(
         ['ID', 'Name', 'Email', 'Sponsor', 'Rank', 'PV'],
         [[$user->id, $user->name, $user->email, $user->sponsor_id, $user->rank_name, $user->pv_balance]]
     );
+
     return 0;
 })->purpose('Find user')
-    ->addOption('value', null, \Symfony\Component\Console\Input\InputOption::VALUE_REQUIRED, 'Value');
+    ->addOption('value', null, InputOption::VALUE_REQUIRED, 'Value');
 
 Artisan::command('rank:promotions', function () {
     $userId = $this->option('user');
     $limit = $this->option('limit') ?? 10;
-    $query = \App\Models\RankHistory::with(['user', 'oldRank', 'newRank'])
+    $query = RankHistory::with(['user', 'oldRank', 'newRank'])
         ->orderBy('created_at', 'desc')
         ->limit($limit);
-    if ($userId) $query->where('user_id', $userId);
+    if ($userId) {
+        $query->where('user_id', $userId);
+    }
     $history = $query->get();
     if ($history->isEmpty()) {
         $this->warn('No rank history.');
+
         return 1;
     }
     $this->table(
         ['Date', 'User', 'Old', 'New'],
-        $history->map(fn($i) => [
+        $history->map(fn ($i) => [
             $i->created_at->format('Y-m-d H:i'),
             $i->user->name ?? 'N/A',
             $i->old_rank_name ?? 'N/A',
             $i->new_rank_name ?? 'N/A',
         ])
     );
+
     return 0;
 })->purpose('Show rank promotions')
-    ->addOption('user', null, \Symfony\Component\Console\Input\InputOption::VALUE_OPTIONAL, 'User ID')
-    ->addOption('limit', null, \Symfony\Component\Console\Input\InputOption::VALUE_OPTIONAL, 'Limit', 10);
+    ->addOption('user', null, InputOption::VALUE_OPTIONAL, 'User ID')
+    ->addOption('limit', null, InputOption::VALUE_OPTIONAL, 'Limit', 10);
 
 // ════════════════════════════════════════════════════════════════════
 // ✅ SCHEDULER — CALENDRIER MLM (8 → 7)
@@ -205,7 +233,7 @@ Schedule::command('mlm:fix-team-pv --dry-run')
 
 // ─── 6. GARDE-FOU : Période courante existe (tous les jours à 00h30) ─
 Schedule::call(function () {
-    \App\Models\CommissionPeriod::getCurrentPeriod();
+    CommissionPeriod::getCurrentPeriod();
 })
     ->dailyAt('00:30')
     ->name('mlm-ensure-current-period')
@@ -219,7 +247,14 @@ Schedule::command('notifications:prune-expired-publications')
     ->onOneServer()
     ->appendOutputTo(storage_path('logs/prune-publication-notifications.log'));
 
-// ─── 8. Réconciliation OPTGateway (pending périmés + anomalies) ─────
+// ─── 8. Reprise recalcul grades après import PV ────────────────────
+Schedule::command('mlm:resume-network-rank-recalc')
+    ->everyMinute()
+    ->name('mlm-resume-network-rank-recalc')
+    ->withoutOverlapping(5)
+    ->onOneServer();
+
+// ─── 9. Réconciliation OPTGateway (pending périmés + anomalies) ─────
 Schedule::command('payments:reconcile-opt --apply --notify')
     ->hourly()
     ->name('payments-reconcile-opt')
