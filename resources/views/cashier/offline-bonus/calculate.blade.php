@@ -170,6 +170,8 @@
     $offlineCalcOpen = (bool) (session('offline_calc_open') || (isset($errors) && $errors->any()) || old('member_code'));
     $periodBonusesCalculated = ((int) ($summary['commission_count'] ?? 0) > 0)
         || in_array((string) ($periodRecord?->status ?? ''), ['calculated', 'paying', 'paid', 'closed'], true);
+    $calcActionLabel = $periodBonusesCalculated ? 'Recalculer' : 'Calculer les bonus';
+    $calcPanelLabel = $periodBonusesCalculated ? 'Recalculer les bonus' : 'Calculer les bonus';
 @endphp
 <div class="space-y-4 sm:space-y-6">
 
@@ -196,8 +198,8 @@
                         data-offline-calc-toggle="1"
                         aria-controls="offlineCalcPanels"
                         aria-expanded="{{ ($offlineCalcOpen ?? false) ? 'true' : 'false' }}"
-                        aria-label="Calculer les bonus"
-                        title="Calculer les bonus">
+                        aria-label="{{ $calcPanelLabel }}"
+                        title="{{ $calcPanelLabel }}">
                     <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2" aria-hidden="true">
                         <path stroke-linecap="round" stroke-linejoin="round" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"/>
                     </svg>
@@ -255,8 +257,8 @@
                     data-offline-calc-toggle="1"
                     aria-controls="offlineCalcPanels"
                     aria-expanded="{{ ($offlineCalcOpen ?? false) ? 'true' : 'false' }}"
-                    aria-label="Calculer les bonus"
-                    title="Calculer les bonus">
+                    aria-label="{{ $calcPanelLabel }}"
+                    title="{{ $calcPanelLabel }}">
                 <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2" aria-hidden="true">
                     <path stroke-linecap="round" stroke-linejoin="round" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"/>
                 </svg>
@@ -319,7 +321,7 @@
          id="offlineCalcPanels"
          @unless($offlineCalcOpen) hidden aria-hidden="true" @else aria-hidden="false" @endunless>
         <div class="card offline-calc-card" id="offlineCalcMonthCard">
-            <div class="card-title">Calculer les bonus du mois</div>
+            <div class="card-title">{{ $periodBonusesCalculated ? 'Recalculer les bonus du mois' : 'Calculer les bonus du mois' }}</div>
 
             @if($periodsWithPv->isEmpty())
                 <div class="offline-calc-empty">
@@ -365,8 +367,13 @@
 
                 @if($selectedPeriod && $summary && ($summary['pv_rows'] ?? 0) > 0)
                     <span class="offline-calc-help">
-                        Calcule Direct, Indirect et Leadership pour <strong>{{ $periodLabel }}</strong>
-                        à partir des PV importés. Les résultats apparaissent dans commissions et historique.
+                        @if($periodBonusesCalculated)
+                            Les bonus de <strong>{{ $periodLabel }}</strong> ont déjà été calculés.
+                            Recalculer Direct, Indirect et Leadership à partir des PV importés.
+                        @else
+                            Calcule Direct, Indirect et Leadership pour <strong>{{ $periodLabel }}</strong>
+                            à partir des PV importés. Les résultats apparaissent dans commissions et historique.
+                        @endif
                     </span>
 
                     <div class="offline-calc-footer">
@@ -375,11 +382,20 @@
                               id="offlineCalcBonusForm">
                             @csrf
                             <input type="hidden" name="period" value="{{ $selectedPeriod }}">
-                            <button type="submit" class="btn btn-primary">
-                                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2" aria-hidden="true">
-                                    <path stroke-linecap="round" stroke-linejoin="round" d="M9 7h6m0 10v-3m-3 3h.01M9 17h.01M9 14h.01M12 14h.01M15 11h.01M12 11h.01M9 11h.01M7 21h10a2 2 0 002-2V5a2 2 0 00-2-2H7a2 2 0 00-2 2v14a2 2 0 002 2z"/>
-                                </svg>
-                                Calculer les bonus
+                            <button type="submit"
+                                    class="btn btn-primary"
+                                    id="offlineCalcBonusSubmit"
+                                    data-period-calculated="{{ $periodBonusesCalculated ? '1' : '0' }}">
+                                @if($periodBonusesCalculated)
+                                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2" aria-hidden="true">
+                                        <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/>
+                                    </svg>
+                                @else
+                                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2" aria-hidden="true">
+                                        <path stroke-linecap="round" stroke-linejoin="round" d="M9 7h6m0 10v-3m-3 3h.01M9 17h.01M9 14h.01M12 14h.01M15 11h.01M12 11h.01M9 11h.01M7 21h10a2 2 0 002-2V5a2 2 0 00-2-2H7a2 2 0 00-2 2v14a2 2 0 002 2z"/>
+                                    </svg>
+                                @endif
+                                {{ $calcActionLabel }}
                             </button>
                         </form>
                     </div>
@@ -561,9 +577,9 @@ document.addEventListener('DOMContentLoaded', function () {
             }
             window.showConfirmDialog({
                 type: 'primary',
-                title: 'Calculer les bonus',
-                message: 'Calculer les bonus Direct, Indirect et Leadership pour {{ $periodLabel }} à partir des PV importés ?',
-                confirmText: 'Calculer',
+                title: @json($periodBonusesCalculated ? 'Recalculer les bonus' : 'Calculer les bonus'),
+                message: @json(($periodBonusesCalculated ? 'Recalculer' : 'Calculer').' les bonus Direct, Indirect et Leadership pour '.$periodLabel.' à partir des PV importés ?'),
+                confirmText: @json($periodBonusesCalculated ? 'Recalculer' : 'Calculer'),
                 onConfirm: function () {
                     form.submit();
                 },
