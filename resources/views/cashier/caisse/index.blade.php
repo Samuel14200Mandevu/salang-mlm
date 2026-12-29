@@ -96,14 +96,109 @@
         background: transparent; color: var(--text-primary);
         border: 1.5px solid var(--border-color);
     }
-    .form-control {
-        width: 100%;
-        padding: 0.5rem 0.75rem;
+    .caisse-date-form { display: inline-block; margin: 0; position: relative; }
+    .caisse-date-trigger {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.4rem;
+        min-height: 2.4rem;
+        padding: 0.35rem 0.75rem 0.35rem 0.45rem;
+        border: 1.5px solid var(--border-color);
         border-radius: var(--radius-md, 6px);
-        border: 1px solid var(--border-color);
         background: var(--bg-card);
         color: var(--text-primary);
         font-size: 0.875rem;
+        font-weight: 600;
+        cursor: pointer;
+        list-style: none;
+    }
+    .caisse-date-trigger::-webkit-details-marker { display: none; }
+    .caisse-date-trigger:hover,
+    .caisse-date-form[open] .caisse-date-trigger {
+        border-color: var(--primary);
+        color: var(--primary);
+    }
+    .caisse-date-trigger svg { width: 1.15rem; height: 1.15rem; flex-shrink: 0; }
+    .caisse-cal {
+        position: absolute;
+        top: calc(100% + 0.4rem);
+        left: 0;
+        z-index: 80;
+        width: 17.5rem;
+        padding: 0.75rem;
+        border: 1px solid var(--border-color);
+        border-radius: 10px;
+        background: var(--bg-card);
+        box-shadow: var(--shadow-md, 0 10px 24px rgba(15, 23, 42, 0.12));
+    }
+    .caisse-cal-head {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 0.5rem;
+        margin-bottom: 0.6rem;
+    }
+    .caisse-cal-head strong {
+        font-size: 0.875rem;
+        color: var(--text-primary);
+        text-transform: capitalize;
+    }
+    .caisse-cal-nav {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        width: 2rem;
+        height: 2rem;
+        border: 1px solid var(--border-color);
+        border-radius: 6px;
+        background: var(--bg-secondary);
+        color: var(--text-primary);
+        cursor: pointer;
+        text-decoration: none;
+        font-size: 1.1rem;
+        line-height: 1;
+    }
+    .caisse-cal-nav[aria-disabled="true"] {
+        opacity: 0.45;
+        cursor: default;
+        pointer-events: none;
+    }
+    .caisse-cal-grid {
+        display: grid;
+        grid-template-columns: repeat(7, 1fr);
+        gap: 0.2rem;
+    }
+    .caisse-cal-dow {
+        text-align: center;
+        font-size: 0.65rem;
+        font-weight: 700;
+        color: var(--text-tertiary);
+        padding: 0.2rem 0;
+    }
+    .caisse-cal-day {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        height: 2rem;
+        border: 0;
+        border-radius: 6px;
+        background: transparent;
+        color: var(--text-primary);
+        font-size: 0.8rem;
+        font-weight: 600;
+        cursor: pointer;
+        text-decoration: none;
+    }
+    .caisse-cal-day:hover:not([aria-disabled="true"]) { background: var(--bg-secondary); }
+    .caisse-cal-day.is-selected {
+        background: var(--primary);
+        color: #fff;
+    }
+    .caisse-cal-day[aria-disabled="true"] {
+        color: var(--text-tertiary);
+        cursor: default;
+        opacity: 0.45;
+        pointer-events: none;
     }
 </style>
 @endpush
@@ -124,7 +219,63 @@
                 Les commissions vente produit sortent au retrait guichet.
             </p>
         </div>
-        <div class="flex flex-wrap gap-2">
+        <div class="flex flex-wrap items-center gap-2">
+            @php
+                $calMonth = ($calendarMonth ?? $date)->copy()->startOfMonth();
+                $calMonths = ['janvier','février','mars','avril','mai','juin','juillet','août','septembre','octobre','novembre','décembre'];
+                $calDows = ['L','M','M','J','V','S','D'];
+                $calPad = ($calMonth->dayOfWeek + 6) % 7;
+                $calDays = $calMonth->daysInMonth;
+                $calPrev = $calMonth->copy()->subMonth();
+                $calNext = $calMonth->copy()->addMonth();
+                $calCanNext = $calMonth->lt(today()->copy()->startOfMonth());
+            @endphp
+            <details class="caisse-date-form" id="caisse-date" @if(!empty($calendarOpen)) open @endif>
+                <summary class="caisse-date-trigger"
+                         aria-label="Choisir la date de caisse"
+                         title="Choisir la date">
+                    <svg fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2" aria-hidden="true">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"/>
+                    </svg>
+                    <span>{{ $date->format('d/m/Y') }}</span>
+                </summary>
+                <div class="caisse-cal" id="caisse-cal">
+                    <div class="caisse-cal-head">
+                        <a class="caisse-cal-nav"
+                           href="{{ route('cashier.caisse.index', ['date' => $date->toDateString(), 'cal' => $calPrev->format('Y-m')]) }}"
+                           aria-label="Mois précédent">‹</a>
+                        <strong>{{ $calMonths[$calMonth->month - 1] }} {{ $calMonth->year }}</strong>
+                        @if($calCanNext)
+                            <a class="caisse-cal-nav"
+                               href="{{ route('cashier.caisse.index', ['date' => $date->toDateString(), 'cal' => $calNext->format('Y-m')]) }}"
+                               aria-label="Mois suivant">›</a>
+                        @else
+                            <span class="caisse-cal-nav" aria-label="Mois suivant" aria-disabled="true">›</span>
+                        @endif
+                    </div>
+                    <div class="caisse-cal-grid" id="caisse-cal-grid">
+                        @foreach($calDows as $dow)
+                            <div class="caisse-cal-dow">{{ $dow }}</div>
+                        @endforeach
+                        @for($i = 0; $i < $calPad; $i++)
+                            <div></div>
+                        @endfor
+                        @for($day = 1; $day <= $calDays; $day++)
+                            @php
+                                $calDay = $calMonth->copy()->day($day);
+                                $calValue = $calDay->toDateString();
+                            @endphp
+                            @if($calDay->gt(today()))
+                                <span class="caisse-cal-day" aria-disabled="true">{{ $day }}</span>
+                            @else
+                                <a href="{{ route('cashier.caisse.index', ['date' => $calValue]) }}"
+                                   class="caisse-cal-day{{ $calValue === $date->toDateString() ? ' is-selected' : '' }}"
+                                   @if($calValue === $date->toDateString()) aria-current="date" @endif>{{ $day }}</a>
+                            @endif
+                        @endfor
+                    </div>
+                </div>
+            </details>
             <a href="{{ route('cashier.reports.index') }}" class="btn btn-outline">Rapports</a>
             @if($ledger['report_locked'] && $ledger['report'])
                 <a href="{{ route('cashier.reports.show', $ledger['report']->id) }}" class="btn btn-primary">Voir le rapport</a>
@@ -133,14 +284,6 @@
             @endif
         </div>
     </div>
-
-    <form method="GET" action="{{ route('cashier.caisse.index') }}" class="section-box flex flex-wrap items-end gap-3">
-        <div>
-            <label for="caisse-date" class="block text-xs font-semibold text-[var(--text-secondary)] mb-1">Date</label>
-            <input id="caisse-date" type="date" name="date" value="{{ $date->toDateString() }}" max="{{ today()->toDateString() }}" class="form-control">
-        </div>
-        <button type="submit" class="btn btn-primary">Afficher</button>
-    </form>
 
     @if($ledger['report'])
         <div class="section-box text-sm text-[var(--text-secondary)]">
