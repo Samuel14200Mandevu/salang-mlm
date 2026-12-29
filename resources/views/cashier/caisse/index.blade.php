@@ -96,6 +96,10 @@
         background: transparent; color: var(--text-primary);
         border: 1.5px solid var(--border-color);
     }
+    .caisse-page {
+        width: 100%;
+        max-width: none;
+    }
     .caisse-date-form { display: inline-block; margin: 0; position: relative; }
     .caisse-date-trigger {
         display: inline-flex;
@@ -210,7 +214,7 @@
         : '$'.number_format((float) $amount, 2);
 @endphp
 
-<div class="max-w-6xl mx-auto space-y-4">
+<div class="caisse-page space-y-4">
     <div class="flex flex-wrap items-start justify-between gap-3">
         <div>
             <h1 class="text-xl sm:text-2xl md:text-3xl font-bold text-[var(--text-primary)]">Caisse du jour</h1>
