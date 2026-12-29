@@ -147,6 +147,10 @@
                         <span class="label">Ventes MLM</span>
                         <span class="value">${{ number_format($total_mlm, 2) }}</span>
                     </div>
+                    <div class="auto-value">
+                        <span class="label">Adhésions</span>
+                        <span class="value">${{ number_format($total_membership ?? 0, 2) }}</span>
+                    </div>
                     <div class="auto-value total">
                         <span class="label">TOTAL</span>
                         <span class="value">${{ number_format($total_sales, 2) }}</span>
@@ -198,22 +202,28 @@
 
         {{-- SECTION 3 : DÉPENSES & COMMISSIONS --}}
         <div class="section-box">
-            <h3>3. Dépenses & Commissions</h3>
+            <h3>3. Dépenses, retraits & commissions</h3>
 
             <div class="currency-grid">
                 <div class="currency-col usd">
                     <div class="currency-title">USD ($)</div>
                     <div class="auto-value"><span class="label">Dépenses</span><span class="value" style="color:#b32a2a;">- ${{ number_format($total_expenses, 2) }}</span></div>
-                    <div class="auto-value"><span class="label">Commissions cash</span><span class="value" style="color:#b32a2a;">- ${{ number_format($total_commissions, 2) }}</span></div>
+                    <div class="auto-value"><span class="label">Retraits guichet</span><span class="value" style="color:#b32a2a;">- ${{ number_format($guichet_out ?? 0, 2) }}</span></div>
+                    <div class="auto-value"><span class="label">Commissions cash adhésion</span><span class="value" style="color:#b32a2a;">- ${{ number_format($adhesion_commissions_out ?? $total_commissions, 2) }}</span></div>
+                    <div class="auto-value"><span class="label">Commissions vente produit (portefeuille)</span><span class="value">${{ number_format($cash_pos_wallet ?? 0, 2) }}</span></div>
                     <div class="auto-value total"><span class="label">SOLDE NET</span><span class="value">${{ number_format($net_balance, 2) }}</span></div>
                 </div>
                 <div class="currency-col cdf">
                     <div class="currency-title">CDF (FC)</div>
                     <div class="auto-value"><span class="label">Dépenses</span><span class="value" style="color:#b32a2a;">- FC {{ number_format($total_expenses_cdf, 0, ',', ' ') }}</span></div>
-                    <div class="auto-value"><span class="label">Commissions cash</span><span class="value" style="color:#b32a2a;">- FC {{ number_format($total_commissions_cdf, 0, ',', ' ') }}</span></div>
+                    <div class="auto-value"><span class="label">Retraits guichet</span><span class="value">FC 0</span></div>
+                    <div class="auto-value"><span class="label">Commissions cash adhésion</span><span class="value" style="color:#b32a2a;">- FC {{ number_format($total_commissions_cdf, 0, ',', ' ') }}</span></div>
                     <div class="auto-value total"><span class="label">SOLDE NET</span><span class="value">FC {{ number_format($net_balance_cdf, 0, ',', ' ') }}</span></div>
                 </div>
             </div>
+            <p class="text-xs text-[var(--text-tertiary)] mt-3">
+                Les commissions vente produit restent au portefeuille et sortent de caisse uniquement au retrait guichet.
+            </p>
         </div>
 
         {{-- SECTION 4 : CAISSE --}}
@@ -254,7 +264,7 @@
                 <svg class="w-4 h-4 flex-shrink-0 mt-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2">
                     <path stroke-linecap="round" stroke-linejoin="round" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/>
                 </svg>
-                <span>Caisse théorique = Fond de caisse + Encaissements espèces − Dépenses espèces. L'écart est calculé automatiquement à l'enregistrement.</span>
+                <span>Caisse théorique = Fond de caisse + Encaissements espèces − Dépenses espèces − Retraits guichet − Commissions cash adhésion. L'écart est calculé automatiquement à l'enregistrement.</span>
             </div>
         </div>
 

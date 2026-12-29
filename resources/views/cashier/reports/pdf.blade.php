@@ -216,6 +216,11 @@
             <td class="value-usd">${{ number_format($report->total_mlm, 2) }}</td>
             <td class="value-cdf">FC {{ number_format($report->total_mlm_cdf, 0, ',', ' ') }}</td>
         </tr>
+        <tr>
+            <td class="label">Adhésions</td>
+            <td class="value-usd">${{ number_format(data_get($report->details, 'total_membership', 0), 2) }}</td>
+            <td class="value-cdf">FC 0</td>
+        </tr>
         <tr class="total-row">
             <td>TOTAL VENTES</td>
             <td style="text-align: right;">${{ number_format($report->total_sales, 2) }}</td>
@@ -314,9 +319,19 @@
             <td class="value-red">- FC {{ number_format($report->total_expenses_cdf, 0, ',', ' ') }}</td>
         </tr>
         <tr>
-            <td class="label">Commissions CASH POS données</td>
-            <td class="value-red">- ${{ number_format($report->total_commissions, 2) }}</td>
+            <td class="label">Retraits guichet</td>
+            <td class="value-red">- ${{ number_format(data_get($report->details, 'total_guichet', 0), 2) }}</td>
+            <td class="value-red">- FC 0</td>
+        </tr>
+        <tr>
+            <td class="label">Commissions cash adhésion</td>
+            <td class="value-red">- ${{ number_format(data_get($report->details, 'total_adhesion_commissions', $report->total_commissions), 2) }}</td>
             <td class="value-red">- FC {{ number_format($report->total_commissions_cdf, 0, ',', ' ') }}</td>
+        </tr>
+        <tr>
+            <td class="label">Commissions vente produit (portefeuille)</td>
+            <td class="value-usd">${{ number_format(data_get($report->details, 'cash_pos_wallet', 0), 2) }}</td>
+            <td class="value-cdf">FC 0</td>
         </tr>
         <tr class="total-row">
             <td>SOLDE NET</td>
@@ -351,8 +366,18 @@
         </tr>
         <tr>
             <td class="label">Dépenses payées en espèces</td>
-            <td class="value-red">- ${{ number_format($report->total_expenses, 2) }}</td>
-            <td class="value-red">- FC {{ number_format($report->total_expenses_cdf, 0, ',', ' ') }}</td>
+            <td class="value-red">- ${{ number_format(data_get($report->details, 'cash_expenses', $report->total_expenses), 2) }}</td>
+            <td class="value-red">- FC {{ number_format(data_get($report->details, 'cash_expenses_cdf', $report->total_expenses_cdf), 0, ',', ' ') }}</td>
+        </tr>
+        <tr>
+            <td class="label">Retraits guichet</td>
+            <td class="value-red">- ${{ number_format(data_get($report->details, 'total_guichet', 0), 2) }}</td>
+            <td class="value-red">- FC 0</td>
+        </tr>
+        <tr>
+            <td class="label">Commissions cash adhésion</td>
+            <td class="value-red">- ${{ number_format(data_get($report->details, 'total_adhesion_commissions', $report->total_commissions), 2) }}</td>
+            <td class="value-red">- FC {{ number_format($report->total_commissions_cdf, 0, ',', ' ') }}</td>
         </tr>
         <tr>
             <td class="label">Caisse théorique</td>

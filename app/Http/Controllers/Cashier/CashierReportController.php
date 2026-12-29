@@ -2,33 +2,29 @@
 
 namespace App\Http\Controllers\Cashier;
 
+use App\Http\Controllers\Concerns\GeneratesPdfSafely;
 use App\Http\Controllers\Controller;
 use App\Models\CashierReport;
 use App\Notifications\CashierReportReviewedNotification;
-use App\Models\Commission;
-use App\Models\Expense;
-use App\Models\Order;
-use App\Models\User;
-use App\Http\Controllers\Concerns\GeneratesPdfSafely;
-use Barryvdh\DomPDF\Facade\Pdf;
+use App\Services\CashierDailyCashService;
+use Carbon\Carbon;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
-use Carbon\Carbon;
 
 class CashierReportController extends Controller
 {
     use GeneratesPdfSafely;
 
-    public function __construct()
+    public function __construct(private CashierDailyCashService $cashService)
     {
         $this->middleware(['auth', 'active']);
 
         $this->middleware(function ($request, $next) {
-            if (!auth()->user()->hasRole('cashier') && !auth()->user()->hasRole('admin')) {
+            if (! auth()->user()->hasRole('cashier') && ! auth()->user()->hasRole('admin')) {
                 abort(403, 'Accès réservé aux caissiers et administrateurs.');
             }
+
             return $next($request);
         });
     }
@@ -42,7 +38,7 @@ class CashierReportController extends Controller
             ->orderBy('report_date', 'desc')
             ->orderBy('created_at', 'desc');
 
-        if (auth()->user()->hasRole('cashier') && !auth()->user()->hasRole('admin')) {
+        if (auth()->user()->hasRole('cashier') && ! auth()->user()->hasRole('admin')) {
             $query->where('user_id', auth()->id());
         }
 
@@ -85,7 +81,7 @@ class CashierReportController extends Controller
         }
 
         $baseQuery = CashierReport::query();
-        if (auth()->user()->hasRole('cashier') && !auth()->user()->hasRole('admin')) {
+        if (auth()->user()->hasRole('cashier') && ! auth()->user()->hasRole('admin')) {
             $baseQuery->where('user_id', auth()->id());
         }
 
@@ -161,16 +157,16 @@ class CashierReportController extends Controller
 
             $data = $this->calculateReportData(auth()->id(), $reportDate);
 
-            // Calculs caisse USD
+            // Calculs caisse USD : fond + espèces − dépenses cash − guichet − commissions adhésion
             $opening = $validated['opening_balance'] ?? 0;
             $closing = $validated['closing_balance'] ?? 0;
-            $theoretical = $opening + $data['cash_amount'] - $data['total_expenses'];
+            $theoretical = $this->cashService->theoreticalUsd($data, (float) $opening);
             $difference = $closing - $theoretical;
 
             // Calculs caisse CDF
             $openingCdf = $validated['opening_balance_cdf'] ?? 0;
             $closingCdf = $validated['closing_balance_cdf'] ?? 0;
-            $theoreticalCdf = $openingCdf + $data['cash_amount_cdf'] - $data['total_expenses_cdf'];
+            $theoreticalCdf = $this->cashService->theoreticalCdf($data, (float) $openingCdf);
             $differenceCdf = $closingCdf - $theoreticalCdf;
 
             $report = CashierReport::create([
@@ -237,8 +233,9 @@ class CashierReportController extends Controller
 
         } catch (\Exception $e) {
             DB::rollBack();
-            Log::error('Erreur création rapport: ' . $e->getMessage());
-            return back()->with('error', 'Erreur : ' . $e->getMessage())->withInput();
+            Log::error('Erreur création rapport: '.$e->getMessage());
+
+            return back()->with('error', 'Erreur : '.$e->getMessage())->withInput();
         }
     }
 
@@ -249,8 +246,10 @@ class CashierReportController extends Controller
     {
         $report = CashierReport::with(['user', 'approver'])->findOrFail($id);
 
-        if (auth()->user()->hasRole('cashier') && !auth()->user()->hasRole('admin')) {
-            if ($report->user_id !== auth()->id()) abort(403);
+        if (auth()->user()->hasRole('cashier') && ! auth()->user()->hasRole('admin')) {
+            if ($report->user_id !== auth()->id()) {
+                abort(403);
+            }
         }
 
         return view('cashier.reports.show', compact('report'));
@@ -263,8 +262,10 @@ class CashierReportController extends Controller
     {
         $report = CashierReport::with(['user', 'approver'])->findOrFail($id);
 
-        if (auth()->user()->hasRole('cashier') && !auth()->user()->hasRole('admin')) {
-            if ($report->user_id !== auth()->id()) abort(403);
+        if (auth()->user()->hasRole('cashier') && ! auth()->user()->hasRole('admin')) {
+            if ($report->user_id !== auth()->id()) {
+                abort(403);
+            }
         }
 
         $logoBase64 = $this->loadPdfLogoBase64();
@@ -287,14 +288,16 @@ class CashierReportController extends Controller
     {
         $report = CashierReport::with(['user', 'approver'])->findOrFail($id);
 
-        if (auth()->user()->hasRole('cashier') && !auth()->user()->hasRole('admin')) {
-            if ($report->user_id !== auth()->id()) abort(403);
+        if (auth()->user()->hasRole('cashier') && ! auth()->user()->hasRole('admin')) {
+            if ($report->user_id !== auth()->id()) {
+                abort(403);
+            }
         }
 
         $logoBase64 = '';
         $logoPath = public_path('images/salang_logo.png');
         if (file_exists($logoPath)) {
-            $logoBase64 = 'data:image/png;base64,' . base64_encode(file_get_contents($logoPath));
+            $logoBase64 = 'data:image/png;base64,'.base64_encode(file_get_contents($logoPath));
         }
 
         return view('cashier.reports.print', compact('report', 'logoBase64'));
@@ -305,7 +308,9 @@ class CashierReportController extends Controller
      */
     public function approve($id)
     {
-        if (!auth()->user()->hasRole('admin')) abort(403);
+        if (! auth()->user()->hasRole('admin')) {
+            abort(403);
+        }
 
         $report = CashierReport::findOrFail($id);
 
@@ -330,7 +335,9 @@ class CashierReportController extends Controller
      */
     public function reject(Request $request, $id)
     {
-        if (!auth()->user()->hasRole('admin')) abort(403);
+        if (! auth()->user()->hasRole('admin')) {
+            abort(403);
+        }
 
         $request->validate([
             'rejection_reason' => 'required|string|max:1000',
@@ -359,7 +366,7 @@ class CashierReportController extends Controller
         $report = CashierReport::findOrFail($id);
 
         // Vérification des droits
-        if (auth()->user()->hasRole('cashier') && !auth()->user()->hasRole('admin')) {
+        if (auth()->user()->hasRole('cashier') && ! auth()->user()->hasRole('admin')) {
             if ($report->user_id !== auth()->id()) {
                 abort(403, 'Vous ne pouvez supprimer que vos propres rapports.');
             }
@@ -380,162 +387,11 @@ class CashierReportController extends Controller
 
     /**
      * Calculer les données du rapport pour une date donnée.
-     * Toutes les ventes POS/MLM sont en USD (pas de colonne currency sur orders).
-     * Seules les dépenses peuvent être en USD ou CDF.
+     * Les chiffres viennent du même journal que le menu Caisse.
+     * Toutes les ventes sont en USD. Seules les dépenses peuvent être en CDF.
      */
     protected function calculateReportData($userId, Carbon $date): array
     {
-        $ordersQuery = Order::where('cashier_id', $userId)
-            ->whereDate('created_at', $date)
-            ->where('status', 'completed')
-            ->where(function ($q) {
-                $q->where('source', 'pos')->orWhere('source', 'mlm');
-            });
-
-        $orders = $ordersQuery->get();
-        $orderIds = $orders->pluck('id');
-
-        // ============================================================
-        // VENTES (USD)
-        // ============================================================
-        $totalPosUsd = $orders->where('source', 'pos')->sum('total');
-        $totalMlmUsd = $orders->where('source', 'mlm')->sum('total');
-        $totalSalesUsd = $totalPosUsd + $totalMlmUsd;
-
-        // CDF = 0
-        $totalPosCdf = 0;
-        $totalMlmCdf = 0;
-        $totalSalesCdf = 0;
-
-        $totalOrders = $orders->count();
-        $totalPv = $orders->sum('total_pv');
-        $totalBv = $orders->sum('total_bv');
-
-        // ============================================================
-        // MODES DE PAIEMENT (USD)
-        // ============================================================
-        $cashUsd = $orders->where('payment_method', 'cash')->sum('total');
-        $mobileUsd = $orders->where('payment_method', 'mobile_money')->sum('total');
-        $bankUsd = $orders->where('payment_method', 'bank')->sum('total');
-
-        $cashCdf = 0;
-        $mobileCdf = 0;
-        $bankCdf = 0;
-
-        // ============================================================
-        // DÉPENSES (USD + CDF)
-        // ============================================================
-        $expensesUsd = Expense::where('user_id', $userId)
-            ->whereDate('expense_date', $date)
-            ->where('status', 'approved')
-            ->where('currency', 'USD')
-            ->sum('amount');
-
-        $expensesCdf = Expense::where('user_id', $userId)
-            ->whereDate('expense_date', $date)
-            ->where('status', 'approved')
-            ->where('currency', 'CDF')
-            ->sum('amount');
-
-        // ============================================================
-        // COMMISSIONS CASH POS (USD) — y compris ventes consultation
-        // user_id de la commission = membre bénéficiaire, pas le caissier.
-        // ============================================================
-        $commissionsUsd = $orderIds->isEmpty()
-            ? 0
-            : (float) Commission::whereIn('order_id', $orderIds)
-                ->where('type', 'cash_pos')
-                ->where('status', 'paid')
-                ->sum('amount');
-
-        $commissionsCdf = 0;
-
-        // ============================================================
-        // NOUVEAUX INSCRITS
-        // ============================================================
-        $newMembers = User::where('user_type', 'member')
-            ->whereDate('created_at', $date)
-            ->where('registered_by', $userId)
-            ->count();
-
-        $newClients = User::where('user_type', 'client')
-            ->whereDate('created_at', $date)
-            ->where('parrain_id', '!=', null)
-            ->count();
-
-        // ============================================================
-        // PRODUITS VENDUS
-        // ============================================================
-        $productsSold = DB::table('order_items')
-            ->join('orders', 'order_items.order_id', '=', 'orders.id')
-            ->where('orders.cashier_id', $userId)
-            ->whereDate('orders.created_at', $date)
-            ->where('orders.status', 'completed')
-            ->whereIn('orders.source', ['pos', 'mlm'])
-            ->select(
-                'order_items.name',
-                DB::raw("'USD' as currency"),
-                DB::raw('SUM(order_items.quantity) as total_quantity'),
-                DB::raw('SUM(order_items.total) as total_amount')
-            )
-            ->groupBy('order_items.name')
-            ->get();
-
-        // ============================================================
-        // SOLDES NETS
-        // ============================================================
-        $netBalanceUsd = $totalSalesUsd - $expensesUsd - $commissionsUsd;
-        $netBalanceCdf = $totalSalesCdf - $expensesCdf - $commissionsCdf;
-
-        // ============================================================
-        // RETOUR COMPLET
-        // ============================================================
-        return [
-            // Ventes USD
-            'total_sales' => $totalSalesUsd,
-            'total_pos' => $totalPosUsd,
-            'total_mlm' => $totalMlmUsd,
-
-            // Ventes CDF
-            'total_sales_cdf' => $totalSalesCdf,
-            'total_pos_cdf' => $totalPosCdf,
-            'total_mlm_cdf' => $totalMlmCdf,
-
-            // Divers
-            'total_orders' => $totalOrders,
-            'total_pv' => $totalPv,
-            'total_bv' => $totalBv,
-
-            // Modes paiement USD
-            'cash_amount' => $cashUsd,
-            'mobile_money_amount' => $mobileUsd,
-            'bank_amount' => $bankUsd,
-
-            // Modes paiement CDF
-            'cash_amount_cdf' => $cashCdf,
-            'mobile_money_amount_cdf' => $mobileCdf,
-            'bank_amount_cdf' => $bankCdf,
-
-            // Dépenses USD + CDF
-            'total_expenses' => $expensesUsd,
-            'total_expenses_cdf' => $expensesCdf,
-
-            // Commissions USD + CDF
-            'total_commissions' => $commissionsUsd,
-            'total_commissions_cdf' => $commissionsCdf,
-
-            // Soldes nets
-            'net_balance' => $netBalanceUsd,
-            'net_balance_cdf' => $netBalanceCdf,
-
-            // Nouveaux
-            'new_members' => $newMembers,
-            'new_clients' => $newClients,
-
-            // Détails
-            'details' => [
-                'products_sold' => $productsSold,
-            ],
-        ];
+        return $this->cashService->forCashier((int) $userId, $date);
     }
 }

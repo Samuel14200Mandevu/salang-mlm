@@ -203,6 +203,10 @@
                     <span class="value value-usd">${{ number_format($report->total_mlm, 2) }}</span>
                 </div>
                 <div class="info-row">
+                    <span class="label">Adhésions (USD)</span>
+                    <span class="value value-usd">${{ number_format(data_get($report->details, 'total_membership', 0), 2) }}</span>
+                </div>
+                <div class="info-row">
                     <span class="label">Total ventes USD</span>
                     <span class="value value-usd">${{ number_format($report->total_sales, 2) }}</span>
                 </div>
@@ -276,7 +280,7 @@
 
     {{-- DÉPENSES & COMMISSIONS --}}
     <div class="report-section">
-        <h3>Dépenses & Commissions</h3>
+        <h3>Dépenses, retraits & commissions</h3>
         <div class="grid grid-cols-1 md:grid-cols-2 gap-x-6">
             <div>
                 <div class="info-row">
@@ -284,8 +288,16 @@
                     <span class="value value-red">- ${{ number_format($report->total_expenses, 2) }}</span>
                 </div>
                 <div class="info-row">
-                    <span class="label">Commissions cash USD</span>
-                    <span class="value value-red">- ${{ number_format($report->total_commissions, 2) }}</span>
+                    <span class="label">Retraits guichet USD</span>
+                    <span class="value value-red">- ${{ number_format(data_get($report->details, 'total_guichet', 0), 2) }}</span>
+                </div>
+                <div class="info-row">
+                    <span class="label">Commissions cash adhésion USD</span>
+                    <span class="value value-red">- ${{ number_format(data_get($report->details, 'total_adhesion_commissions', $report->total_commissions), 2) }}</span>
+                </div>
+                <div class="info-row">
+                    <span class="label">Commissions vente produit (portefeuille)</span>
+                    <span class="value">${{ number_format(data_get($report->details, 'cash_pos_wallet', 0), 2) }}</span>
                 </div>
                 <div class="info-row">
                     <span class="label">Solde net USD</span>
