@@ -53,6 +53,7 @@ use App\Http\Controllers\Admin\AdminPVImportController;
 
 // Controllers Cashier
 use App\Http\Controllers\Cashier\CashierController;
+use App\Http\Controllers\Cashier\CashierCaisseController;
 use App\Http\Controllers\Cashier\OfflineBonusController;
 use App\Http\Controllers\Cashier\GuichetWithdrawalController;
 
@@ -546,6 +547,9 @@ Route::middleware(['auth', 'active'])->prefix('cashier')->name('cashier.')->grou
     
     // Ventes du jour
     Route::get('/daily-sales', [CashierController::class, 'dailySales'])->name('daily-sales');
+
+    // Caisse du jour (entrées / sorties espèces)
+    Route::get('/caisse', [CashierCaisseController::class, 'index'])->name('caisse.index');
     
     // Historique complet
     Route::get('/history', [CashierController::class, 'history'])->name('history');
