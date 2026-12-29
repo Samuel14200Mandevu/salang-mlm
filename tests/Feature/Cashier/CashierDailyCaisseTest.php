@@ -241,6 +241,48 @@ class CashierDailyCaisseTest extends TestCase
         $page->assertSee('Mouvements hors tiroir', false);
         $page->assertSee('Crédit MM', false);
         $page->assertSee('retrait guichet', false);
+        $page->assertSee('id="caisse-date"', false);
+        $page->assertSee('Choisir la date de caisse', false);
+        $page->assertSee('id="caisse-cal"', false);
+        $page->assertSee('date='.today()->toDateString(), false);
+        $page->assertDontSee('>Afficher</button>', false);
+    }
+
+    public function test_caisse_date_query_shows_that_day_immediately(): void
+    {
+        $cashier = $this->createCashier();
+        $this->seedDayMovements($cashier);
+
+        $yesterday = today()->subDay();
+
+        $page = $this->actingAs($cashier)->get(route('cashier.caisse.index', [
+            'date' => $yesterday->toDateString(),
+        ]));
+
+        $page->assertOk();
+        $page->assertSee($yesterday->format('d/m/Y'), false);
+        $page->assertDontSee('POS-CAISSE-PROD', false);
+        $page->assertDontSee('>Afficher</button>', false);
+        $page->assertSee('date='.$yesterday->toDateString(), false);
+    }
+
+    public function test_caisse_calendar_month_query_keeps_selected_day(): void
+    {
+        $cashier = $this->createCashier();
+        $this->seedDayMovements($cashier);
+
+        $page = $this->actingAs($cashier)->get(route('cashier.caisse.index', [
+            'date' => today()->toDateString(),
+            'cal' => today()->copy()->subMonth()->format('Y-m'),
+        ]));
+
+        $months = ['janvier','février','mars','avril','mai','juin','juillet','août','septembre','octobre','novembre','décembre'];
+        $previous = today()->copy()->subMonth();
+
+        $page->assertOk();
+        $page->assertSee('POS-CAISSE-PROD', false);
+        $this->assertMatchesRegularExpression('/id="caisse-date"\s+open/', $page->getContent());
+        $page->assertSee($months[$previous->month - 1].' '.$previous->year, false);
     }
 
     public function test_cash_pos_commission_is_not_a_cash_outflow(): void
