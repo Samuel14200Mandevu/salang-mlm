@@ -246,6 +246,8 @@ class CashierDailyCaisseTest extends TestCase
         $page->assertSee('id="caisse-cal"', false);
         $page->assertSee('date='.today()->toDateString(), false);
         $page->assertDontSee('>Afficher</button>', false);
+        $page->assertSee('class="caisse-page space-y-4"', false);
+        $page->assertDontSee('max-w-6xl', false);
     }
 
     public function test_caisse_date_query_shows_that_day_immediately(): void
