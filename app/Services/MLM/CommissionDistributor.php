@@ -186,31 +186,6 @@ class CommissionDistributor
             ->exists();
     }
 
-    private function checkPVConditions(User $user, int $rankLevel): bool
-    {
-        $requirements = [
-            1 => ['personal' => 0,   'group' => 0],
-            2 => ['personal' => 10,  'group' => 0],
-            3 => ['personal' => 20,  'group' => 0],
-            4 => ['personal' => 25,  'group' => 0],
-            5 => ['personal' => 30,  'group' => 500],
-            6 => ['personal' => 50,  'group' => 1000],
-            7 => ['personal' => 100, 'group' => 2000],
-            8 => ['personal' => 180, 'group' => 3000],
-            9 => ['personal' => 300, 'group' => 5000],
-        ];
-        $req = $requirements[$rankLevel] ?? ['personal' => 0, 'group' => 0];
-
-        if (($user->monthly_pv ?? 0) < $req['personal']) {
-            return false;
-        }
-        if ($req['group'] > 0 && ($user->team_pv ?? 0) < $req['group']) {
-            return false;
-        }
-
-        return true;
-    }
-
     // ═══════════════════════════════════════════════════════════════
     // POINT D'ENTRÉE PRINCIPAL
     // ═══════════════════════════════════════════════════════════════
@@ -397,16 +372,6 @@ class CommissionDistributor
             return null;
         }
 
-        // rank_level colonne / accessor — ne pas dépendre seul de rank_id (sinon défaut = 1 → $10)
-        $rankLevel = (int) ($sponsor->rank_level ?: 1);
-        if ($rankLevel < 1) {
-            $rankLevel = 1;
-        }
-
-        if (! $this->checkPVConditions($sponsor, $rankLevel)) {
-            return null;
-        }
-
         $itemPrice = $this->getItemPrice($item);
         $itemId = $this->getItemId($item);
         $itemData = $item instanceof Package ? $item : $this->getItemData($item);
@@ -442,9 +407,28 @@ class CommissionDistributor
             'paid_at' => now(),
         ]);
 
-        $this->settleSponsorCash($commission);
+        if ($this->shouldCreditSponsorWallet($orderId)) {
+            $this->creditPaidCommission($commission);
+        } else {
+            $this->settleSponsorCash($commission);
+        }
 
         return $commission;
+    }
+
+    /**
+     * Adhésion caissier : le caissier choisit cash (défaut) ou portefeuille.
+     * L’enregistrement admin reste un règlement papier, toujours en cash.
+     */
+    private function shouldCreditSponsorWallet(int $orderId): bool
+    {
+        $order = Order::find($orderId);
+
+        if (! $order || empty($order->metadata['cashier_registration'])) {
+            return false;
+        }
+
+        return ($order->metadata['sponsor_commission_payout'] ?? 'cash') === 'wallet';
     }
 
     /**

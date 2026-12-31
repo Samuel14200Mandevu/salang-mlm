@@ -89,19 +89,18 @@ class CashierController extends Controller
  */
 public function dashboard()
 {
+    $todaySales = Order::query()
+        ->whereDate('created_at', today())
+        ->whereIn('source', ['pos', 'membership']);
+    $this->restrictToCurrentCashierSales($todaySales);
+
     $stats = [
-        'total_orders_today' => Order::whereDate('created_at', today())
-            ->whereIn('source', ['pos', 'membership']) // AJOUTER 'membership'
-            ->count(),
-        'total_sales_today' => Order::whereDate('created_at', today())
-            ->whereIn('source', ['pos', 'membership']) // AJOUTER 'membership'
-            ->sum('total'),
+        'total_orders_today' => (clone $todaySales)->where('status', 'completed')->count(),
+        'total_sales_today' => (clone $todaySales)->where('status', 'completed')->sum('total'),
         'customers_today' => User::whereDate('created_at', today())
             ->where('user_type', 'client')
             ->count(),
-        'pending_orders' => Order::where('status', 'pending')
-            ->whereIn('source', ['pos', 'membership']) // AJOUTER 'membership'
-            ->count(),
+        'pending_orders' => (clone $todaySales)->where('status', 'pending')->count(),
     ];
 
     $recentWith = ['user.parrain'];
@@ -114,15 +113,15 @@ public function dashboard()
 
     $recentProductOrders = Order::with($recentWith)
         ->productSales()
-        ->orderBy('created_at', 'desc')
-        ->limit(10)
-        ->get();
+        ->orderBy('created_at', 'desc');
+    $this->restrictToCurrentCashierSales($recentProductOrders);
+    $recentProductOrders = $recentProductOrders->limit(10)->get();
 
     $recentMembershipOrders = Order::with(['user.parrain'])
         ->membershipOrders()
-        ->orderBy('created_at', 'desc')
-        ->limit(10)
-        ->get();
+        ->orderBy('created_at', 'desc');
+    $this->restrictToCurrentCashierSales($recentMembershipOrders);
+    $recentMembershipOrders = $recentMembershipOrders->limit(10)->get();
 
     $sponsorIds = $recentProductOrders
         ->concat($recentMembershipOrders)
@@ -1779,6 +1778,8 @@ public function destroyProfile(Request $request)
         }
 
         $applyFilters = function ($query) use ($request) {
+            $this->restrictToCurrentCashierSales($query);
+
             if ($request->filled('status')) {
                 $query->where('status', $request->status);
             }
@@ -1839,14 +1840,17 @@ public function destroyProfile(Request $request)
             ? collect()
             : User::query()->whereIn('id', $sponsorIds)->get()->keyBy('id');
 
+        $ordersStatsQuery = Order::query();
+        $this->restrictToCurrentCashierSales($ordersStatsQuery);
+
         $stats = [
-            'total' => Order::count(),
-            'pos_count' => Order::where('source', 'pos')->count(),
-            'web_count' => Order::whereIn('source', ['web', 'online'])->count(),
-            'mlm_count' => Order::where('source', 'mlm')->count(),
-            'pending' => Order::where('status', 'pending')->count(),
-            'completed' => Order::where('status', 'completed')->count(),
-            'cancelled' => Order::where('status', 'cancelled')->count(),
+            'total' => (clone $ordersStatsQuery)->count(),
+            'pos_count' => (clone $ordersStatsQuery)->where('source', 'pos')->count(),
+            'web_count' => (clone $ordersStatsQuery)->whereIn('source', ['web', 'online'])->count(),
+            'mlm_count' => (clone $ordersStatsQuery)->where('source', 'mlm')->count(),
+            'pending' => (clone $ordersStatsQuery)->where('status', 'pending')->count(),
+            'completed' => (clone $ordersStatsQuery)->where('status', 'completed')->count(),
+            'cancelled' => (clone $ordersStatsQuery)->where('status', 'cancelled')->count(),
         ];
 
         return view('cashier.orders', compact(
@@ -1887,6 +1891,10 @@ public function destroyProfile(Request $request)
                       ->orWhere('order_number', $id);
             })
             ->firstOrFail();
+
+        if (! $this->cashierCanViewOrder($order)) {
+            abort(403);
+        }
 
         $fromHistory = $request->query('from') === 'history';
         $sponsorCommission = (float) $order->commissions->where('type', 'sponsor')->sum('amount');
@@ -1965,6 +1973,10 @@ public function destroyProfile(Request $request)
                       ->orWhere('order_number', $id);
             })
             ->firstOrFail();
+
+        if (! $this->cashierCanViewOrder($order)) {
+            abort(403);
+        }
         
         $sponsor = null;
         if (isset($order->metadata['sponsor_id'])) {
@@ -2149,6 +2161,86 @@ public function destroyProfile(Request $request)
                 'message' => 'Erreur lors de la demande d\'annulation.',
             ], 500);
         }
+    }
+
+    /**
+     * Les caissiers ne voient que leurs ventes. L'admin conserve la vue globale.
+     */
+    protected function restrictToCurrentCashierSales($query)
+    {
+        $user = auth()->user();
+        if (! $user || $user->hasRole('admin')) {
+            return $query;
+        }
+
+        return $query->forCashier((int) $user->id);
+    }
+
+    protected function cashierCanViewOrder(Order $order): bool
+    {
+        $user = auth()->user();
+        if (! $user) {
+            return false;
+        }
+
+        if ($user->hasRole('admin')) {
+            return true;
+        }
+
+        $cashierId = (int) $user->id;
+        if ((int) ($order->cashier_id ?? 0) === $cashierId) {
+            return true;
+        }
+
+        return (int) ($order->cashier_id ?? 0) === 0
+            && (int) data_get($order->metadata, 'cashier_id') === $cashierId;
+    }
+
+    protected function commissionPayoutMode(Commission $commission, Order $order): string
+    {
+        if ($commission->type === 'cash_pos') {
+            return 'wallet';
+        }
+
+        return data_get($order->metadata, 'sponsor_commission_payout') === 'wallet'
+            ? 'wallet'
+            : 'cash';
+    }
+
+    /**
+     * @param  \Illuminate\Support\Collection<int, Order>  $orders
+     * @return array{total: float, cash: float, wallet: float}
+     */
+    protected function summarizePaidSaleCommissions($orders): array
+    {
+        $total = 0.0;
+        $cash = 0.0;
+        $wallet = 0.0;
+
+        foreach ($orders as $order) {
+            foreach ($order->commissions as $commission) {
+                if (($commission->status ?? '') !== 'paid') {
+                    continue;
+                }
+                if (! in_array($commission->type, ['sponsor', 'cash_pos'], true)) {
+                    continue;
+                }
+
+                $amount = (float) $commission->amount;
+                $total += $amount;
+                if ($this->commissionPayoutMode($commission, $order) === 'wallet') {
+                    $wallet += $amount;
+                } else {
+                    $cash += $amount;
+                }
+            }
+        }
+
+        return [
+            'total' => $total,
+            'cash' => $cash,
+            'wallet' => $wallet,
+        ];
     }
 
     /**
@@ -2563,10 +2655,13 @@ public function destroyProfile(Request $request)
 
         $posClientId = $request->filled('pos_client_id') ? (int) $request->input('pos_client_id') : null;
 
+        $phone = trim((string) $request->input('phone', ''));
+        $request->merge(['phone' => $phone !== '' ? $phone : null]);
+
         $validator = Validator::make($request->all(), [
             'name' => 'required|string|max:255',
             'phone' => [
-                'required',
+                'nullable',
                 'string',
                 'max:20',
                 Rule::unique('users', 'phone')->ignore($posClientId),
@@ -2585,6 +2680,7 @@ public function destroyProfile(Request $request)
                 Rule::unique('users', 'sponsor_id')->ignore($posClientId),
             ],
             'package_id' => 'required|exists:packages,id',
+            'sponsor_commission_payout' => 'nullable|in:cash,wallet',
             'birth_date' => 'nullable|date',
             'gender' => 'nullable|string|in:male,female',
             'address' => 'nullable|string|max:255',
@@ -2627,6 +2723,18 @@ public function destroyProfile(Request $request)
                 DB::rollBack();
                 return redirect()->back()
                     ->with('error', 'Code parrain invalide ou inactif')
+                    ->withInput();
+            }
+
+            $sponsorPayout = $request->input('sponsor_commission_payout', 'cash');
+            if (! in_array($sponsorPayout, ['cash', 'wallet'], true)) {
+                $sponsorPayout = 'cash';
+            }
+            if ($sponsorPayout === 'wallet' && ! $sponsor->isWalletEligible()) {
+                DB::rollBack();
+
+                return redirect()->back()
+                    ->with('error', 'Ce parrain n’a pas de portefeuille. Versez la commission en espèces.')
                     ->withInput();
             }
 
@@ -2710,7 +2818,7 @@ public function destroyProfile(Request $request)
             $memberPayload = [
                 'name' => $request->name,
                 'email' => $email,
-                'phone' => $request->phone,
+                'phone' => $request->filled('phone') ? $request->phone : null,
                 'password' => Hash::make($password),
                 'sponsor_id' => $request->member_code,
                 'parrain_id' => $sponsor->id,
@@ -2889,6 +2997,7 @@ public function destroyProfile(Request $request)
                         'cashier_registration' => true,
                         'member_code' => $request->member_code,
                         'pos_sale' => false,
+                        'sponsor_commission_payout' => $sponsorPayout,
                     ],
                 ]);
 
@@ -3664,6 +3773,7 @@ public function history(Request $request)
 
     $applyFilters = function ($query) use ($request) {
         $query->where('status', 'completed');
+        $this->restrictToCurrentCashierSales($query);
 
         if ($request->filled('date_from')) {
             $query->whereDate('created_at', '>=', $request->date_from);
@@ -3715,18 +3825,14 @@ public function history(Request $request)
             ->get(['id', 'name', 'sponsor_id', 'user_type', 'team_pv'])
             ->keyBy('id');
 
-    // Statistiques incluant les adhésions
-    $allOrdersQuery = Order::with(['items'])
-        ->whereIn('source', ['pos', 'membership'])
-        ->where('status', 'completed');
-
-    if ($request->filled('date_from')) {
-        $allOrdersQuery->whereDate('created_at', '>=', $request->date_from);
-    }
-
-    if ($request->filled('date_to')) {
-        $allOrdersQuery->whereDate('created_at', '<=', $request->date_to);
-    }
+    $allOrdersQuery = Order::with([
+        'items',
+        'commissions' => fn ($q) => $q->whereIn('type', ['sponsor', 'cash_pos']),
+    ])->where(function ($query) {
+        $query->where(fn ($product) => $product->productSales())
+            ->orWhere(fn ($membership) => $membership->membershipOrders());
+    });
+    $applyFilters($allOrdersQuery);
 
     $allOrders = $allOrdersQuery->get();
     $totalPvAll = 0;
@@ -3736,25 +3842,16 @@ public function history(Request $request)
         });
     }
 
-    $commissionQuery = Commission::query()
-        ->where('source', 'pos')
-        ->where('status', 'paid')
-        ->where('type', 'cash_pos')
-        ->whereHas('order', function ($q) use ($request) {
-            $q->whereIn('source', ['pos', 'membership'])->where('status', 'completed');
-            if ($request->filled('date_from')) {
-                $q->whereDate('created_at', '>=', $request->date_from);
-            }
-            if ($request->filled('date_to')) {
-                $q->whereDate('created_at', '<=', $request->date_to);
-            }
-        });
+    $commissionTotals = $this->summarizePaidSaleCommissions($allOrders);
 
     $stats = [
         'total_orders' => $allOrders->count(),
         'total_sales' => $allOrders->sum('total'),
+        'total_cash' => $allOrders->where('payment_method', 'cash')->sum('total'),
         'total_pv' => $totalPvAll,
-        'total_commissions' => $commissionQuery->sum('amount'),
+        'total_commissions' => $commissionTotals['total'],
+        'total_commissions_cash' => $commissionTotals['cash'],
+        'total_commissions_wallet' => $commissionTotals['wallet'],
         'product_count' => $productOrders->total(),
         'membership_count' => $membershipOrders->total(),
     ];
@@ -3805,6 +3902,7 @@ public function history(Request $request)
 
             $applyFilters = function ($query) use ($request) {
                 $query->where('status', 'completed');
+                $this->restrictToCurrentCashierSales($query);
 
                 if ($request->filled('date_from')) {
                     $query->whereDate('created_at', '>=', $request->date_from);
@@ -3955,6 +4053,7 @@ public function history(Request $request)
         $completedToday = Order::query()
             ->whereDate('created_at', today())
             ->where('status', 'completed');
+        $this->restrictToCurrentCashierSales($completedToday);
 
         $applySearch = function ($query) use ($request) {
             if ($request->filled('search')) {
@@ -3965,19 +4064,18 @@ public function history(Request $request)
             return $query;
         };
 
-        $allTodayProducts = (clone $completedToday)->productSales()->get();
-        $allTodayMemberships = (clone $completedToday)->membershipOrders()->get();
-        $allToday = $allTodayProducts->concat($allTodayMemberships);
-
         $productSalesQuery = (clone $completedToday)->with($with)->productSales()->orderByDesc('created_at');
         $applySearch($productSalesQuery);
         $productSales = $productSalesQuery->get();
 
-        $membershipSalesQuery = (clone $completedToday)->with(['user.parrain'])->membershipOrders()->orderByDesc('created_at');
+        $membershipSalesQuery = (clone $completedToday)->with(['user.parrain', 'commissions' => fn ($q) => $q->whereIn('type', ['sponsor', 'cash_pos'])])->membershipOrders()->orderByDesc('created_at');
         $applySearch($membershipSalesQuery);
         $membershipSales = $membershipSalesQuery->get();
 
         $sales = $productSales->concat($membershipSales);
+        $allTodayProducts = $productSales;
+        $allTodayMemberships = $membershipSales;
+        $allToday = $sales;
 
         $sponsorIds = $sales
             ->map(fn ($sale) => data_get($sale->metadata, 'sponsor_id'))
@@ -3991,6 +4089,7 @@ public function history(Request $request)
         $stats = [
             'total_orders' => $allToday->count(),
             'total_amount' => $allToday->sum('total'),
+            'total_cash' => $allToday->where('payment_method', 'cash')->sum('total'),
             'average_order' => $allToday->count() > 0 ? $allToday->sum('total') / $allToday->count() : 0,
             'pos_count' => $allTodayProducts->count(),
             'mlm_count' => $allTodayMemberships->count(),
@@ -4196,10 +4295,13 @@ public function history(Request $request)
     {
         $member = $this->cashierMembersQuery()->findOrFail($id);
 
+        $phone = trim((string) $request->input('phone', ''));
+        $request->merge(['phone' => $phone !== '' ? $phone : null]);
+
         $validated = $request->validate([
             'name' => 'required|string|max:255',
             'email' => 'required|email|unique:users,email,'.$member->id,
-            'phone' => 'required|string|max:20',
+            'phone' => 'nullable|string|max:20',
             'birth_date' => 'nullable|date',
             'gender' => 'nullable|string|in:male,female',
             'address' => 'nullable|string|max:255',
@@ -4214,7 +4316,6 @@ public function history(Request $request)
             'password' => 'nullable|string|min:8|confirmed',
         ], [
             'email.unique' => 'Cet email est déjà utilisé.',
-            'phone.required' => 'Le téléphone est obligatoire.',
             'password.min' => 'Le mot de passe doit contenir au moins 8 caractères.',
             'password.confirmed' => 'La confirmation du mot de passe ne correspond pas.',
         ]);
@@ -4222,7 +4323,7 @@ public function history(Request $request)
         $data = [
             'name' => $validated['name'],
             'email' => $validated['email'],
-            'phone' => $validated['phone'],
+            'phone' => $validated['phone'] ?: null,
             'birth_date' => $validated['birth_date'] ?? null,
             'gender' => $validated['gender'] ?? null,
             'address' => $validated['address'] ?: null,

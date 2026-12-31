@@ -2,10 +2,12 @@
 
 namespace Tests\Feature\Cashier;
 
+use App\Models\Order;
 use App\Models\Package;
 use App\Models\Rank;
 use App\Models\User;
 use App\Models\Wallet;
+use App\Services\CashierDailyCashService;
 use Database\Seeders\PermissionSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Queue;
@@ -140,6 +142,11 @@ class PosClientAdhesionTest extends TestCase
         $this->assertSame($package->id, $upgraded->package_id);
         $this->assertTrue($upgraded->hasRole('member'));
         $this->assertSame(1, User::where('phone', '+243977766655')->count());
+
+        $order = Order::query()->where('user_id', $client->id)->where('source', 'membership')->first();
+        $this->assertNotNull($order);
+        $this->assertSame('cash', data_get($order->metadata, 'sponsor_commission_payout', 'cash'));
+        $this->assertSame(0.0, (float) (Wallet::query()->where('user_id', $sponsor->id)->value('balance') ?? 0));
     }
 
     public function test_adhesion_form_prefills_pos_client(): void
@@ -163,5 +170,76 @@ class PosClientAdhesionTest extends TestCase
         $response->assertSee('CLTCRL001');
         $response->assertSee('name="pos_client_id"', false);
         $response->assertSee((string) $client->id);
+        $html = $response->getContent();
+        $response->assertSee('name="sponsor_commission_payout"', false);
+        $response->assertSee('Espèces au parrain', false);
+        $response->assertSee('Portefeuille du parrain', false);
+        $response->assertSee('Versement de la commission', false);
+        $response->assertSee('Recherche par code parrain', false);
+        $response->assertDontSee('Commission du parrain', false);
+        $response->assertDontSee('Recherchez par code ou nom', false);
+        $response->assertSee('Téléphone', false);
+        $response->assertDontSee('Téléphone <span class="required">*</span>', false);
+        $this->assertNotFalse(strpos($html, 'id="sponsor_search"'));
+        $this->assertNotFalse(strpos($html, 'name="sponsor_commission_payout"'));
+        $this->assertLessThan(
+            strpos($html, 'name="sponsor_commission_payout"'),
+            strpos($html, 'id="sponsor_search"')
+        );
+    }
+
+    public function test_cashier_adhesion_wallet_payout_credits_sponsor_wallet_and_keeps_full_cash(): void
+    {
+        $cashier = $this->createCashier();
+        $sponsor = $this->createSponsor('SPONWAL');
+        $sponsor->forceFill(['rank_level' => 1, 'monthly_pv' => 0])->save();
+        $package = Package::where('slug', 'starter')->firstOrFail();
+
+        $response = $this->actingAs($cashier)->from(route('cashier.members.create'))->post(route('cashier.members.store'), [
+            'name' => 'Nouveau Filleul Wallet',
+            'phone' => '+243955544433',
+            'email' => 'filleul.wallet@test.com',
+            'sponsor_code' => 'SPONWAL',
+            'member_code' => '778899',
+            'package_id' => $package->id,
+            'sponsor_commission_payout' => 'wallet',
+        ]);
+
+        $member = User::query()->where('sponsor_id', '778899')->first();
+        $this->assertNotNull($member);
+        $response->assertRedirect(route('cashier.members.show', $member->id));
+
+        $order = Order::query()->where('user_id', $member->id)->where('source', 'membership')->first();
+        $this->assertNotNull($order);
+        $this->assertSame('wallet', data_get($order->metadata, 'sponsor_commission_payout'));
+        $this->assertSame(10.0, (float) Wallet::query()->where('user_id', $sponsor->id)->value('balance'));
+
+        $ledger = app(CashierDailyCashService::class)->forCashier($cashier->id, today());
+        $this->assertSame(30.0, $ledger['membership_cash_in']);
+        $this->assertSame(0.0, $ledger['adhesion_commissions_out']);
+        $this->assertSame(10.0, $ledger['adhesion_wallet']);
+        $this->assertSame(30.0, $ledger['cash_in']);
+        $this->assertSame(0.0, $ledger['cash_out']);
+    }
+
+    public function test_cashier_adhesion_succeeds_without_phone(): void
+    {
+        $cashier = $this->createCashier();
+        $sponsor = $this->createSponsor('SPONNOPH');
+        $package = Package::where('slug', 'starter')->firstOrFail();
+
+        $response = $this->actingAs($cashier)->from(route('cashier.members.create'))->post(route('cashier.members.store'), [
+            'name' => 'Membre Sans Telephone',
+            'email' => 'sans.telephone@test.com',
+            'sponsor_code' => 'SPONNOPH',
+            'member_code' => '112233',
+            'package_id' => $package->id,
+            'sponsor_commission_payout' => 'cash',
+        ]);
+
+        $member = User::query()->where('sponsor_id', '112233')->first();
+        $this->assertNotNull($member);
+        $response->assertRedirect(route('cashier.members.show', $member->id));
+        $this->assertNull($member->phone);
     }
 }

@@ -278,7 +278,7 @@ class CashierDailyCaisseTest extends TestCase
             'cal' => today()->copy()->subMonth()->format('Y-m'),
         ]));
 
-        $months = ['janvier','février','mars','avril','mai','juin','juillet','août','septembre','octobre','novembre','décembre'];
+        $months = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'];
         $previous = today()->copy()->subMonth();
 
         $page->assertOk();
@@ -305,6 +305,65 @@ class CashierDailyCaisseTest extends TestCase
         $this->assertSame(41.0, $ledger['net_day']);
         $this->assertFalse(
             collect($ledger['movements'])->contains(fn (array $row) => ($row['type'] ?? '') === 'cash_pos')
+        );
+    }
+
+    public function test_wallet_adhesion_commission_is_not_a_cash_outflow(): void
+    {
+        $cashier = $this->createCashier();
+        $buyer = $this->createMember();
+        $sponsor = $this->createMember();
+
+        $membershipOrder = Order::create([
+            'user_id' => $buyer->id,
+            'cashier_id' => $cashier->id,
+            'created_by' => $cashier->id,
+            'order_number' => 'POS-CAISSE-ADH-WALLET',
+            'subtotal' => 30,
+            'tax' => 0,
+            'shipping' => 0,
+            'discount' => 0,
+            'total' => 30,
+            'total_pv' => 0,
+            'status' => 'completed',
+            'payment_status' => 'completed',
+            'payment_method' => 'cash',
+            'source' => 'membership',
+            'metadata' => [
+                'is_membership' => true,
+                'sponsor_id' => $sponsor->id,
+                'sponsor_commission_payout' => 'wallet',
+            ],
+        ]);
+
+        Commission::create([
+            'user_id' => $sponsor->id,
+            'from_user_id' => $buyer->id,
+            'type' => 'sponsor',
+            'source' => 'mlm',
+            'amount' => 10,
+            'percentage' => 0,
+            'description' => 'Commission parrain adhésion',
+            'order_id' => $membershipOrder->id,
+            'status' => 'paid',
+            'paid_at' => now(),
+        ]);
+
+        $ledger = app(CashierDailyCashService::class)->forCashier($cashier->id, today());
+
+        $this->assertSame(30.0, $ledger['membership_cash_in']);
+        $this->assertSame(30.0, $ledger['cash_in']);
+        $this->assertSame(0.0, $ledger['adhesion_commissions_out']);
+        $this->assertSame(10.0, $ledger['adhesion_wallet']);
+        $this->assertSame(0.0, $ledger['cash_out']);
+        $this->assertSame(30.0, $ledger['net_day']);
+        $this->assertSame(30.0, $ledger['net_balance']);
+        $this->assertFalse(
+            collect($ledger['movements'])->contains(fn (array $row) => ($row['type'] ?? '') === 'adhesion_commission')
+        );
+        $this->assertTrue(
+            collect($ledger['hors_tiroir'])->contains(fn (array $row) => ($row['method'] ?? '') === 'wallet'
+                && (float) ($row['amount'] ?? 0) === 10.0)
         );
     }
 

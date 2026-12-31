@@ -376,7 +376,7 @@ class CommissionPeriod extends Model
     public static function createNextPeriod(): ?self
     {
         $currentValue = self::getPeriodValueForDate(now());
-        $nextValue = Carbon::createFromFormat('Y-m', $currentValue)->addMonth()->format('Y-m');
+        $nextValue = Carbon::createFromFormat('Y-m-d', $currentValue.'-01')->addMonth()->format('Y-m');
 
         if (self::where('period', $nextValue)->exists()) {
             return self::where('period', $nextValue)->first();

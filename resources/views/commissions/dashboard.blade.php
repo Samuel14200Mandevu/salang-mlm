@@ -140,7 +140,7 @@
                         ${{ number_format($bestMonth->total, 2) }}
                     </p>
                     <p class="text-sm text-[var(--text-secondary)]">
-                        {{ \Carbon\Carbon::createFromFormat('Y-m', $bestMonth->month)->format('F Y') }}
+                        {{ \Carbon\Carbon::createFromFormat('Y-m-d', $bestMonth->month.'-01')->format('F Y') }}
                     </p>
                     <div class="mt-2 inline-block px-3 py-1 bg-primary-500/10 rounded-full text-xs text-primary-500">
                         Meilleur mois

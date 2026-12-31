@@ -210,6 +210,7 @@
                     <div class="auto-value"><span class="label">Dépenses</span><span class="value" style="color:#b32a2a;">- ${{ number_format($total_expenses, 2) }}</span></div>
                     <div class="auto-value"><span class="label">Retraits guichet</span><span class="value" style="color:#b32a2a;">- ${{ number_format($guichet_out ?? 0, 2) }}</span></div>
                     <div class="auto-value"><span class="label">Commissions cash adhésion</span><span class="value" style="color:#b32a2a;">- ${{ number_format($adhesion_commissions_out ?? $total_commissions, 2) }}</span></div>
+                    <div class="auto-value"><span class="label">Commissions adhésion (portefeuille)</span><span class="value">${{ number_format($adhesion_wallet ?? 0, 2) }}</span></div>
                     <div class="auto-value"><span class="label">Commissions vente produit (portefeuille)</span><span class="value">${{ number_format($cash_pos_wallet ?? 0, 2) }}</span></div>
                     <div class="auto-value total"><span class="label">SOLDE NET</span><span class="value">${{ number_format($net_balance, 2) }}</span></div>
                 </div>
@@ -222,7 +223,7 @@
                 </div>
             </div>
             <p class="text-xs text-[var(--text-tertiary)] mt-3">
-                Les commissions vente produit restent au portefeuille et sortent de caisse uniquement au retrait guichet.
+                Les commissions versées au portefeuille restent dans la caisse et sortent uniquement au retrait guichet.
             </p>
         </div>
 

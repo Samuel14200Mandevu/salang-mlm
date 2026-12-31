@@ -344,7 +344,7 @@ class OfflineBonusController extends Controller
             $memberIds = $byMember->pluck('user.id')->filter()->values();
             $alreadyWithdrawn = 0.0;
             if ($memberIds->isNotEmpty()) {
-                $periodStart = Carbon::createFromFormat('Y-m', $selectedPeriod)->startOfMonth();
+                $periodStart = Carbon::createFromFormat('Y-m-d', $selectedPeriod.'-01')->startOfMonth();
                 $periodEnd = $periodStart->copy()->endOfMonth();
                 $alreadyWithdrawn = (float) Withdrawal::query()
                     ->whereIn('user_id', $memberIds)

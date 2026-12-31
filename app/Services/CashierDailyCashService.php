@@ -34,7 +34,13 @@ class CashierDailyCashService
         $cashExpenses = $this->approvedExpenses($cashierId, $date, cashOnly: true);
         $allExpenses = $this->approvedExpenses($cashierId, $date, cashOnly: false);
         $guichetWithdrawals = $this->completedGuichetWithdrawals($cashierId, $date);
-        $adhesionCommissions = $this->paidCommissions($membershipOrderIds, 'sponsor');
+        $allAdhesionCommissions = $this->paidCommissions($membershipOrderIds, 'sponsor');
+        $adhesionWalletCommissions = $allAdhesionCommissions
+            ->filter(fn (Commission $commission) => $this->isWalletAdhesionCommission($commission))
+            ->values();
+        $adhesionCommissions = $allAdhesionCommissions
+            ->reject(fn (Commission $commission) => $this->isWalletAdhesionCommission($commission))
+            ->values();
         $cashPosCommissions = $this->paidCommissions($productOrderIds, 'cash_pos');
 
         $productCashIn = $this->sumByPayment($productOrders, 'cash');
@@ -48,6 +54,7 @@ class CashierDailyCashService
 
         $guichetOut = (float) $guichetWithdrawals->sum('amount');
         $adhesionOut = (float) $adhesionCommissions->sum('amount');
+        $adhesionWallet = (float) $adhesionWalletCommissions->sum('amount');
         $cashPosWallet = (float) $cashPosCommissions->sum('amount');
 
         $cashOut = $cashExpensesUsd + $guichetOut + $adhesionOut;
@@ -77,6 +84,8 @@ class CashierDailyCashService
             $guichetWithdrawals,
             $adhesionCommissions
         );
+
+        $horsTiroir = $this->horsTiroirMovements($orders, $allExpenses, $adhesionWalletCommissions);
 
         $productsSold = $this->productsSold($cashierId, $date);
 
@@ -111,6 +120,7 @@ class CashierDailyCashService
             'cash_expenses_cdf' => $cashExpensesCdf,
             'guichet_out' => $guichetOut,
             'adhesion_commissions_out' => $adhesionOut,
+            'adhesion_wallet' => $adhesionWallet,
             'cash_pos_wallet' => $cashPosWallet,
             'total_commissions' => $adhesionOut,
             'total_commissions_cdf' => 0.0,
@@ -133,12 +143,13 @@ class CashierDailyCashService
             'report' => $existingReport,
             'report_locked' => $existingReport && in_array($existingReport->status, ['submitted', 'approved'], true),
             'movements' => $movements,
-            'hors_tiroir' => $this->horsTiroirMovements($orders, $allExpenses),
+            'hors_tiroir' => $horsTiroir,
             'details' => [
                 'products_sold' => $productsSold,
                 'total_membership' => $totalMembership,
                 'total_guichet' => $guichetOut,
                 'total_adhesion_commissions' => $adhesionOut,
+                'adhesion_wallet' => $adhesionWallet,
                 'cash_pos_wallet' => $cashPosWallet,
                 'cash_expenses' => $cashExpensesUsd,
                 'cash_expenses_cdf' => $cashExpensesCdf,
@@ -226,6 +237,11 @@ class CashierDailyCashService
             ->where('status', 'paid')
             ->orderBy('created_at')
             ->get();
+    }
+
+    private function isWalletAdhesionCommission(Commission $commission): bool
+    {
+        return data_get($commission->order?->metadata, 'sponsor_commission_payout') === 'wallet';
     }
 
     /**
@@ -344,9 +360,10 @@ class CashierDailyCashService
     /**
      * @param  Collection<int, Order>  $orders
      * @param  Collection<int, Expense>  $expenses
+     * @param  Collection<int, Commission>  $adhesionWalletCommissions
      * @return list<array<string, mixed>>
      */
-    private function horsTiroirMovements(Collection $orders, Collection $expenses): array
+    private function horsTiroirMovements(Collection $orders, Collection $expenses, Collection $adhesionWalletCommissions): array
     {
         $rows = [];
 
@@ -377,6 +394,18 @@ class CashierDailyCashService
                 'method' => $expense->payment_method,
                 'amount' => (float) $expense->amount,
                 'currency' => $expense->currency ?: 'USD',
+            ];
+        }
+
+        foreach ($adhesionWalletCommissions as $commission) {
+            $rows[] = [
+                'at' => $commission->paid_at ?? $commission->created_at,
+                'direction' => 'out',
+                'type_label' => 'Commission adhésion',
+                'label' => $commission->description ?: 'Commission parrain adhésion',
+                'method' => 'wallet',
+                'amount' => (float) $commission->amount,
+                'currency' => 'USD',
             ];
         }
 

@@ -27,8 +27,8 @@ class MemberDownlinePeriodReport
     {
         $now = $now ?? now();
         $current = MlmPeriod::current($now);
-        $cursor = Carbon::createFromFormat('Y-m', self::FIRST_PERIOD)->startOfMonth();
-        $end = Carbon::createFromFormat('Y-m', $current)->startOfMonth();
+        $cursor = Carbon::createFromFormat('Y-m-d', self::FIRST_PERIOD.'-01')->startOfMonth();
+        $end = Carbon::createFromFormat('Y-m-d', $current.'-01')->startOfMonth();
 
         if ($end->lt($cursor)) {
             return [];
@@ -54,7 +54,7 @@ class MemberDownlinePeriodReport
 
             return sprintf(
                 '%s — %s → %s',
-                Carbon::createFromFormat('Y-m', $period)->locale('fr')->translatedFormat('F Y'),
+                Carbon::createFromFormat('Y-m-d', $period.'-01')->locale('fr')->translatedFormat('F Y'),
                 $dates['start']->format('d/m/Y'),
                 $dates['end']->format('d/m/Y')
             );
