@@ -170,14 +170,15 @@ const levelData = {
             'Niveau 1: 10$ fixe (indépendant du prix du package)',
             'Niveaux 2-9: 30% du prix du package',
             'Versé directement sur votre portefeuille',
-            'Le parrain direct doit être actif'
+            'Le parrain direct doit être actif',
+            'Aucun PV mensuel n’est exigé pour le bonus de parrainage'
         ],
         conditions: [
             { label: 'Grade requis', value: 'Tous les niveaux' },
-            { label: 'PV mensuel requis', value: 'Selon grade (10 à 300 PV)' },
+            { label: 'PV mensuel requis', value: 'Aucun' },
             { label: 'Compte actif', value: 'Obligatoire' }
         ],
-        pvPayment: 'PV mensuel selon grade (Niv 2: 10 PV, Niv 3: 20 PV, Niv 4: 25 PV, Niv 5: 30 PV, Niv 6: 50 PV, Niv 7: 100 PV, Niv 8: 200 PV, Niv 9: 300 PV)',
+        pvPayment: 'Aucun PV mensuel requis pour le bonus de parrainage',
         table: {
             headers: ['Niveau du parrain', 'Taux', 'Calcul'],
             rows: [
@@ -385,7 +386,7 @@ function openLevelModal(level) {
     if (data.pvPayment) {
         pvPaymentHtml = `
             <div class="pv-payment-required">
-                <div class="pv-title">PV mensuel requis pour toucher la commission</div>
+                <div class="pv-title">PV mensuel</div>
                 <div class="pv-value">${data.pvPayment}</div>
             </div>
         `;
@@ -451,7 +452,7 @@ function openLevelModal(level) {
                 <ul class="text-xs text-[var(--text-secondary)] space-y-1 mt-1">
                     <li>• Les commissions sont calculées sur le <strong>PV du package</strong></li>
                     <li>• Plus vous montez en grade, plus vos taux augmentent</li>
-                    <li>• Les conditions de PV mensuel doivent être remplies</li>
+                    ${data.pvPayment && !String(data.pvPayment).startsWith('Aucun') ? '<li>• Les conditions de PV mensuel doivent être remplies</li>' : '<li>• Le bonus de parrainage ne dépend pas des PV mensuels du parrain</li>'}
                 </ul>
             </div>
         </div>

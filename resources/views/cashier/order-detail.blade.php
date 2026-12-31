@@ -515,6 +515,12 @@
                     <span class="text-[var(--text-secondary)]">Parrain</span>
                     <span class="font-medium text-right text-[var(--primary)]">{{ \App\Models\Order::cashierPartyLabel($adhesionParrain ?? null) }}</span>
                 </div>
+                @if(($sponsorCommission ?? 0) > 0)
+                <div class="flex justify-between gap-3">
+                    <span class="text-[var(--text-secondary)]">Versement commission</span>
+                    <span class="font-medium text-right">{{ data_get($order->metadata, 'sponsor_commission_payout', 'cash') === 'wallet' ? 'Portefeuille' : 'Espèces' }}</span>
+                </div>
+                @endif
                 @else
                 <div class="flex justify-between gap-3">
                     <span class="text-[var(--text-secondary)]">Patient</span>

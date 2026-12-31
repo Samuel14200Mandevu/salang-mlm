@@ -329,6 +329,11 @@
             <td class="value-red">- FC {{ number_format($report->total_commissions_cdf, 0, ',', ' ') }}</td>
         </tr>
         <tr>
+            <td class="label">Commissions adhésion (portefeuille)</td>
+            <td class="value-usd">${{ number_format(data_get($report->details, 'adhesion_wallet', 0), 2) }}</td>
+            <td class="value-cdf">FC 0</td>
+        </tr>
+        <tr>
             <td class="label">Commissions vente produit (portefeuille)</td>
             <td class="value-usd">${{ number_format(data_get($report->details, 'cash_pos_wallet', 0), 2) }}</td>
             <td class="value-cdf">FC 0</td>

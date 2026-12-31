@@ -566,7 +566,7 @@ function showRankDetail(level) {
 
     const pvPaymentSection = hasBonus ? `
             <div class="detail-pv-required">
-                <span class="pv-label">PV mensuel requis pour toucher les commissions</span>
+                <span class="pv-label">PV mensuel requis pour les bonus mensuels</span>
                 <span class="pv-value ${isCurrent ? 'met' : 'unmet'}">
                     ${data.pv_payment || 'PV mensuel requis'}
                     ${isCurrent ? ' ✓' : ' ✗'}

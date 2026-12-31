@@ -296,6 +296,10 @@
                     <span class="value value-red">- ${{ number_format(data_get($report->details, 'total_adhesion_commissions', $report->total_commissions), 2) }}</span>
                 </div>
                 <div class="info-row">
+                    <span class="label">Commissions adhésion (portefeuille)</span>
+                    <span class="value">${{ number_format(data_get($report->details, 'adhesion_wallet', 0), 2) }}</span>
+                </div>
+                <div class="info-row">
                     <span class="label">Commissions vente produit (portefeuille)</span>
                     <span class="value">${{ number_format(data_get($report->details, 'cash_pos_wallet', 0), 2) }}</span>
                 </div>

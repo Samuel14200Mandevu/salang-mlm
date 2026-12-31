@@ -197,6 +197,18 @@ class Order extends Model
             });
     }
 
+    public function scopeForCashier($query, int $cashierId)
+    {
+        return $query->where(function ($q) use ($cashierId) {
+            $q->where('cashier_id', $cashierId)
+                ->orWhere(function ($legacy) use ($cashierId) {
+                    $legacy->where(function ($missing) {
+                        $missing->whereNull('cashier_id')->orWhere('cashier_id', 0);
+                    })->where('metadata->cashier_id', $cashierId);
+                });
+        });
+    }
+
     public function scopeNonMembershipOrders($query)
     {
         return $query->where(function ($q) {

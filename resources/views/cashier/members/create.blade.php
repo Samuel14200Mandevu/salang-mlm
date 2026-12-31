@@ -193,7 +193,7 @@
 
             <div class="form-row">
                 <div class="form-group">
-                    <label for="phone">Téléphone <span class="required">*</span></label>
+                    <label for="phone">Téléphone</label>
                     <input type="tel" id="phone" name="phone" class="form-control @error('phone') is-invalid @enderror" value="{{ $prefillPhone }}">
                     @error('phone')
                         <div class="invalid-feedback">{{ $message }}</div>
@@ -322,12 +322,10 @@
                 Parrain <span class="required">*</span>
             </div>
 
-            <p class="text-sm text-[var(--text-secondary)] mb-3">Recherchez par code ou nom.</p>
-
             <div class="form-group sponsor-select-wrapper">
-                <label for="sponsor_search">Rechercher</label>
+                <label for="sponsor_search">Recherche par code parrain</label>
                 <div>
-                    <input type="text" id="sponsor_search" class="form-control" autocomplete="off" placeholder="Code ou nom du parrain...">
+                    <input type="text" id="sponsor_search" class="form-control" autocomplete="off" placeholder="Code parrain...">
                     <div id="sponsorResults" class="sponsor-results"></div>
                 </div>
                 <input type="hidden" id="sponsor_id" name="sponsor_code" value="{{ $prefillSponsorCode }}">
@@ -354,6 +352,31 @@
                     </svg>
                 </button>
             </div>
+
+            <fieldset class="mt-4">
+                <legend class="text-sm font-semibold mb-2">Versement de la commission <span class="required">*</span></legend>
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                    <label class="cursor-pointer">
+                        <input type="radio" name="sponsor_commission_payout" value="cash" class="peer sr-only"
+                               {{ old('sponsor_commission_payout', 'cash') === 'cash' ? 'checked' : '' }} required>
+                        <div class="border-2 border-[var(--border-color)] rounded-md p-3 peer-checked:border-[var(--primary)] peer-checked:bg-blue-50 peer-focus-visible:outline peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-[var(--primary)] transition-all">
+                            <span class="text-sm font-semibold">Espèces au parrain</span>
+                            <p class="text-xs text-[var(--text-tertiary)] mt-1">Le montant sort de la caisse du jour.</p>
+                        </div>
+                    </label>
+                    <label class="cursor-pointer">
+                        <input type="radio" name="sponsor_commission_payout" value="wallet" class="peer sr-only"
+                               {{ old('sponsor_commission_payout') === 'wallet' ? 'checked' : '' }}>
+                        <div class="border-2 border-[var(--border-color)] rounded-md p-3 peer-checked:border-[var(--primary)] peer-checked:bg-blue-50 peer-focus-visible:outline peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-[var(--primary)] transition-all">
+                            <span class="text-sm font-semibold">Portefeuille du parrain</span>
+                            <p class="text-xs text-[var(--text-tertiary)] mt-1">Crédit direct. L’espèce reste dans la caisse.</p>
+                        </div>
+                    </label>
+                </div>
+            </fieldset>
+            @error('sponsor_commission_payout')
+                <div class="invalid-feedback" style="display:block;">{{ $message }}</div>
+            @enderror
         </div>
 
         <!-- Code membre -->

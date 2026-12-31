@@ -334,14 +334,15 @@
 
     <div class="section-box">
         <h2>Hors tiroir espèces</h2>
-        <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
+        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-3">
             <div class="auto-value"><span class="label">Mobile Money</span><span class="value">{{ $money($ledger['mobile_money_amount']) }}</span></div>
             <div class="auto-value"><span class="label">Banque</span><span class="value">{{ $money($ledger['bank_amount']) }}</span></div>
             <div class="auto-value"><span class="label">Commissions vente produit (portefeuille)</span><span class="value">{{ $money($ledger['cash_pos_wallet']) }}</span></div>
+            <div class="auto-value"><span class="label">Commissions adhésion (portefeuille)</span><span class="value">{{ $money($ledger['adhesion_wallet'] ?? 0) }}</span></div>
         </div>
         <p class="text-xs text-[var(--text-tertiary)] mt-3">
-            Les commissions cash des ventes produits sont créditées au portefeuille.
-            L’espèce sort uniquement lors du retrait guichet.
+            Les commissions créditées au portefeuille ne sortent pas du tiroir.
+            L’espèce sort uniquement lors du retrait guichet, ou tout de suite si la commission d’adhésion a été versée en espèces.
         </p>
     </div>
 
@@ -415,7 +416,12 @@
                                 <td>{{ $movement['at']?->format('H:i') }}</td>
                                 <td>{{ $movement['type_label'] }}</td>
                                 <td>{{ $movement['label'] }}</td>
-                                <td>{{ $movement['method'] }}</td>
+                                <td>{{ match($movement['method'] ?? '') {
+                                    'wallet' => 'Portefeuille',
+                                    'mobile_money' => 'Mobile Money',
+                                    'bank' => 'Banque',
+                                    default => $movement['method'] ?? '—',
+                                } }}</td>
                                 <td class="text-right">{{ $money($movement['amount'], $movement['currency']) }}</td>
                             </tr>
                         @endforeach

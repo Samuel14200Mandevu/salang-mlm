@@ -345,8 +345,9 @@
         <div class="stat-card">
             <div class="flex items-center justify-between">
                 <div>
-                    <p class="stat-label">Total encaissé</p>
+                    <p class="stat-label">Total ventes</p>
                     <p class="stat-value text-[var(--ui-stat-success)]">${{ number_format($stats['total_amount'] ?? 0, 2) }}</p>
+                    <p class="stat-label mt-1">Espèces ${{ number_format($stats['total_cash'] ?? 0, 2) }}</p>
                 </div>
                 <div class="stat-icon stat-icon-amount">
                     <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2">
@@ -489,6 +490,8 @@
                             @php
                                 $member = $sale->cashierAdhesionMember();
                                 $parrain = $sale->cashierAdhesionParrain($sponsorsById ?? null);
+                                $sponsorAmount = (float) ($sale->commissions ?? collect())->where('type', 'sponsor')->sum('amount');
+                                $payoutMode = data_get($sale->metadata, 'sponsor_commission_payout', 'cash') === 'wallet' ? 'Portefeuille' : 'Espèces';
                                 $detailUrl = route('cashier.orders.show', $sale->id);
                             @endphp
                             <tr class="sale-row"
@@ -517,6 +520,9 @@
                                         <span class="badge badge-info">Carte</span>
                                     @else
                                         <span class="badge badge-warning">{{ ucfirst(str_replace('_', ' ', $sale->payment_method ?? 'N/A')) }}</span>
+                                    @endif
+                                    @if($sponsorAmount > 0)
+                                        <div class="text-xs text-[var(--text-tertiary)] mt-1">Commission {{ $payoutMode }}</div>
                                     @endif
                                 </td>
                                 <td class="hidden sm:table-cell text-[var(--text-tertiary)] text-xs">

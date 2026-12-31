@@ -31,6 +31,12 @@
         text-transform: uppercase;
         letter-spacing: 0.03em;
     }
+    .history-stat-card .sublabel {
+        margin-top: 0.35rem;
+        font-size: 0.7rem;
+        color: var(--text-tertiary);
+        line-height: 1.3;
+    }
     .history-stat-card .icon {
         width: 2.5rem;
         height: 2.5rem;
@@ -457,7 +463,8 @@
                 </svg>
             </div>
             <div class="number green">${{ number_format($stats['total_sales'] ?? 0, 2) }}</div>
-            <div class="label">Total encaissé</div>
+            <div class="label">Total ventes</div>
+            <div class="sublabel">Espèces ${{ number_format($stats['total_cash'] ?? 0, 2) }}</div>
         </div>
 
         <div class="history-stat-card">
@@ -477,7 +484,8 @@
                 </svg>
             </div>
             <div class="number orange">${{ number_format($stats['total_commissions'] ?? 0, 2) }}</div>
-            <div class="label">Total commissions CASH</div>
+            <div class="label">Total commissions</div>
+            <div class="sublabel">Espèces ${{ number_format($stats['total_commissions_cash'] ?? 0, 2) }} · Portefeuille ${{ number_format($stats['total_commissions_wallet'] ?? 0, 2) }}</div>
         </div>
     </div>
 
@@ -534,6 +542,9 @@
                                 <td class="text-right">
                                     @if($totalCommission > 0)
                                         <span class="commission-amount">${{ number_format($totalCommission, 2) }}</span>
+                                        @if($cashAmount > 0)
+                                            <div class="text-xs text-[var(--text-tertiary)]">Portefeuille</div>
+                                        @endif
                                     @else
                                         <span class="text-xs text-[var(--text-tertiary)]">—</span>
                                     @endif
@@ -585,6 +596,7 @@
                                 $sponsorAmount = (float) $order->commissions->where('type', 'sponsor')->sum('amount');
                                 $cashAmount = (float) $order->commissions->where('type', 'cash_pos')->sum('amount');
                                 $totalCommission = $sponsorAmount + $cashAmount;
+                                $payoutMode = data_get($order->metadata, 'sponsor_commission_payout', 'cash') === 'wallet' ? 'Portefeuille' : 'Espèces';
                                 $totalPV = $order->items->sum(function ($item) {
                                     return ($item->pv_value ?? 0) * $item->quantity;
                                 });
@@ -614,6 +626,7 @@
                                 <td class="text-right">
                                     @if($totalCommission > 0)
                                         <span class="commission-amount">${{ number_format($totalCommission, 2) }}</span>
+                                        <div class="text-xs text-[var(--text-tertiary)]">{{ $payoutMode }}</div>
                                     @else
                                         <span class="text-xs text-[var(--text-tertiary)]">—</span>
                                     @endif

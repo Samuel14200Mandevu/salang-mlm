@@ -73,8 +73,8 @@
 
             <div class="form-row">
                 <div class="form-group">
-                    <label for="phone">Téléphone <span class="required">*</span></label>
-                    <input type="tel" id="phone" name="phone" class="form-control @error('phone') is-invalid @enderror" value="{{ old('phone', $member->phone) }}" required autocomplete="tel">
+                    <label for="phone">Téléphone</label>
+                    <input type="tel" id="phone" name="phone" class="form-control @error('phone') is-invalid @enderror" value="{{ old('phone', $member->phone) }}" autocomplete="tel">
                     @error('phone')
                         <div class="invalid-feedback">{{ $message }}</div>
                     @enderror

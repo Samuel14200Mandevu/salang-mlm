@@ -417,7 +417,7 @@ admin-mobile-stack
             </div>
             <div class="stat-detail">
                 <span>Aujourd'hui</span>
-                <span>Caisse</span>
+                <span>Terminées</span>
             </div>
         </div>
 

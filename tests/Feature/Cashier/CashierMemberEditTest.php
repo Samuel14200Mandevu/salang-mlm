@@ -72,6 +72,39 @@ class CashierMemberEditTest extends TestCase
         $this->assertSame('0888111222', $member->mobile_money);
     }
 
+    public function test_cashier_can_save_member_without_phone(): void
+    {
+        $cashier = User::factory()->create(['user_type' => 'cashier']);
+        $cashier->assignRole('cashier');
+
+        $member = User::factory()->create([
+            'user_type' => 'member',
+            'name' => 'Sans Tel',
+            'email' => 'sans.tel@example.com',
+            'phone' => '0999000001',
+        ]);
+        $member->assignRole('user');
+
+        $this->actingAs($cashier)
+            ->put(route('cashier.members.update', $member->id), [
+                'name' => 'Sans Tel',
+                'email' => 'sans.tel@example.com',
+                'phone' => '',
+                'address' => '',
+                'city' => '',
+                'country' => '',
+                'profession' => '',
+                'identity_number' => '',
+                'bank_name' => '',
+                'account_number' => '',
+                'account_holder' => '',
+                'mobile_money' => '',
+            ])
+            ->assertRedirect(route('cashier.members.show', $member->id));
+
+        $this->assertNull($member->fresh()->phone);
+    }
+
     public function test_cashier_cannot_edit_staff_user_via_members_route(): void
     {
         $cashier = User::factory()->create(['user_type' => 'cashier']);

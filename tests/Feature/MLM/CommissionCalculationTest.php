@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\MLM;
 
+use App\Models\Commission;
 use App\Models\CommissionPeriod;
 use App\Models\Order;
 use App\Models\Package;
@@ -178,5 +179,177 @@ class CommissionCalculationTest extends TestCase
         ]);
 
         Notification::assertSentTo($sponsor, CommissionPaidNotification::class);
+    }
+
+    public function test_cashier_adhesion_wallet_payout_credits_sponsor_wallet(): void
+    {
+        Notification::fake();
+
+        $period = $this->currentPeriod();
+
+        $sponsor = User::factory()->create([
+            'is_active' => true,
+            'user_type' => 'member',
+            'rank_level' => 1,
+            'monthly_pv' => 0,
+            'team_pv' => 0,
+        ]);
+
+        $buyer = User::factory()->create([
+            'parrain_id' => $sponsor->id,
+            'user_type' => 'member',
+            'is_active' => true,
+            'monthly_pv' => 0,
+            'pv_balance' => 0,
+        ]);
+
+        $package = Package::where('slug', 'starter')->firstOrFail();
+
+        $order = Order::withoutEvents(function () use ($buyer, $package, $sponsor) {
+            return Order::create([
+                'user_id' => $buyer->id,
+                'order_number' => 'POS-'.date('Ymd').'-WALLET1',
+                'subtotal' => $package->price,
+                'total' => $package->price,
+                'status' => 'completed',
+                'payment_status' => 'completed',
+                'payment_method' => 'cash',
+                'source' => 'membership',
+                'paid_at' => now(),
+                'metadata' => [
+                    'cashier_registration' => true,
+                    'is_membership' => true,
+                    'sponsor_id' => $sponsor->id,
+                    'sponsor_commission_payout' => 'wallet',
+                ],
+            ]);
+        });
+
+        app(CommissionDistributor::class)->distributeCommissions($buyer, $package, $order->id, $period, true);
+
+        $this->assertDatabaseHas('commissions', [
+            'user_id' => $sponsor->id,
+            'from_user_id' => $buyer->id,
+            'type' => 'sponsor',
+            'amount' => 10,
+            'status' => 'paid',
+        ]);
+        $this->assertSame(10.0, (float) Wallet::query()->where('user_id', $sponsor->id)->value('balance'));
+        $this->assertSame(1, Transaction::query()->where('user_id', $sponsor->id)->where('type', 'commission')->count());
+    }
+
+    public function test_sponsor_bonus_is_paid_even_when_rank_monthly_pv_is_below_threshold(): void
+    {
+        Notification::fake();
+
+        $period = $this->currentPeriod();
+
+        $sponsor = User::factory()->create([
+            'is_active' => true,
+            'user_type' => 'member',
+            'rank_level' => 4,
+            'monthly_pv' => 0,
+            'team_pv' => 0,
+        ]);
+        $sponsor->forceFill(['rank_level' => 4, 'monthly_pv' => 0, 'team_pv' => 0])->saveQuietly();
+
+        $buyer = User::factory()->create([
+            'parrain_id' => $sponsor->id,
+            'user_type' => 'member',
+            'is_active' => true,
+        ]);
+
+        $package = Package::where('slug', 'starter')->firstOrFail();
+
+        $order = Order::withoutEvents(function () use ($buyer, $package, $sponsor) {
+            return Order::create([
+                'user_id' => $buyer->id,
+                'order_number' => 'POS-'.date('Ymd').'-NOPV01',
+                'subtotal' => $package->price,
+                'total' => $package->price,
+                'status' => 'completed',
+                'payment_status' => 'completed',
+                'payment_method' => 'cash',
+                'source' => 'membership',
+                'paid_at' => now(),
+                'metadata' => [
+                    'cashier_registration' => true,
+                    'is_membership' => true,
+                    'sponsor_id' => $sponsor->id,
+                    'sponsor_commission_payout' => 'cash',
+                ],
+            ]);
+        });
+
+        app(CommissionDistributor::class)->distributeCommissions(
+            $buyer->fresh(['parrain']),
+            $package,
+            $order->id,
+            $period,
+            true
+        );
+
+        $commission = Commission::query()
+            ->where('user_id', $sponsor->id)
+            ->where('from_user_id', $buyer->id)
+            ->where('type', 'sponsor')
+            ->first();
+
+        $this->assertNotNull($commission);
+        $this->assertEqualsWithDelta(10.0, (float) $commission->amount, 0.01);
+        $this->assertSame('paid', $commission->status);
+    }
+
+    public function test_inactive_sponsor_does_not_receive_sponsor_bonus(): void
+    {
+        $period = $this->currentPeriod();
+
+        $sponsor = User::factory()->create([
+            'is_active' => false,
+            'user_type' => 'member',
+            'rank_level' => 1,
+            'monthly_pv' => 0,
+        ]);
+
+        $buyer = User::factory()->create([
+            'parrain_id' => $sponsor->id,
+            'user_type' => 'member',
+            'is_active' => true,
+        ]);
+
+        $package = Package::where('slug', 'starter')->firstOrFail();
+
+        $order = Order::withoutEvents(function () use ($buyer, $package, $sponsor) {
+            return Order::create([
+                'user_id' => $buyer->id,
+                'order_number' => 'POS-'.date('Ymd').'-INACT1',
+                'subtotal' => $package->price,
+                'total' => $package->price,
+                'status' => 'completed',
+                'payment_status' => 'completed',
+                'payment_method' => 'cash',
+                'source' => 'membership',
+                'paid_at' => now(),
+                'metadata' => [
+                    'cashier_registration' => true,
+                    'is_membership' => true,
+                    'sponsor_id' => $sponsor->id,
+                ],
+            ]);
+        });
+
+        app(CommissionDistributor::class)->distributeCommissions(
+            $buyer->fresh(['parrain']),
+            $package,
+            $order->id,
+            $period,
+            true
+        );
+
+        $this->assertDatabaseMissing('commissions', [
+            'user_id' => $sponsor->id,
+            'from_user_id' => $buyer->id,
+            'type' => 'sponsor',
+        ]);
     }
 }
