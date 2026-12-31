@@ -17,15 +17,21 @@ class WalletCommissionBreakdownTest extends TestCase
 
     public function test_bonus_month_options_include_following_months_until_current(): void
     {
-        $service = new WalletCommissionBreakdown;
-        $options = $service->bonusMonthOptions(Carbon::parse('2026-11-09'));
+        Carbon::setTestNow(Carbon::parse('2026-12-31 12:00:00'));
 
-        $this->assertSame(
-            ['2026-08', '2026-09', '2026-10', '2026-11'],
-            array_keys($options)
-        );
-        $this->assertStringContainsString('2026', $options['2026-08']);
-        $this->assertStringContainsString('2026', $options['2026-11']);
+        try {
+            $service = new WalletCommissionBreakdown;
+            $options = $service->bonusMonthOptions(Carbon::parse('2026-11-09'));
+
+            $this->assertSame(
+                ['2026-08', '2026-09', '2026-10', '2026-11'],
+                array_keys($options)
+            );
+            $this->assertStringContainsString('2026', $options['2026-08']);
+            $this->assertStringContainsString('2026', $options['2026-11']);
+        } finally {
+            Carbon::setTestNow();
+        }
     }
 
     public function test_paid_by_type_filters_by_mlm_period(): void

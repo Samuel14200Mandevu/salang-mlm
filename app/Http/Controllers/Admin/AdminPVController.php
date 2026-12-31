@@ -95,7 +95,7 @@ class AdminPVController extends Controller
             ->get();
 
         $mlmCurrentPeriod = \App\Support\MlmPeriod::current();
-        $mlmPreviousPeriod = \Carbon\Carbon::createFromFormat('Y-m', $mlmCurrentPeriod)->subMonth()->format('Y-m');
+        $mlmPreviousPeriod = \Carbon\Carbon::createFromFormat('Y-m-d', $mlmCurrentPeriod.'-01')->subMonth()->format('Y-m');
         $personalPvCurrentPeriod = (float) PVHistory::query()
             ->where('user_id', $user->id)
             ->where('period', $mlmCurrentPeriod)

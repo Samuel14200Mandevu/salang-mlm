@@ -47,8 +47,8 @@ class WalletCommissionBreakdown
         }
 
         $options = [];
-        $cursor = Carbon::createFromFormat('Y-m', $start)->startOfMonth()->locale('fr');
-        $endDate = Carbon::createFromFormat('Y-m', $end)->startOfMonth();
+        $cursor = Carbon::createFromFormat('Y-m-d', $start.'-01')->startOfMonth()->locale('fr');
+        $endDate = Carbon::createFromFormat('Y-m-d', $end.'-01')->startOfMonth();
 
         while ($cursor->lte($endDate)) {
             $key = $cursor->format('Y-m');
