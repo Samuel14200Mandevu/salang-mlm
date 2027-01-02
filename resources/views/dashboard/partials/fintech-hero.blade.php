@@ -15,21 +15,32 @@
         'leadership' => $bonusByType['leadership'] ?? ['label' => 'Leadership', 'short' => 'Leadership', 'total' => 0],
         'cash_pos' => $bonusByType['cash_pos'] ?? ['label' => 'Profit POS', 'short' => 'Détail profit', 'total' => 0],
     ];
-    // Libellés courts pour la grille 2×2 du verso.
+    // Libellés courts pour le verso.
     foreach (['direct' => 'Direct', 'indirect' => 'Indirect', 'leadership' => 'Leadership', 'cash_pos' => 'Détail profit'] as $key => $short) {
         $bonusRows[$key]['short'] = $short;
     }
     $bonusRows['sponsor']['short'] = 'Parrainage';
-    $bonusGridKeys = ['direct', 'indirect', 'leadership', 'cash_pos'];
     $bonusNetworkTotal = (float) (
         ($bonusRows['direct']['total'] ?? 0)
         + ($bonusRows['indirect']['total'] ?? 0)
         + ($bonusRows['leadership']['total'] ?? 0)
     );
-    // Somme de tous les types du mois sélectionné (parrainage inclus + POS).
-    $bonusAllTotal = (float) collect($bonusRows)->sum(fn (array $row) => (float) ($row['total'] ?? 0));
     $bonusTotal = (float) ($bonusTotal ?? $bonusNetworkTotal);
-    $sponsorRow = $bonusRows['sponsor'];
+    // Verso en deux pages : bonus qui évoluent dans le mois, puis bonus fixes du mois.
+    $bonusPages = [
+        [
+            'title' => 'Bonus évolutifs',
+            'sub' => 'Évoluent avec les achats et adhésions du mois',
+            'keys' => ['sponsor', 'cash_pos'],
+            'total' => (float) (($bonusRows['sponsor']['total'] ?? 0) + ($bonusRows['cash_pos']['total'] ?? 0)),
+        ],
+        [
+            'title' => 'Bonus fixes',
+            'sub' => 'Montants fixes pour le mois',
+            'keys' => ['direct', 'indirect', 'leadership'],
+            'total' => $bonusNetworkTotal,
+        ],
+    ];
 @endphp
 
 <section
@@ -182,54 +193,59 @@
             {{-- VERSO --}}
             <div class="member-dashboard-hero__face member-dashboard-hero__face--back">
                 <div class="member-fintech-hero__mesh" aria-hidden="true"></div>
-                <div class="member-dashboard-hero__back-grid" aria-label="Répartition des bonus">
-                    <div class="member-dashboard-hero__back-head-main">
-                        <p class="member-dashboard-hero__back-title">Total bonus</p>
-                        <p class="member-dashboard-hero__back-sub">Direct · Indirect · Leadership</p>
-                        <p class="member-dashboard-hero__back-total" data-bonus-amount>
-                            $<span
-                                data-count-up="{{ $bonusNetworkTotal }}"
-                                data-count-decimals="2"
-                            >{{ number_format($bonusNetworkTotal, 2) }}</span>
-                        </p>
-                    </div>
-                    <a
-                        href="{{ route('commissions.index', array_filter(['type' => 'sponsor', 'period' => ($bonusMonth ?? null) ?: null, 'nav' => 'home'])) }}"
-                        class="member-dashboard-hero__back-stat member-dashboard-hero__back-stat--sponsor"
-                    >
-                        <span class="member-dashboard-hero__back-stat-label">{{ $sponsorRow['short'] ?? 'Parrainage' }}</span>
-                        <span class="member-dashboard-hero__back-stat-value" data-bonus-amount>
-                            $<span
-                                data-count-up="{{ (float) ($sponsorRow['total'] ?? 0) }}"
-                                data-count-decimals="2"
-                            >{{ number_format((float) ($sponsorRow['total'] ?? 0), 2) }}</span>
-                        </span>
-                    </a>
-                    @foreach($bonusGridKeys as $key)
-                        @php $row = $bonusRows[$key]; @endphp
-                        <a
-                            href="{{ route('commissions.index', array_filter(['type' => $key, 'period' => ($bonusMonth ?? null) ?: null, 'nav' => 'home'])) }}"
-                            class="member-dashboard-hero__back-stat member-dashboard-hero__back-stat--{{ $key }}"
+                <div class="member-dashboard-hero__back-pages" data-bonus-pages aria-label="Répartition des bonus">
+                    @foreach($bonusPages as $pageIndex => $page)
+                        <div
+                            class="member-dashboard-hero__back-page{{ $pageIndex === 0 ? ' is-active' : '' }}"
+                            data-bonus-page="{{ $pageIndex }}"
+                            role="group"
+                            aria-label="{{ $page['title'] }}"
+                            aria-hidden="{{ $pageIndex === 0 ? 'false' : 'true' }}"
                         >
-                            <span class="member-dashboard-hero__back-stat-label">{{ $row['short'] ?? $row['label'] }}</span>
-                            <span class="member-dashboard-hero__back-stat-value" data-bonus-amount>
-                                $<span
-                                    data-count-up="{{ (float) ($row['total'] ?? 0) }}"
-                                    data-count-decimals="2"
-                                >{{ number_format((float) ($row['total'] ?? 0), 2) }}</span>
-                            </span>
-                        </a>
+                            <div class="member-dashboard-hero__back-head-main">
+                                <p class="member-dashboard-hero__back-title">Total · {{ $page['title'] }}</p>
+                                <p class="member-dashboard-hero__back-total" data-bonus-amount>
+                                    $<span
+                                        data-count-up="{{ $page['total'] }}"
+                                        data-count-decimals="2"
+                                    >{{ number_format($page['total'], 2) }}</span>
+                                </p>
+                                <p class="member-dashboard-hero__back-sub">{{ $page['sub'] }}</p>
+                            </div>
+                            <div class="member-dashboard-hero__back-grid">
+                                @foreach($page['keys'] as $key)
+                                    @php $row = $bonusRows[$key]; @endphp
+                                    <a
+                                        href="{{ route('commissions.index', array_filter(['type' => $key, 'period' => ($bonusMonth ?? null) ?: null, 'nav' => 'home'])) }}"
+                                        class="member-dashboard-hero__back-stat member-dashboard-hero__back-stat--wide member-dashboard-hero__back-stat--{{ $key }}"
+                                        draggable="false"
+                                        @if($pageIndex > 0) tabindex="-1" @endif
+                                    >
+                                        <span class="member-dashboard-hero__back-stat-label">{{ $row['short'] ?? $row['label'] }}</span>
+                                        <span class="member-dashboard-hero__back-stat-value" data-bonus-amount>
+                                            $<span
+                                                data-count-up="{{ (float) ($row['total'] ?? 0) }}"
+                                                data-count-decimals="2"
+                                            >{{ number_format((float) ($row['total'] ?? 0), 2) }}</span>
+                                        </span>
+                                    </a>
+                                @endforeach
+                            </div>
+                        </div>
                     @endforeach
-                    <div class="member-dashboard-hero__back-stat member-dashboard-hero__back-stat--wide member-dashboard-hero__back-stat--all" aria-label="Total de tous les bonus du mois">
-                        <span class="member-dashboard-hero__back-stat-label">Total de tous</span>
-                        <span class="member-dashboard-hero__back-stat-value" data-bonus-amount>
-                            $<span
-                                data-count-up="{{ $bonusAllTotal }}"
-                                data-count-decimals="2"
-                            >{{ number_format($bonusAllTotal, 2) }}</span>
-                        </span>
-                    </div>
                 </div>
+                <button
+                    type="button"
+                    class="member-dashboard-hero__back-pager"
+                    data-bonus-pager
+                    data-label-0="Glissez pour voir les bonus fixes"
+                    data-label-1="Glissez pour revenir aux bonus évolutifs"
+                >
+                    <span class="member-dashboard-hero__back-dots" aria-hidden="true">
+                        <i class="is-active" data-bonus-dot></i><i data-bonus-dot></i>
+                    </span>
+                    <span data-bonus-pager-label>Glissez pour voir les bonus fixes</span>
+                </button>
             </div>
         </div>
     </div>
