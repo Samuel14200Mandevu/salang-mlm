@@ -235,7 +235,6 @@
                                     @php
                                         $row = $bonusRows[$key];
                                         $rowTotal = (float) ($row['total'] ?? 0);
-                                        $rowShare = $page['total'] > 0 ? max(0, min(100, round($rowTotal / $page['total'] * 100))) : 0;
                                     @endphp
                                     <a
                                         href="{{ route('commissions.index', array_filter(['type' => $key, 'period' => ($bonusMonth ?? null) ?: null, 'nav' => 'home'])) }}"
@@ -256,7 +255,6 @@
                                                     >{{ number_format($rowTotal, 2) }}</span>
                                                 </span>
                                             </span>
-                                            <span class="member-dashboard-hero__back-bar" aria-hidden="true"><i style="width: {{ $rowShare }}%"></i></span>
                                         </span>
                                     </a>
                                 @endforeach
