@@ -56,7 +56,7 @@
                                 alt="{{ $slide['alt'] }}"
                                 width="864"
                                 height="1152"
-                                loading="{{ $index === 0 ? 'eager' : 'lazy' }}"
+                                loading="lazy"
                                 decoding="async"
                             >
                             <img
@@ -65,7 +65,7 @@
                                 alt=""
                                 width="864"
                                 height="1152"
-                                loading="{{ $index === 0 ? 'eager' : 'lazy' }}"
+                                loading="lazy"
                                 decoding="async"
                                 aria-hidden="true"
                             >

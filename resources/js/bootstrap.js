@@ -1,4 +1,5 @@
 import axios from 'axios';
+import './pwa-fast-launch';
 
 window.axios = axios;
 

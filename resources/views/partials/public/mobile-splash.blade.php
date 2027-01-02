@@ -3,7 +3,7 @@
     <div class="public-mobile-splash-inner">
         <div class="public-mobile-splash-glow" aria-hidden="true"></div>
         <img
-            src="{{ asset('images/salang_logo.png') }}"
+            src="{{ asset('images/salang_logo_splash.webp') }}"
             alt="Salang Group"
             class="public-mobile-splash-logo logo-themeable"
             width="280"
