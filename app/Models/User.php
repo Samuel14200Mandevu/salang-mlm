@@ -702,7 +702,7 @@ class User extends Authenticatable implements MustVerifyEmail
 
             $order = Order::create([
                 'user_id' => $this->id,
-                'order_number' => $orderData['order_number'] ?? 'ORD-'.time(),
+                'order_number' => $orderData['order_number'] ?? \App\Support\OrderNumberGenerator::generate(),
                 'total_pv' => 0,
                 'total_bv' => 0,
                 'total_amount' => $orderData['total_amount'] ?? 0,

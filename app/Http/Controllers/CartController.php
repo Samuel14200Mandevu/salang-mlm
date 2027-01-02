@@ -241,7 +241,7 @@ class CartController extends Controller
 
             $order = Order::create([
                 'user_id' => $user->id,
-                'order_number' => 'ORD-' . strtoupper(uniqid()),
+                'order_number' => \App\Support\OrderNumberGenerator::generate(),
                 'subtotal' => $subtotal,
                 'tax' => 0,
                 'shipping' => 0,

@@ -1415,7 +1415,7 @@ public function createCheckoutOrder(Request $request)
                 ]
             );
 
-            $orderNumber = 'POS-' . date('Ymd') . '-' . strtoupper(Str::random(6));
+            $orderNumber = \App\Support\OrderNumberGenerator::generate();
             
             // Vente POS (produit ou package) ≠ adhésion : l'adhésion passe par l'inscription membre.
             $order = Order::create([
@@ -2971,7 +2971,7 @@ public function destroyProfile(Request $request)
                     ]
                 );
 
-                $orderNumber = 'POS-'.date('Ymd').'-'.strtoupper(Str::random(6));
+                $orderNumber = \App\Support\OrderNumberGenerator::generate();
 
                 $order = Order::create([
                     'user_id' => $member->id,

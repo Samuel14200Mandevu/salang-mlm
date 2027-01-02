@@ -55,7 +55,7 @@
                         return;
                     }
                     mode = 'close';
-                } else if (x <= EDGE_PX) {
+                } else if (x <= EDGE_PX && !e.target.closest?.('.network-genealogy-scroll')) {
                     mode = 'open';
                 } else {
                     mode = null;

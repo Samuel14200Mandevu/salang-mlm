@@ -1255,7 +1255,7 @@ class UserController extends Controller
 
             $order = Order::create([
                 'user_id' => $user->id,
-                'order_number' => 'ADM-'.date('Ymd').'-'.strtoupper(Str::random(6)),
+                'order_number' => \App\Support\OrderNumberGenerator::generate(),
                 'subtotal' => $package->price ?? 0,
                 'tax' => 0,
                 'shipping' => 0,

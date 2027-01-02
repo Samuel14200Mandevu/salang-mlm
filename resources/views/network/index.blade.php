@@ -323,8 +323,12 @@
             payload.children.forEach(function (child) {
                 ul.appendChild(buildOrgLi(child));
             });
+            const parentBranch = slot.closest('.network-branch');
             slot.replaceWith(ul);
-            requestAnimationFrame(drawNetworkTreeLines);
+            requestAnimationFrame(function () {
+                drawNetworkTreeLines();
+                keepBranchInView(parentBranch);
+            });
         } catch (e) {
             btn.textContent = 'Erreur — réessayer';
             btn.dataset.loading = '0';
@@ -388,11 +392,34 @@
         return li;
     }
 
-    window.centerNetworkTree = function () {
+    // Mobile : garder la branche développée au centre de l’écran.
+    function keepBranchInView(branch) {
+        const el = document.getElementById('genealogyScroll');
+        const card = branch && branch.querySelector(':scope > .network-node-card');
+        if (!el || !card || !window.matchMedia('(max-width: 768px)').matches) return;
+        const box = el.getBoundingClientRect();
+        const r = card.getBoundingClientRect();
+        el.scrollTo({
+            left: el.scrollLeft + r.left + r.width / 2 - box.left - el.clientWidth / 2,
+            top: Math.max(0, el.scrollTop + r.top - box.top - 16),
+            behavior: 'smooth',
+        });
+    }
+
+    window.centerNetworkTree = function (instant) {
         const el = document.getElementById('genealogyScroll');
         if (!el) return;
         const root = el.querySelector('.network-node-card.is-root');
-        if (root) {
+        if (root && window.matchMedia('(max-width: 768px)').matches) {
+            // Mobile : ne déplacer que l’arbre, pas toute la page.
+            const box = el.getBoundingClientRect();
+            const r = root.getBoundingClientRect();
+            el.scrollTo({
+                left: el.scrollLeft + r.left + r.width / 2 - box.left - el.clientWidth / 2,
+                top: 0,
+                behavior: instant === true ? 'auto' : 'smooth',
+            });
+        } else if (root) {
             root.scrollIntoView({ behavior: 'smooth', block: 'center', inline: 'center' });
         } else {
             el.scrollTo({ left: (el.scrollWidth - el.clientWidth) / 2, top: 0, behavior: 'smooth' });
@@ -455,7 +482,7 @@
 
         requestAnimationFrame(function () {
             drawNetworkTreeLines();
-            centerNetworkTree();
+            centerNetworkTree(true);
         });
 
         initNetworkSearch();

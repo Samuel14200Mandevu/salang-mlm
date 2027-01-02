@@ -484,7 +484,7 @@ Cache::forget("descendants_{$user->id}");
 
             $order = Order::create([
                 'user_id' => $user->id,
-                'order_number' => 'PKG-' . strtoupper(uniqid()),
+                'order_number' => \App\Support\OrderNumberGenerator::generate(),
                 'subtotal' => $package->price,
                 'tax' => 0,
                 'shipping' => 0,
