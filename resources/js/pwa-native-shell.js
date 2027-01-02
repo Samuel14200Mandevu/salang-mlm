@@ -16,7 +16,8 @@
 
   function syncThemeColor() {
     const isDark = document.documentElement.classList.contains('dark');
-    const color = isDark ? DARK : LIGHT;
+    const splash = document.documentElement.classList.contains('salang-splash-chrome');
+    const color = splash ? '#0f2744' : (isDark ? DARK : LIGHT);
     const meta = document.getElementById('salang-theme-color');
     if (meta) {
       meta.removeAttribute('data-rank-locked');

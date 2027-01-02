@@ -46,6 +46,10 @@
                 } else {
                     // Mobile app : masquer le site dès le premier frame
                     document.documentElement.classList.add('salang-mobile-app');
+                    // Barres système assorties au splash (libérées par public-splash.js).
+                    document.documentElement.classList.add('salang-splash-chrome');
+                    var themeMeta = document.querySelector('meta[name="theme-color"]');
+                    if (themeMeta) themeMeta.setAttribute('content', '#0f2744');
                 }
             } catch (e) {}
         })();
@@ -55,6 +59,11 @@
             overflow: hidden !important;
             height: 100dvh !important;
             background: var(--bg-page, #0b1220);
+        }
+        html.salang-splash-chrome,
+        html.salang-splash-chrome body.public-welcome-page {
+            color-scheme: dark;
+            background: #1a1208 !important;
         }
         html.salang-mobile-app .public-nav,
         html.salang-mobile-app .public-footer,
