@@ -13,6 +13,11 @@ export default defineConfig({
             refresh: true,
         }),
     ],
+    build: {
+        // Garde @media (max-width: …) : les anciens Chrome/WebView Android ignorent (width<=…).
+        target: ['chrome88', 'edge88', 'firefox88', 'safari14'],
+        cssTarget: ['chrome88', 'edge88', 'firefox88', 'safari14'],
+    },
     server: {
         host: '0.0.0.0',
         port: 5173,
