@@ -26,17 +26,26 @@
         + ($bonusRows['leadership']['total'] ?? 0)
     );
     $bonusTotal = (float) ($bonusTotal ?? $bonusNetworkTotal);
+    $bonusIcons = [
+        'sponsor' => 'M16 21v-2a4 4 0 00-4-4H6a4 4 0 00-4 4v2M9 11a4 4 0 100-8 4 4 0 000 8zm13 10v-2a4 4 0 00-3-3.87M16 3.13a4 4 0 010 7.75',
+        'cash_pos' => 'M6 2L3 6v14a2 2 0 002 2h14a2 2 0 002-2V6l-3-4zM3 6h18M16 10a4 4 0 01-8 0',
+        'direct' => 'M12 12a4 4 0 100-8 4 4 0 000 8zm-7 9a7 7 0 0114 0',
+        'indirect' => 'M12 8a3 3 0 100-6 3 3 0 000 6zM5 22a3 3 0 100-6 3 3 0 000 6zm14 0a3 3 0 100-6 3 3 0 000 6zM12 8v4M5 16v-2a2 2 0 012-2h10a2 2 0 012 2v2',
+        'leadership' => 'M3 7l4.5 4L12 4l4.5 7L21 7l-2 11H5L3 7zm2 14h14',
+    ];
     // Verso en deux pages : bonus qui évoluent dans le mois, puis bonus fixes du mois.
     $bonusPages = [
         [
             'title' => 'Bonus évolutifs',
-            'sub' => 'Évoluent avec les achats et adhésions du mois',
+            'tab' => 'Évolutifs',
+            'sub' => 'Achats et adhésions du mois',
             'keys' => ['sponsor', 'cash_pos'],
             'total' => (float) (($bonusRows['sponsor']['total'] ?? 0) + ($bonusRows['cash_pos']['total'] ?? 0)),
         ],
         [
             'title' => 'Bonus fixes',
-            'sub' => 'Montants fixes pour le mois',
+            'tab' => 'Fixes',
+            'sub' => 'Montants fixés pour le mois',
             'keys' => ['direct', 'indirect', 'leadership'],
             'total' => $bonusNetworkTotal,
         ],
@@ -192,60 +201,79 @@
 
             {{-- VERSO --}}
             <div class="member-dashboard-hero__face member-dashboard-hero__face--back">
-                <div class="member-fintech-hero__mesh" aria-hidden="true"></div>
+                <div class="member-dashboard-hero__back-decor" aria-hidden="true"></div>
                 <div class="member-dashboard-hero__back-pages" data-bonus-pages aria-label="Répartition des bonus">
                     @foreach($bonusPages as $pageIndex => $page)
                         <div
-                            class="member-dashboard-hero__back-page{{ $pageIndex === 0 ? ' is-active' : '' }}"
+                            class="member-dashboard-hero__back-page member-dashboard-hero__back-page--{{ count($page['keys']) }}{{ $pageIndex === 0 ? ' is-active' : '' }}"
                             data-bonus-page="{{ $pageIndex }}"
                             role="group"
                             aria-label="{{ $page['title'] }}"
                             aria-hidden="{{ $pageIndex === 0 ? 'false' : 'true' }}"
                         >
                             <div class="member-dashboard-hero__back-head-main">
-                                <p class="member-dashboard-hero__back-title">Total · {{ $page['title'] }}</p>
-                                <p class="member-dashboard-hero__back-total" data-bonus-amount>
-                                    $<span
-                                        data-count-up="{{ $page['total'] }}"
-                                        data-count-decimals="2"
-                                    >{{ number_format($page['total'], 2) }}</span>
-                                </p>
-                                <p class="member-dashboard-hero__back-sub">{{ $page['sub'] }}</p>
+                                <div class="member-dashboard-hero__back-head-row">
+                                    <p class="member-dashboard-hero__back-title">Total {{ mb_strtolower($page['title']) }}</p>
+                                    @if(!empty($bonusMonthLabel))
+                                        <span class="member-dashboard-hero__back-month">{{ $bonusMonthLabel }}</span>
+                                    @endif
+                                </div>
+                                <div class="member-dashboard-hero__back-head-row member-dashboard-hero__back-head-row--amount">
+                                    <p class="member-dashboard-hero__back-total{{ $page['total'] >= 10000 ? ' member-dashboard-hero__back-total--long' : '' }}" data-bonus-amount>
+                                        <span class="member-dashboard-hero__back-currency">$</span><span
+                                            data-count-up="{{ $page['total'] }}"
+                                            data-count-decimals="2"
+                                        >{{ number_format($page['total'], 2) }}</span>
+                                    </p>
+                                    <p class="member-dashboard-hero__back-sub">{{ $page['sub'] }}</p>
+                                </div>
                             </div>
                             <div class="member-dashboard-hero__back-grid">
                                 @foreach($page['keys'] as $key)
-                                    @php $row = $bonusRows[$key]; @endphp
+                                    @php
+                                        $row = $bonusRows[$key];
+                                        $rowTotal = (float) ($row['total'] ?? 0);
+                                        $rowShare = $page['total'] > 0 ? max(0, min(100, round($rowTotal / $page['total'] * 100))) : 0;
+                                    @endphp
                                     <a
                                         href="{{ route('commissions.index', array_filter(['type' => $key, 'period' => ($bonusMonth ?? null) ?: null, 'nav' => 'home'])) }}"
-                                        class="member-dashboard-hero__back-stat member-dashboard-hero__back-stat--wide member-dashboard-hero__back-stat--{{ $key }}"
+                                        class="member-dashboard-hero__back-stat member-dashboard-hero__back-stat--{{ $key }}"
                                         draggable="false"
                                         @if($pageIndex > 0) tabindex="-1" @endif
                                     >
-                                        <span class="member-dashboard-hero__back-stat-label">{{ $row['short'] ?? $row['label'] }}</span>
-                                        <span class="member-dashboard-hero__back-stat-value" data-bonus-amount>
-                                            $<span
-                                                data-count-up="{{ (float) ($row['total'] ?? 0) }}"
-                                                data-count-decimals="2"
-                                            >{{ number_format((float) ($row['total'] ?? 0), 2) }}</span>
+                                        <span class="member-dashboard-hero__back-icon" aria-hidden="true">
+                                            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="{{ $bonusIcons[$key] }}"/></svg>
                                         </span>
+                                        <span class="member-dashboard-hero__back-stat-body">
+                                            <span class="member-dashboard-hero__back-stat-line">
+                                                <span class="member-dashboard-hero__back-stat-label">{{ $row['short'] ?? $row['label'] }}</span>
+                                                <span class="member-dashboard-hero__back-stat-value" data-bonus-amount>
+                                                    $<span
+                                                        data-count-up="{{ $rowTotal }}"
+                                                        data-count-decimals="2"
+                                                    >{{ number_format($rowTotal, 2) }}</span>
+                                                </span>
+                                            </span>
+                                            <span class="member-dashboard-hero__back-bar" aria-hidden="true"><i style="width: {{ $rowShare }}%"></i></span>
+                                        </span>
+                                        <svg class="member-dashboard-hero__back-chevron" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>
                                     </a>
                                 @endforeach
                             </div>
                         </div>
                     @endforeach
                 </div>
-                <button
-                    type="button"
-                    class="member-dashboard-hero__back-pager"
-                    data-bonus-pager
-                    data-label-0="Glissez pour voir les bonus fixes"
-                    data-label-1="Glissez pour revenir aux bonus évolutifs"
-                >
-                    <span class="member-dashboard-hero__back-dots" aria-hidden="true">
-                        <i class="is-active" data-bonus-dot></i><i data-bonus-dot></i>
-                    </span>
-                    <span data-bonus-pager-label>Glissez pour voir les bonus fixes</span>
-                </button>
+                <div class="member-dashboard-hero__back-pager">
+                    @foreach($bonusPages as $pageIndex => $page)
+                        <button
+                            type="button"
+                            class="member-dashboard-hero__back-tab{{ $pageIndex === 0 ? ' is-active' : '' }}"
+                            data-bonus-tab="{{ $pageIndex }}"
+                            aria-pressed="{{ $pageIndex === 0 ? 'true' : 'false' }}"
+                            aria-label="{{ $page['title'] }}"
+                        >{{ $page['tab'] }}</button>
+                    @endforeach
+                </div>
             </div>
         </div>
     </div>
