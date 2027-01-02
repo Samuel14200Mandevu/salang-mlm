@@ -249,7 +249,7 @@
                                         <span class="member-dashboard-hero__back-stat-body">
                                             <span class="member-dashboard-hero__back-stat-line">
                                                 <span class="member-dashboard-hero__back-stat-label">{{ $row['short'] ?? $row['label'] }}</span>
-                                                <span class="member-dashboard-hero__back-stat-value" data-bonus-amount>
+                                                <span class="member-dashboard-hero__back-stat-value{{ $rowTotal >= (count($page['keys']) > 2 ? 10000 : 100000) ? ' member-dashboard-hero__back-stat-value--long' : '' }}" data-bonus-amount>
                                                     $<span
                                                         data-count-up="{{ $rowTotal }}"
                                                         data-count-decimals="2"
@@ -258,7 +258,6 @@
                                             </span>
                                             <span class="member-dashboard-hero__back-bar" aria-hidden="true"><i style="width: {{ $rowShare }}%"></i></span>
                                         </span>
-                                        <svg class="member-dashboard-hero__back-chevron" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>
                                     </a>
                                 @endforeach
                             </div>
