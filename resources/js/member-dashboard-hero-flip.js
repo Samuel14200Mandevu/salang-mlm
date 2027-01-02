@@ -6,15 +6,13 @@ const SWIPE_MIN_PX = 40;
 
 /**
  * Verso en deux pages : un glissement horizontal (dans un sens ou l’autre)
- * ou un appui sur l’indicateur bascule entre bonus évolutifs et bonus fixes.
+ * ou un appui sur un onglet bascule entre bonus évolutifs et bonus fixes.
  */
 function initBonusPages(root, toggle) {
     const face = root.querySelector('.member-dashboard-hero__face--back');
     const pages = Array.from(root.querySelectorAll('[data-bonus-page]'));
-    const dots = Array.from(root.querySelectorAll('[data-bonus-dot]'));
-    const pager = root.querySelector('[data-bonus-pager]');
-    const label = root.querySelector('[data-bonus-pager-label]');
-    if (!face || pages.length < 2 || !pager) {
+    const tabs = Array.from(root.querySelectorAll('[data-bonus-tab]'));
+    if (!face || pages.length < 2) {
         return null;
     }
 
@@ -46,21 +44,23 @@ function initBonusPages(root, toggle) {
                 }
             });
         });
-        dots.forEach(function (dot, i) {
-            dot.classList.toggle('is-active', i === index);
+        tabs.forEach(function (tab, i) {
+            tab.classList.toggle('is-active', i === index);
+            tab.setAttribute('aria-pressed', i === index ? 'true' : 'false');
         });
-        if (label) {
-            label.textContent = pager.getAttribute('data-label-' + index);
-        }
     }
 
     function switchPage(direction) {
         show(current === 0 ? 1 : 0, direction || (current === 0 ? -1 : 1));
     }
 
-    pager.addEventListener('click', function (e) {
-        e.stopPropagation();
-        switchPage();
+    tabs.forEach(function (tab, i) {
+        tab.addEventListener('click', function (e) {
+            e.stopPropagation();
+            if (i !== current) {
+                switchPage();
+            }
+        });
     });
 
     face.addEventListener('pointerdown', function (e) {
@@ -111,7 +111,9 @@ function initBonusPages(root, toggle) {
             e.preventDefault();
             switchPage(e.key === 'ArrowRight' ? -1 : 1);
             if (e.target !== toggle) {
-                pager.focus();
+                if (tabs[current]) {
+                    tabs[current].focus();
+                }
             }
         }
     });
