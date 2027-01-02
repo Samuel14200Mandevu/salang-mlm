@@ -2832,7 +2832,6 @@
 .member-app .member-dashboard-hero__back-stat-body {
   display: flex;
   flex-direction: column;
-  gap: 0.4rem;
   flex: 0 0 auto;
   width: 100%;
   min-width: 0;
@@ -2870,10 +2869,6 @@
   padding: 0.5rem 0.3rem;
 }
 
-.member-app .member-dashboard-hero__back-page--2 .member-dashboard-hero__back-stat-body {
-  gap: 0.45rem;
-}
-
 .member-app .member-dashboard-hero__back-page--2 .member-dashboard-hero__back-stat-label {
   font-size: 0.8125rem;
 }
@@ -2885,32 +2880,6 @@
 .member-app .member-dashboard-hero__back-page .member-dashboard-hero__back-stat-value--long {
   font-size: 0.6875rem;
   letter-spacing: -0.02em;
-}
-
-.member-app .member-dashboard-hero__back-bar {
-  display: block;
-  height: 3px;
-  border-radius: 999px;
-  overflow: hidden;
-  background: rgba(255, 255, 255, 0.12);
-}
-
-.member-app .member-dashboard-hero__back-bar i {
-  display: block;
-  height: 100%;
-  border-radius: 999px;
-  background: linear-gradient(90deg, var(--back-gold-deep), var(--back-gold-light));
-  transform: scaleX(0);
-  transform-origin: left center;
-  transition: transform 0.7s cubic-bezier(0.22, 1, 0.36, 1) 0.15s;
-}
-
-.member-app .member-dashboard-hero.is-flipped .member-dashboard-hero__back-page.is-active .member-dashboard-hero__back-bar i {
-  transform: scaleX(1);
-}
-
-.member-app .member-fintech-hero.is-amounts-hidden .member-dashboard-hero__back-bar i {
-  visibility: hidden;
 }
 
 .member-app .member-dashboard-hero__back-pager {
@@ -2973,14 +2942,12 @@
   }
 }
 
-html.salang-reduce-motion .member-dashboard-hero__back-page,
-html.salang-reduce-motion .member-dashboard-hero__back-bar i {
+html.salang-reduce-motion .member-dashboard-hero__back-page {
   transition: none;
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .member-app .member-dashboard-hero__back-page,
-  .member-app .member-dashboard-hero__back-bar i {
+  .member-app .member-dashboard-hero__back-page {
     transition: none;
   }
 }
