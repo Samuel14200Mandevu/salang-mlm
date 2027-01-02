@@ -32,7 +32,7 @@ return [
         'short_name' => 'Salang',
         'description' => 'Salang Multi-Level Marketing Platform',
         'theme_color' => '#F4F5F7',
-        'background_color' => '#ffffff',
+        'background_color' => '#111827',
         'display' => 'standalone',
         'orientation' => 'portrait',
         'scope' => '/',
