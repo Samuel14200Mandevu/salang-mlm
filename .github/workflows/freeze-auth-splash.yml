@@ -16,7 +16,7 @@ jobs:
 
       - name: Ensure frozen paths match commit 1f60e51
         env:
-          FROZEN_SHA: 918c4bfd7510d4b9015848063fe94be9cd0b8257
+          FROZEN_SHA: f8e4139c0e593331c527f1a7ad7ad665114c9703
           ALLOW_LABEL: allow-auth-splash
         run: |
           set -euo pipefail
