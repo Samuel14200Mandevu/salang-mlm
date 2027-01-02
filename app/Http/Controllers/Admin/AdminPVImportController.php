@@ -153,7 +153,7 @@ class AdminPVImportController extends Controller
                 if (! $order) {
                     $order = Order::create([
                         'user_id' => $user->id,
-                        'order_number' => 'ORD-'.$period.'-'.$user->id.'-'.time().'-'.$imported,
+                        'order_number' => \App\Support\OrderNumberGenerator::generate(),
                         'total_pv' => 0,
                         'total_bv' => 0,
                         'total_amount' => 0,

@@ -545,22 +545,67 @@
     transform: none;
   }
 
+  /* Même organigramme en ligne que sur desktop, en plus compact, avec défilement horizontal. */
+  .member-app .network-org-chart-wrap,
+  .member-app ul.network-tree-chart {
+    width: max-content;
+    max-width: none;
+  }
+
   .member-app .network-children-row {
-    flex-wrap: wrap;
-    gap: 1rem;
-    max-width: 100%;
+    flex-wrap: nowrap;
+    gap: 0.5rem;
+    max-width: none;
   }
 
   .member-app .network-branch {
-    padding: 0 0.35rem;
+    flex-shrink: 0;
+    padding: 0 0.15rem;
   }
 
-  .member-app .network-node-card {
-    width: 9.25rem;
+  .member-app .network-node-card,
+  .member-app .network-node-card.is-root {
+    width: 8rem;
+    min-height: 0;
+    padding: 0.6rem 0.45rem 0.65rem;
+  }
+
+  .member-app .network-node-mark,
+  .member-app .network-node-card.is-root .network-node-mark {
+    width: 2.75rem;
+    height: 3.1rem;
+  }
+
+  .member-app .network-node-body {
+    margin-top: 0.35rem;
+  }
+
+  .member-app .network-node-name {
+    font-size: 0.75rem;
+  }
+
+  .member-app .network-node-sub {
+    font-size: 0.625rem;
+    margin-top: 0.2rem;
+  }
+
+  .member-app .network-tree-expand {
+    margin-top: 0.6rem;
+  }
+
+  .member-app .network-tree-expand-btn {
+    font-size: 0.625rem;
+    padding: 0.4rem 0.55rem;
   }
 
   .member-app .network-genealogy-scroll {
     padding: 1.25rem 0.75rem 1.75rem;
+    min-height: 16rem;
+    overscroll-behavior-x: contain;
+  }
+
+  .member-app .network-tree-panel-head {
+    align-items: center;
   }
 
   .member-app .network-page-intro-desktop {
@@ -593,7 +638,7 @@
   }
 
   .member-app .network-tree-panel-head .network-tree-panel-desc,
-  .member-app .network-tree-toolbar {
+  .member-app .network-tree-legend {
     display: none !important;
   }
 
