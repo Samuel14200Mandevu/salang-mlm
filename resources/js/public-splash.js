@@ -24,6 +24,11 @@
         }
     }
 
+    // Retirer la classe déclenche la resynchronisation de pwa-native-shell.js.
+    function releaseChrome() {
+        document.documentElement.classList.remove('salang-splash-chrome');
+    }
+
     function dispatchDone() {
         document.dispatchEvent(new CustomEvent('salang:splash-done'));
     }
@@ -37,6 +42,7 @@
 
         const splash = document.getElementById('publicMobileSplash');
         if (!splash) {
+            releaseChrome();
             dispatchDone();
             return;
         }
@@ -47,6 +53,7 @@
             || wantsOfficialSite()
             || document.documentElement.classList.contains('salang-no-splash')
         ) {
+            releaseChrome();
             body.classList.add('public-official-site');
             body.classList.add('public-welcome-expanded');
             splash.remove();
@@ -95,6 +102,7 @@
             if (window.salangKeepSplash) {
                 return;
             }
+            releaseChrome();
             splash.classList.add('is-leaving');
             body.classList.remove('public-splash-active');
 
