@@ -25,7 +25,6 @@
         + ($bonusRows['indirect']['total'] ?? 0)
         + ($bonusRows['leadership']['total'] ?? 0)
     );
-    $bonusTotal = (float) ($bonusTotal ?? $bonusNetworkTotal);
     $bonusIcons = [
         'sponsor' => 'M16 21v-2a4 4 0 00-4-4H6a4 4 0 00-4 4v2M9 11a4 4 0 100-8 4 4 0 000 8zm13 10v-2a4 4 0 00-3-3.87M16 3.13a4 4 0 010 7.75',
         'cash_pos' => 'M6 2L3 6v14a2 2 0 002 2h14a2 2 0 002-2V6l-3-4zM3 6h18M16 10a4 4 0 01-8 0',
@@ -50,6 +49,8 @@
             'total' => $bonusNetworkTotal,
         ],
     ];
+    // Bonus du recto = somme des deux totaux du verso.
+    $bonusTotal = (float) array_sum(array_column($bonusPages, 'total'));
 @endphp
 
 <section
@@ -69,6 +70,7 @@
             {{-- RECTO --}}
             <div class="member-dashboard-hero__face member-dashboard-hero__face--front">
                 <div class="member-fintech-hero__mesh" aria-hidden="true"></div>
+                <div class="member-dashboard-hero__back-decor" aria-hidden="true"></div>
                 @if($rankImageUrl)
                     <div class="member-dashboard-hero__bloom" aria-hidden="true"></div>
                 @endif
@@ -76,7 +78,7 @@
                 <div class="member-fintech-hero__top">
                     <div class="member-fintech-hero__user">
                         @if(!empty($currentRankName))
-                            <p class="member-fintech-hero__grade">{{ $currentRankName }}</p>
+                            <p class="member-fintech-hero__grade"><span class="member-dashboard-hero__grade-prefix">Grade</span> {{ $currentRankName }}</p>
                         @endif
                     </div>
                     <div class="member-fintech-hero__tools">

@@ -62,6 +62,44 @@ class MemberDashboardTeamMonthlyPvTest extends TestCase
         });
     }
 
+    public function test_dashboard_shows_worked_downlines_over_whole_network(): void
+    {
+        [$leader, $direct, $nested] = $this->network();
+        $months = array_keys(app(WalletCommissionBreakdown::class)->bonusMonthOptions());
+        $selectedMonth = $months[count($months) - 2];
+        $report = app(\App\Services\MLM\MemberDownlinePeriodReport::class);
+
+        $this->creditPv($leader, $selectedMonth, 50);
+        $this->creditPv($nested, $selectedMonth, 80);
+        $this->creditPv($nested, $selectedMonth, 20);
+        $this->creditPv($direct, MlmPeriod::current(), 10);
+        User::whereKey($nested->id)->update(['monthly_pv' => 30]);
+
+        $response = $this->actingAs($leader)->get(route('dashboard', ['bonus_month' => $selectedMonth]));
+        $response->assertOk();
+        $response->assertSee('Filleuls actifs mois', false);
+        $response->assertViewHas('downlineActivity', ['worked' => 1, 'total' => 2]);
+
+        $this->assertSame(['worked' => 2, 'total' => 2], $report->countWorked($leader, MlmPeriod::current()));
+        $this->assertCount(2, $report->buildRows($leader, MlmPeriod::current()));
+        $this->assertSame(['worked' => 0, 'total' => 0], $report->countWorked($nested, $selectedMonth));
+    }
+
+    public function test_front_bonus_is_the_sum_of_both_back_totals(): void
+    {
+        [$leader] = $this->network();
+        $rows = [];
+        foreach (['sponsor' => 100, 'cash_pos' => 20, 'direct' => 300, 'indirect' => 40, 'leadership' => 5] as $key => $total) {
+            $rows[$key] = ['label' => $key, 'short' => $key, 'total' => (float) $total, 'count' => 1];
+        }
+        $this->partialMock(WalletCommissionBreakdown::class, fn ($mock) => $mock->shouldReceive('paidByType')->andReturn($rows));
+
+        $this->actingAs($leader)->get(route('dashboard'))
+            ->assertOk()
+            ->assertViewHas('bonusTotal', 465.0)
+            ->assertSee('<span data-bonus-amount>$465.00</span>', false);
+    }
+
     /**
      * @return array{0: User, 1: User, 2: User}
      */

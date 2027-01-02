@@ -179,6 +179,49 @@ class MemberDownlinePeriodReport
     }
 
     /**
+     * Compteurs pour l’accueil : filleuls ayant travaillé sur la période / total du réseau.
+     * Mêmes règles que buildRows(), en une seule requête et en cache 5 min.
+     *
+     * @return array{worked: int, total: int}
+     */
+    public function countWorked(User $viewer, string $period): array
+    {
+        return Cache::remember(
+            'member-downline-worked:'.$viewer->id.':'.$period,
+            now()->addMinutes(5),
+            function () use ($viewer, $period) {
+                $live = $period === MlmPeriod::current() ? 'u.monthly_pv' : '0';
+
+                $row = DB::selectOne(
+                    "WITH RECURSIVE team(id) AS (
+                        SELECT id FROM users WHERE parrain_id = ?
+                        UNION
+                        SELECT c.id FROM users c INNER JOIN team t ON c.parrain_id = t.id
+                    ),
+                    ranked AS (
+                        SELECT user_id, MAX(COALESCE(pv_monthly, 0)) AS pv
+                        FROM user_monthly_ranks WHERE period = ? GROUP BY user_id
+                    ),
+                    history AS (
+                        SELECT user_id, COALESCE(SUM(amount), 0) AS pv
+                        FROM pv_history WHERE period = ? GROUP BY user_id
+                    )
+                    SELECT COUNT(*) AS total,
+                        COALESCE(SUM(CASE WHEN COALESCE(r.pv, h.pv, {$live}, 0) > 0 THEN 1 ELSE 0 END), 0) AS worked
+                    FROM team
+                    INNER JOIN users u ON u.id = team.id
+                    LEFT JOIN ranked r ON r.user_id = team.id
+                    LEFT JOIN history h ON h.user_id = team.id
+                    WHERE team.id <> ?",
+                    [(int) $viewer->id, $period, $period, (int) $viewer->id]
+                );
+
+                return ['worked' => (int) ($row->worked ?? 0), 'total' => (int) ($row->total ?? 0)];
+            }
+        );
+    }
+
+    /**
      * Lignes du rapport réseau : tous les filleuls (tous niveaux), PV cumulés.
      * Résultat mis en cache 15 min pour éviter de reconstruire un gros réseau.
      *

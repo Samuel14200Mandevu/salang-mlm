@@ -3009,3 +3009,69 @@ html.salang-reduce-motion .member-dashboard-hero__back-bar i {
     pointer-events: none;
   }
 }
+
+/* —— Recto : accents dorés et fond assortis au verso, sans changer la disposition —— */
+.member-app .member-dashboard-hero .member-dashboard-hero__face--front {
+  border-color: rgba(233, 201, 119, 0.38);
+  background:
+    radial-gradient(110% 100% at 80% 30%, color-mix(in srgb, var(--dashboard-accent, #1e5dad) 90%, transparent) 0%, transparent 62%),
+    radial-gradient(90% 80% at 0% 100%, color-mix(in srgb, var(--dashboard-accent, #1e5dad) 45%, transparent) 0%, transparent 65%),
+    linear-gradient(150deg, color-mix(in srgb, var(--dashboard-accent, #134178) 55%, #070b14) 0%, color-mix(in srgb, var(--dashboard-accent, #134178) 28%, #070b14) 100%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.18),
+    0 18px 40px color-mix(in srgb, var(--dashboard-accent, #184f94) 28%, transparent),
+    0 4px 14px rgba(15, 23, 42, 0.28);
+}
+
+.member-app .member-dashboard-hero .member-dashboard-hero__face--front .member-fintech-hero__mesh {
+  background-image: radial-gradient(
+    ellipse 65% 50% at 64% 42%,
+    color-mix(in srgb, var(--dashboard-accent, #1e5dad) 40%, transparent) 0%,
+    transparent 55%
+  );
+  background-size: auto;
+}
+
+.member-app .member-dashboard-hero .member-dashboard-hero__face--front .member-fintech-hero__grade {
+  background: linear-gradient(180deg, #fbefc8 0%, #e9c977 50%, #c0912f 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+}
+
+.member-app .member-dashboard-hero .member-dashboard-hero__face--front .member-fintech-hero__tool {
+  color: #f8e7b0;
+  background: linear-gradient(145deg, rgba(233, 201, 119, 0.26), rgba(233, 201, 119, 0.08));
+  border-color: rgba(233, 201, 119, 0.35);
+}
+
+.member-app .member-dashboard-hero .member-dashboard-hero__face--front .member-fintech-hero__privacy-toggle {
+  color: #f8e7b0;
+  background: linear-gradient(145deg, rgba(233, 201, 119, 0.26), rgba(233, 201, 119, 0.08));
+  box-shadow: inset 0 0 0 1px rgba(233, 201, 119, 0.35);
+}
+
+.member-app .member-dashboard-hero .member-dashboard-hero__face--front .member-fintech-hero__label,
+.member-app .member-dashboard-hero .member-dashboard-hero__face--front .member-fintech-hero__currency {
+  color: #e9c977;
+  opacity: 1;
+}
+
+.member-app .member-dashboard-hero .member-dashboard-hero__face--front .member-fintech-hero__bonus-month-bar-label {
+  color: rgba(255, 255, 255, 0.75);
+}
+
+.member-app .member-dashboard-hero .member-dashboard-hero__face--front .member-fintech-hero__bonus-month-bar-label [data-bonus-amount],
+.member-app .member-dashboard-hero .member-dashboard-hero__face--front .member-fintech-hero__bonus-month {
+  color: #f8e7b0;
+}
+
+.member-app .member-dashboard-hero__grade-prefix {
+  display: block;
+  font-size: 0.5625rem;
+  font-weight: 600;
+  letter-spacing: 0.14em;
+  line-height: 1.1;
+  text-transform: uppercase;
+  color: rgba(255, 255, 255, 0.7);
+  -webkit-text-fill-color: rgba(255, 255, 255, 0.7);
+}
