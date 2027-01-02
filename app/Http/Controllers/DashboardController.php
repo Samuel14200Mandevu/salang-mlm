@@ -121,6 +121,8 @@ class DashboardController extends Controller
         }
         // PV mensuel équipe = somme des PV de tout le réseau pour le mois sélectionné
         $pvMensuelEquipe = $user->getTeamMonthlyPV($selectedPvPeriod);
+        $downlineActivity = app(\App\Services\MLM\MemberDownlinePeriodReport::class)
+            ->countWorked($user, $selectedPvPeriod);
 
         // TROUVER LE PROCHAIN GRADE
         $nextRank = Rank::where('level', '>', $currentRankLevel)
@@ -422,6 +424,7 @@ class DashboardController extends Controller
             'pvPersonnel' => $pvPersonnel,
             'pvCumul' => $pvCumul,
             'pvMensuelEquipe' => $pvMensuelEquipe,
+            'downlineActivity' => $downlineActivity,
             'topDownlines' => $topDownlines,
             'commissionBands' => $commissionBands,
         ];
@@ -436,9 +439,9 @@ class DashboardController extends Controller
 
         $bonusByType = collect($this->commissionBreakdown->paidByType($user->id, $bonusMonth ?: null))
             ->all();
-        // Total « réseau » affiché au verso (hors Cash POS)
+        // Total affiché au recto = somme des deux pages du verso
         $bonusTotal = (float) collect($bonusByType)
-            ->only(['direct', 'indirect', 'leadership'])
+            ->only(['sponsor', 'cash_pos', 'direct', 'indirect', 'leadership'])
             ->sum('total');
 
         $data['bonusByType'] = $bonusByType;

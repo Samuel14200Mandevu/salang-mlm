@@ -45,7 +45,7 @@
     </div>
 
     <div class="profile-contact-actions">
-        <a href="{{ route('home') }}" class="btn btn-primary profile-contact-cta w-full text-center">
+        <a href="{{ route('home', ['site' => 1]) }}" class="btn btn-primary profile-contact-cta w-full text-center">
             Voir l’accueil public
         </a>
         @if (Route::has('legal.mentions'))

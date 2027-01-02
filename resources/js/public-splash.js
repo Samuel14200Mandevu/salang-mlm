@@ -92,6 +92,9 @@
             }
             setProgress(PROGRESS_TO);
             dispatchDone();
+            if (window.salangKeepSplash) {
+                return;
+            }
             splash.classList.add('is-leaving');
             body.classList.remove('public-splash-active');
 

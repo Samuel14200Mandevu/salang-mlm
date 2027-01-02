@@ -24,6 +24,7 @@
 @section('bodyAttributes')
     data-login-url="{{ route('login') }}"
     data-register-url="{{ route('register') }}"
+    @auth data-onboarding-seen="1" @endauth
 @endsection
 
 @push('head')

@@ -1,10 +1,26 @@
 /**
  * Accueil public mobile — 3 écrans d’onboarding statiques → login / register.
+ * L’onboarding n’est montré qu’une fois par appareil ; ensuite splash → login.
  * Desktop et ?site=1 : site officiel sans onboarding.
  */
 (function () {
     const MOBILE_MAX = 767;
     const FORCE_SITE_KEY = 'salang_force_website';
+    const SEEN_KEY = 'salang_onboarding_seen';
+
+    function hasSeenOnboarding() {
+        try {
+            return localStorage.getItem(SEEN_KEY) === '1';
+        } catch (e) {
+            return false;
+        }
+    }
+
+    function markOnboardingSeen() {
+        try {
+            localStorage.setItem(SEEN_KEY, '1');
+        } catch (e) {}
+    }
 
     function isMobile() {
         return window.matchMedia(`(max-width: ${MOBILE_MAX}px)`).matches;
@@ -24,11 +40,17 @@
     }
 
     function goToAuth(path) {
-        window.location.href = path;
+        markOnboardingSeen();
+        // replace : le bouton Retour ne ramène pas sur l’onboarding.
+        window.location.replace(path);
     }
 
     function initPublicOnboarding() {
         const body = document.body;
+        // Déjà connecté sur cet appareil : inutile de présenter l’application.
+        if (body.classList.contains('member-app') || body.classList.contains('admin-app') || body.classList.contains('cashier-app')) {
+            markOnboardingSeen();
+        }
         if (!body.classList.contains('public-welcome-page')) {
             return;
         }
@@ -249,6 +271,16 @@
                 document.documentElement.classList.contains('salang-no-splash')
             ) {
                 showOfficialSite();
+                return;
+            }
+
+            if (body.dataset.onboardingSeen === '1') {
+                markOnboardingSeen();
+            }
+            if (hasSeenOnboarding() || body.dataset.onboardingSeen === '1') {
+                // Garder le splash visible pendant le chargement de la connexion.
+                window.salangKeepSplash = true;
+                goToAuth(loginUrl);
                 return;
             }
 
